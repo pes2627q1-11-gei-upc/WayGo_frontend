@@ -13,7 +13,7 @@ class ConsultarPerfil extends StatelessWidget {
       backgroundColor: Colors.white,
       body: SafeArea(
         child: SingleChildScrollView(
-          padding: const EdgeInsets.all(8),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 400),
             child: Column(
@@ -110,7 +110,7 @@ class ConsultarPerfil extends StatelessWidget {
                 ),
                 const SizedBox(height: 30),
                 SizedBox(
-                  height: 100,
+                  height: 72,
                   child: OutlinedButton(
                     onPressed: () {},
                     style: OutlinedButton.styleFrom(
@@ -122,10 +122,19 @@ class ConsultarPerfil extends StatelessWidget {
                     ),
                     child: Row(
                       children: [
-                        const Icon(
-                          Icons.person_outline,
-                          size: 40,
-                          color: Colors.black,
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white,
+                            border: Border.all(color: Colors.black26),
+                          ),
+                          child: const Icon(
+                            Icons.person_outline,
+                            size: 30,
+                            color: primaryGreen,
+                          ),
                         ),
                         const SizedBox(width: 16),
                         const Expanded(
@@ -155,7 +164,7 @@ class ConsultarPerfil extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 SizedBox(
-                  height: 100,
+                  height: 72,
                   child: OutlinedButton(
                     onPressed: () {
                       // Configurar seguridad
@@ -167,9 +176,22 @@ class ConsultarPerfil extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Icon(Icons.security, size: 40, color: Colors.black),
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white,
+                            border: Border.all(color: Colors.black26),
+                          ),
+                          child: Icon(
+                            Icons.security,
+                            size: 30,
+                            color: primaryGreen,
+                          ),
+                        ),
                         SizedBox(width: 16),
                         Expanded(
                           child: Column(
@@ -198,7 +220,7 @@ class ConsultarPerfil extends StatelessWidget {
                 ),
                 const SizedBox(height: 16),
                 SizedBox(
-                  height: 100,
+                  height: 72,
                   child: OutlinedButton(
                     onPressed: () {
                       // Configurar seguridad
@@ -210,9 +232,22 @@ class ConsultarPerfil extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Icon(Icons.language, size: 40, color: Colors.black),
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white,
+                            border: Border.all(color: Colors.black26),
+                          ),
+                          child: Icon(
+                            Icons.language,
+                            size: 30,
+                            color: primaryGreen,
+                          ),
+                        ),
                         SizedBox(width: 16),
                         Expanded(
                           child: Column(
@@ -241,7 +276,7 @@ class ConsultarPerfil extends StatelessWidget {
                 ),
                 SizedBox(height: 16),
                 SizedBox(
-                  height: 100,
+                  height: 72,
                   child: OutlinedButton(
                     onPressed: () {
                       // Ayuda
@@ -253,9 +288,22 @@ class ConsultarPerfil extends StatelessWidget {
                         borderRadius: BorderRadius.circular(12),
                       ),
                     ),
-                    child: const Row(
+                    child: Row(
                       children: [
-                        Icon(Icons.help, size: 40, color: Colors.black),
+                        Container(
+                          width: 56,
+                          height: 56,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white,
+                            border: Border.all(color: Colors.black26),
+                          ),
+                          child: Icon(
+                            Icons.help,
+                            size: 30,
+                            color: primaryGreen,
+                          ),
+                        ),
                         SizedBox(width: 16),
                         Expanded(
                           child: Column(
