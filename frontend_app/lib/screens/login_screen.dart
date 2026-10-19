@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'map_screen.dart';
+
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
 
@@ -40,7 +42,10 @@ class _LoginScreenState extends State<LoginScreen> {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 8.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 24.0,
+              vertical: 8.0,
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 400),
               child: Column(
@@ -96,10 +101,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         top: Radius.circular(8),
                       ),
                       border: const Border(
-                        bottom: BorderSide(
-                          color: accentGreen,
-                          width: 2,
-                        ),
+                        bottom: BorderSide(color: accentGreen, width: 2),
                       ),
                     ),
                     child: TextField(
@@ -161,10 +163,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         top: Radius.circular(8),
                       ),
                       border: const Border(
-                        bottom: BorderSide(
-                          color: accentGreen,
-                          width: 2,
-                        ),
+                        bottom: BorderSide(color: accentGreen, width: 2),
                       ),
                     ),
                     child: TextField(
@@ -240,7 +239,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     height: 54,
                     child: ElevatedButton(
                       onPressed: () {
-                        // Acción de iniciar sesión
+                        // Acceso provisional mientras no existe autenticación.
+                        Navigator.pushReplacement(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => const MapScreen(),
+                          ),
+                        );
                       },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.black,
@@ -259,6 +264,13 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ),
+                  ),
+
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Acceso de demostración: aún no se comprueban las credenciales.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: grayText),
                   ),
 
                   const SizedBox(height: 24),
@@ -378,10 +390,7 @@ class GoogleLogoIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(
-      size: Size(size, size),
-      painter: _GoogleLogoPainter(),
-    );
+    return CustomPaint(size: Size(size, size), painter: _GoogleLogoPainter());
   }
 }
 
