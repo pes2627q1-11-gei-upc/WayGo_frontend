@@ -8,6 +8,7 @@ class ConsultarPerfil extends StatelessWidget {
     const primaryGreen = Color.fromRGBO(23, 76, 58, 1);
     const accentGreen = Color.fromRGBO(71, 172, 58, 1);
     const grayText = Color.fromRGBO(107, 114, 128, 1);
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -17,7 +18,7 @@ class ConsultarPerfil extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 400),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: <Widget>[
+              children: [
                 Row(
                   children: [
                     Padding(
@@ -28,7 +29,7 @@ class ConsultarPerfil extends StatelessWidget {
                         height: 57,
                       ),
                     ),
-                    Text(
+                    const Text(
                       'Way',
                       style: TextStyle(
                         fontSize: 24,
@@ -37,7 +38,7 @@ class ConsultarPerfil extends StatelessWidget {
                         color: primaryGreen,
                       ),
                     ),
-                    Text(
+                    const Text(
                       'Go',
                       style: TextStyle(
                         fontSize: 24,
@@ -46,7 +47,7 @@ class ConsultarPerfil extends StatelessWidget {
                         color: accentGreen,
                       ),
                     ),
-                    Spacer(),
+                    const Spacer(),
                     Container(
                       width: 50,
                       height: 50,
@@ -56,12 +57,10 @@ class ConsultarPerfil extends StatelessWidget {
                         border: Border.all(color: Colors.black12, width: 1.5),
                       ),
                       child: IconButton(
-                        onPressed: () {
-                          // Abrir notificaciones
-                        },
+                        onPressed: () {},
                         icon: const Icon(
                           Icons.notifications_none,
-                          color: Color.fromRGBO(23, 76, 58, 1),
+                          color: primaryGreen,
                           size: 28,
                         ),
                       ),
@@ -71,11 +70,16 @@ class ConsultarPerfil extends StatelessWidget {
                 const SizedBox(height: 16),
                 Row(
                   children: [
-                    Icon(Icons.account_circle, size: 80, color: primaryGreen),
+                    const Icon(
+                      Icons.account_circle,
+                      size: 80,
+                      color: primaryGreen,
+                    ),
+                    const SizedBox(width: 8),
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
+                        const Text(
                           'Nombre del Usuario',
                           style: TextStyle(
                             fontSize: 20,
@@ -84,7 +88,7 @@ class ConsultarPerfil extends StatelessWidget {
                             color: primaryGreen,
                           ),
                         ),
-                        Text(
+                        const Text(
                           'Correo del Usuario',
                           style: TextStyle(
                             fontSize: 16,
@@ -92,7 +96,7 @@ class ConsultarPerfil extends StatelessWidget {
                             color: grayText,
                           ),
                         ),
-                        Text(
+                        const Text(
                           'Nivel: Oro',
                           style: TextStyle(
                             fontSize: 16,
@@ -108,9 +112,7 @@ class ConsultarPerfil extends StatelessWidget {
                 SizedBox(
                   height: 100,
                   child: OutlinedButton(
-                    onPressed: () {
-                      // Navegar a Datos personales
-                    },
+                    onPressed: () {},
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       side: const BorderSide(color: Colors.black26),
@@ -125,9 +127,7 @@ class ConsultarPerfil extends StatelessWidget {
                           size: 40,
                           color: Colors.black,
                         ),
-
                         const SizedBox(width: 16),
-
                         const Expanded(
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -148,8 +148,136 @@ class ConsultarPerfil extends StatelessWidget {
                             ],
                           ),
                         ),
-
                         const Icon(Icons.chevron_right, color: primaryGreen),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  height: 100,
+                  child: OutlinedButton(
+                    onPressed: () {
+                      // Configurar seguridad
+                    },
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      side: const BorderSide(color: Colors.black26),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.security, size: 40, color: Colors.black),
+                        SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Seguridad',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black,
+                                ),
+                              ),
+                              Text(
+                                'Cambia tu contraseña',
+                                style: TextStyle(fontSize: 14, color: grayText),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right, color: primaryGreen),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  height: 100,
+                  child: OutlinedButton(
+                    onPressed: () {
+                      // Configurar seguridad
+                    },
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      side: const BorderSide(color: Colors.black26),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.language, size: 40, color: Colors.black),
+                        SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Idioma',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black,
+                                ),
+                              ),
+                              Text(
+                                'Castellano',
+                                style: TextStyle(fontSize: 14, color: grayText),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right, color: primaryGreen),
+                      ],
+                    ),
+                  ),
+                ),
+                SizedBox(height: 16),
+                SizedBox(
+                  height: 100,
+                  child: OutlinedButton(
+                    onPressed: () {
+                      // Ayuda
+                    },
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      side: const BorderSide(color: Colors.black26),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.help, size: 40, color: Colors.black),
+                        SizedBox(width: 16),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Ayuda',
+                                style: TextStyle(
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.black,
+                                ),
+                              ),
+                              Text(
+                                'Ayuda y soporte, sobre WayGo',
+                                style: TextStyle(fontSize: 14, color: grayText),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Icon(Icons.chevron_right, color: primaryGreen),
                       ],
                     ),
                   ),
