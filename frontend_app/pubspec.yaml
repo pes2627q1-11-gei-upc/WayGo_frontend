@@ -36,7 +36,10 @@ dependencies:
   cupertino_icons: ^1.0.8
   flutter_map: ^8.3.2
   latlong2: ^0.10.1
+<<<<<<< HEAD
   http: ^1.6.0
+=======
+>>>>>>> origin/main
   url_launcher: ^6.3.3
 
 dev_dependencies:
