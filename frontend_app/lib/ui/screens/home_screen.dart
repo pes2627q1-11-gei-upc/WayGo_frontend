@@ -1,8 +1,59 @@
 import 'package:flutter/material.dart';
-import 'login_screen.dart';
+import 'package:waygo/data/repositories/auth_guest_impl.dart';
 
-class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+import '../controllers/guest_sesion_bloc.dart';
+import 'login_screen.dart';
+import 'map_screen.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key, required this.backendBaseUrl});
+
+  final Uri backendBaseUrl;
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  late final GuestSessionBloc guestSessionBloc;
+
+  @override
+  void initState() {
+    super.initState();
+    final authGuest = AuthGuestImpl(baseUrl: widget.backendBaseUrl);
+    guestSessionBloc = GuestSessionBloc(authGuest);
+  }
+
+  @override
+  void dispose() {
+    guestSessionBloc.dispose();
+    super.dispose();
+  }
+
+  Future<void> _continueAsGuest() async {
+    final String? accessToken = await guestSessionBloc.continueAsGuest();
+
+    if (!mounted) return;
+
+    if (accessToken == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            guestSessionBloc.errorMessage ??
+                'No se pudo iniciar la sesión invitada.',
+          ),
+        ),
+      );
+      return;
+    }
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (context) => MapScreen(accessToken: accessToken),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -15,13 +66,27 @@ class HomeScreen extends StatelessWidget {
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24.0, vertical: 16.0),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 24.0,
+              vertical: 16.0,
+            ),
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 400),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  Center(
+                    child: Image.asset(
+                      'assets/images/logo.png',
+                      width: 160,
+                      height: 160,
+                      fit: BoxFit.contain,
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+
                   // Logo Title WayGo
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -104,7 +169,10 @@ class HomeScreen extends StatelessWidget {
                       },
                       style: OutlinedButton.styleFrom(
                         backgroundColor: Colors.white,
-                        side: const BorderSide(color: Colors.black12, width: 1.5),
+                        side: const BorderSide(
+                          color: Colors.black12,
+                          width: 1.5,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(16),
                         ),
@@ -118,6 +186,35 @@ class HomeScreen extends StatelessWidget {
                           color: Colors.black,
                         ),
                       ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 8),
+
+                  ListenableBuilder(
+                    listenable: guestSessionBloc,
+                    builder: (context, child) => TextButton(
+                      onPressed: guestSessionBloc.isLoading
+                          ? null
+                          : _continueAsGuest,
+                      style: TextButton.styleFrom(
+                        foregroundColor: grayText,
+                        overlayColor: grayText.withValues(alpha: 0.1),
+                      ),
+                      child: guestSessionBloc.isLoading
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Text(
+                              'Continuar como invitado',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontFamily: 'Inter',
+                                color: grayText,
+                              ),
+                            ),
                     ),
                   ),
                 ],
