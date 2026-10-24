@@ -1,30 +1,42 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:waygo/main.dart';
+import 'package:waygo/map_place.dart';
+import 'package:waygo/ui/screens/map_screen.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  test('Google Maps recibe el destino del punto seleccionado', () {
+    final place = demoPlaces.first;
+    final uri = googleMapsDirectionsUri(place);
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+    expect(uri.host, 'www.google.com');
+    expect(uri.path, '/maps/dir/');
+    expect(uri.queryParameters['api'], '1');
+    expect(
+      uri.queryParameters['destination'],
+      '${place.position.latitude},${place.position.longitude}',
+    );
+  });
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
+  test('Hay cargadores y estaciones de bicicletas en los datos locales', () {
+    expect(demoPlaces.any((place) => place.kind == PlaceKind.charger), isTrue);
+    expect(
+      demoPlaces.any((place) => place.kind == PlaceKind.bikeStation),
+      isTrue,
+    );
+  });
+
+  testWidgets('Al pulsar un punto aparece su información', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: MapScreen()));
+
+    await tester.tap(find.byKey(const ValueKey('marker-mallorca')));
     await tester.pump();
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    expect(find.byKey(const ValueKey('place-card')), findsOneWidget);
+    expect(find.text('Cómo llegar'), findsOneWidget);
+    expect(find.text('Ver detalles'), findsOneWidget);
+
+    await tester.tap(find.text('Ver detalles'));
+    await tester.pumpAndSettle();
+    expect(find.text(demoPlaces.first.description), findsOneWidget);
   });
 }
