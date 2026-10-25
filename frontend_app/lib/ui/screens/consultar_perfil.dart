@@ -5,7 +5,7 @@ import '../controllers/consultar_perfil_bloc.dart';
 
 class ConsultarPerfil extends StatefulWidget {
   const ConsultarPerfil({
-    Key? key,
+    super.key,
     required this.getUserProfile,
     this.accessToken,
   });
