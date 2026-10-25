@@ -3,7 +3,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../map_place.dart';
+import '../../domain/models/map_place.dart';
 
 const _darkGreen = Color(0xFF174C3A);
 const _brightGreen = Color(0xFF47AC3A);

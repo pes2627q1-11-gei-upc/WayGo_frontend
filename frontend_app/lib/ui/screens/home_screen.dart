@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+
 import 'login_screen.dart';
 import 'register_screen.dart';
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key});
+  const HomeScreen({super.key, this.backendBaseUrl});
+
+  final Uri? backendBaseUrl;
 
   @override
   Widget build(BuildContext context) {
@@ -104,7 +107,9 @@ class HomeScreen extends StatelessWidget {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => const RegisterScreen(),
+                            builder: (context) => RegisterScreen(
+                              backendBaseUrl: backendBaseUrl,
+                            ),
                           ),
                         );
                       },
