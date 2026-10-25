@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:waygo/data/repositories/auth_guest_impl.dart';
 
+import '../../data/repositories/user_info_impl.dart';
+import '../../domain/usecases/get_user_profile.dart';
 import '../controllers/guest_sesion_bloc.dart';
+import 'consultar_perfil.dart';
 import 'login_screen.dart';
 import 'map_screen.dart';
 
@@ -185,6 +188,37 @@ class _HomeScreenState extends State<HomeScreen> {
                           fontWeight: FontWeight.bold,
                           color: Colors.black,
                         ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton(
+                    onPressed: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (context) => ConsultarPerfil(
+                            getUserProfile: GetUserProfile(
+                              UserInfoImpl(baseUrl: widget.backendBaseUrl),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: accentGreen,
+                      elevation: 0,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                    ),
+                    child: const Text(
+                      'Consultar perfil',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontFamily: 'Inter',
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
                       ),
                     ),
                   ),
