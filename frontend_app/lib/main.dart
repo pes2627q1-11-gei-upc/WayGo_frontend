@@ -1,11 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:waygo/ui/screens/home_screen.dart';
 
 void main() {
-  const backendBaseUrl = String.fromEnvironment(
-    'WAYGO_API_BASE_URL',
-    defaultValue: 'http://localhost:8080',
-  );
+  final defaultUrl = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+      ? 'http://10.0.2.2:8080'
+      : 'http://localhost:8080';
+
+  const String envUrl = String.fromEnvironment('WAYGO_API_BASE_URL');
+  final backendBaseUrl = envUrl.isNotEmpty ? envUrl : defaultUrl;
 
   runApp(MyApp(backendBaseUrl: Uri.parse(backendBaseUrl)));
 }

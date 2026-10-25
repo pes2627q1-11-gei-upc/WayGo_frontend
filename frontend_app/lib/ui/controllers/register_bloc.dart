@@ -9,6 +9,25 @@ class RegisterBloc extends ChangeNotifier {
 
   bool isLoading = false;
   String? errorMessage;
+  Map<String, String> fieldErrors = {};
+
+  void clearFieldError(String fieldName) {
+    if (fieldErrors.containsKey(fieldName)) {
+      fieldErrors.remove(fieldName);
+      notifyListeners();
+    }
+  }
+
+  void setFieldErrors(Map<String, String> errors) {
+    fieldErrors = Map.from(errors);
+    notifyListeners();
+  }
+
+  void clearAllErrors() {
+    errorMessage = null;
+    fieldErrors.clear();
+    notifyListeners();
+  }
 
   Future<bool> register({
     required String name,
@@ -18,6 +37,7 @@ class RegisterBloc extends ChangeNotifier {
   }) async {
     isLoading = true;
     errorMessage = null;
+    fieldErrors.clear();
     notifyListeners();
 
     try {
@@ -28,6 +48,12 @@ class RegisterBloc extends ChangeNotifier {
         password: password,
       );
       return true;
+    } on AuthApiException catch (error) {
+      errorMessage = error.message;
+      if (error.fieldErrors != null) {
+        fieldErrors = Map.from(error.fieldErrors!);
+      }
+      return false;
     } catch (error) {
       errorMessage = 'No se pudo realizar el registro. Inténtalo de nuevo.';
       return false;
@@ -50,6 +76,9 @@ class RegisterBloc extends ChangeNotifier {
         email: email,
         code: code,
       );
+    } on AuthApiException catch (error) {
+      errorMessage = error.message;
+      return null;
     } catch (error) {
       errorMessage = 'Código de verificación inválido o expirado.';
       return null;
@@ -59,3 +88,4 @@ class RegisterBloc extends ChangeNotifier {
     }
   }
 }
+
