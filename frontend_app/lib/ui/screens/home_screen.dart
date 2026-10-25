@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:waygo/data/repositories/auth_guest_impl.dart';
 
+import '../../data/repositories/user_info_impl.dart';
+import '../../domain/usecases/get_user_profile.dart';
 import '../controllers/guest_sesion_bloc.dart';
 import 'consultar_perfil.dart';
 import 'login_screen.dart';
@@ -195,7 +197,11 @@ class _HomeScreenState extends State<HomeScreen> {
                       Navigator.push(
                         context,
                         MaterialPageRoute(
-                          builder: (context) => const ConsultarPerfil(),
+                          builder: (context) => ConsultarPerfil(
+                            getUserProfile: GetUserProfile(
+                              UserInfoImpl(baseUrl: widget.backendBaseUrl),
+                            ),
+                          ),
                         ),
                       );
                     },
