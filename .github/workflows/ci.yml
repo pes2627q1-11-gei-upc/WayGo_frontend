@@ -2,6 +2,7 @@ name: Frontend CI - WayGo
 
 on:
   pull_request:
+    types: [opened, synchronize, labeled]
     branches:
       - main
       - develop
@@ -40,6 +41,8 @@ jobs:
     runs-on: macos-latest
     needs: build-and-test # Este job solo se ejecuta si el anterior NO falla
     
+    if: contains(github.event.pull_request.labels.*.name, 'e2e') # Solo se ejecuta si el PR tiene la etiqueta 'run-e2e-tests'
+
     steps:
       - name: Checkout del código
         uses: actions/checkout@v4
