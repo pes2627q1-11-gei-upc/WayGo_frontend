@@ -54,7 +54,8 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (context) => MapScreen(accessToken: accessToken),
+        builder: (context) =>
+            MapScreen(accessToken: accessToken, baseUrl: widget.backendBaseUrl),
       ),
     );
   }
@@ -139,7 +140,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         Navigator.push(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => const LoginScreen(),
+                            builder: (context) => LoginScreen(
+                              backendBaseUrl: widget.backendBaseUrl,
+                            ),
                           ),
                         );
                       },

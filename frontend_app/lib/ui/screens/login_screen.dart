@@ -5,7 +5,9 @@ import 'map_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  const LoginScreen({super.key, this.backendBaseUrl});
+
+  final Uri? backendBaseUrl;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -245,7 +247,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         Navigator.pushReplacement(
                           context,
                           MaterialPageRoute(
-                            builder: (context) => const MapScreen(),
+                            builder: (context) =>
+                                MapScreen(baseUrl: widget.backendBaseUrl),
                           ),
                         );
                       },
