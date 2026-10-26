@@ -1,0 +1,43 @@
+name: Frontend CD - Generación de Binarios
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-artifact:
+    name: Compilar APK de Android
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./frontend_app
+
+    steps:
+      - name: Checkout del código
+        uses: actions/checkout@v4
+
+      - name: Configurar Java
+        uses: actions/setup-java@v3
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+
+      - name: Configurar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+
+      - name: Instalar dependencias
+        run: flutter pub get
+
+      - name: Compilar APK de Android
+        run: flutter build apk --release
+
+      # Sustituir en cuanto tengamos Firebase configurado para Android y iOS
+      - name: Guardar APK como Artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: waygo-android-release
+          path: frontend_app/build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 7

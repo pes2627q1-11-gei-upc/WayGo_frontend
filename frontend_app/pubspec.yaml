@@ -38,6 +38,17 @@ dependencies:
   latlong2: ^0.10.1
   url_launcher: ^6.3.3
 
+  # --- NUEVAS HERRAMIENTAS PARA TESTING (CI) ---
+  mocktail: ^1.0.0 
+  integration_test:
+    sdk: flutter
+  patrol: ^3.0.0
+
+  # --- NUEVAS HERRAMIENTAS PARA CD Y NOTIFICACIONES ---
+  firebase_core: ^2.24.0
+  firebase_messaging: ^14.7.10
+
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
