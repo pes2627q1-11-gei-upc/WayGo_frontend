@@ -59,8 +59,8 @@ When updating a task unassigned, it is automatically assigned to the user.
 Change a task's assignment from terminal.
 ```bash
 # Windows
-.\taiga assign 145
+.\taiga assign 144
 
 # Mac/Linux
-./taiga assign 145
+./taiga assign 144
 ```
