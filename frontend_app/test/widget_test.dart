@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:waygo/map_place.dart';
+import 'package:waygo/data/repositories/demo_map_places_impl.dart';
+import 'package:waygo/domain/models/map_place.dart';
 import 'package:waygo/ui/screens/map_screen.dart';
 
 void main() {
@@ -26,7 +27,10 @@ void main() {
   });
 
   testWidgets('Al pulsar un punto aparece su información', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: MapScreen()));
+    await tester.pumpWidget(
+      const MaterialApp(home: MapScreen(mapPlaces: DemoMapPlacesImpl())),
+    );
+    await tester.pump();
 
     await tester.tap(find.byKey(const ValueKey('marker-mallorca')));
     await tester.pump();
@@ -37,6 +41,6 @@ void main() {
 
     await tester.tap(find.text('Ver detalles'));
     await tester.pumpAndSettle();
-    expect(find.text(demoPlaces.first.description), findsOneWidget);
+    expect(find.text(demoPlaces.first.description!), findsOneWidget);
   });
 }

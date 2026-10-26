@@ -1,0 +1,191 @@
+import 'package:flutter/material.dart';
+
+import '../../domain/models/map_place.dart';
+
+const mapDarkGreen = Color(0xFF174C3A);
+const mapBrightGreen = Color(0xFF47AC3A);
+
+// Un campo ausente se muestra como tal, sin completar información ficticia.
+String mapText(String? value, String fallback) =>
+    value == null || value.trim().isEmpty ? fallback : value;
+
+class MapMarker extends StatelessWidget {
+  const MapMarker({
+    super.key,
+    required this.place,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final MapPlace place;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final isBike = place.kind == PlaceKind.bikeStation;
+    final background = selected
+        ? mapDarkGreen
+        : isBike
+        ? mapBrightGreen
+        : Colors.white;
+    return Tooltip(
+      message: mapText(place.name, 'Nombre no disponible'),
+      child: Material(
+        color: background,
+        elevation: 4,
+        shape: const CircleBorder(),
+        child: InkWell(
+          key: ValueKey('marker-${place.id}'),
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Icon(
+                isBike ? Icons.pedal_bike : Icons.electric_bolt,
+                color: selected || isBike ? Colors.white : mapDarkGreen,
+                size: 26,
+              ),
+              if (place.available == false)
+                const Positioned(
+                  right: 3,
+                  bottom: 3,
+                  child: Icon(
+                    Icons.remove_circle,
+                    size: 14,
+                    color: Color(0xFFB45345),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class MapPlaceCard extends StatelessWidget {
+  const MapPlaceCard({
+    super.key,
+    required this.place,
+    required this.onClose,
+    required this.onDirections,
+    required this.onDetails,
+    this.demoData = true,
+  });
+
+  final MapPlace place;
+  final VoidCallback onClose;
+  final VoidCallback onDirections;
+  final VoidCallback onDetails;
+  final bool demoData;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const ValueKey('place-card'),
+    padding: const EdgeInsets.fromLTRB(16, 8, 12, 14),
+    decoration: BoxDecoration(
+      color: mapDarkGreen,
+      borderRadius: BorderRadius.circular(22),
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x33000000),
+          blurRadius: 16,
+          offset: Offset(0, 6),
+        ),
+      ],
+    ),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Center(
+          child: Container(
+            width: 36,
+            height: 3,
+            margin: const EdgeInsets.only(bottom: 5),
+            decoration: BoxDecoration(
+              color: Colors.white54,
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+        ),
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                mapText(place.name, 'Nombre no disponible'),
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            IconButton(
+              tooltip: 'Cerrar información',
+              visualDensity: VisualDensity.compact,
+              onPressed: onClose,
+              icon: const Icon(Icons.close, size: 18, color: Colors.white),
+            ),
+          ],
+        ),
+        Text(
+          mapText(place.address, 'Ubicación no disponible'),
+          style: const TextStyle(color: Color(0xFFDCE9DF), fontSize: 12),
+        ),
+        const SizedBox(height: 9),
+        Text(
+          place.availabilityText ??
+              (place.available == null
+                  ? 'Disponibilidad no disponible'
+                  : place.available!
+                  ? 'Disponible'
+                  : 'No disponible'),
+          style: const TextStyle(color: Colors.white, fontSize: 12),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          mapText(place.summary, 'Información adicional no disponible'),
+          style: const TextStyle(color: Colors.white, fontSize: 12),
+        ),
+        const SizedBox(height: 5),
+        if (demoData)
+          const Text(
+            'Datos y ubicación de demostración',
+            style: TextStyle(color: Color(0xFFDCE9DF), fontSize: 11),
+          ),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: FilledButton(
+                onPressed: onDirections,
+                style: FilledButton.styleFrom(backgroundColor: mapBrightGreen),
+                child: const Text(
+                  'Cómo llegar',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: OutlinedButton(
+                onPressed: onDetails,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  side: const BorderSide(color: Color(0xFFA4C5AD)),
+                ),
+                child: const Text(
+                  'Ver detalles',
+                  style: TextStyle(fontSize: 12),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}

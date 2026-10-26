@@ -1,28 +1,21 @@
 import 'package:latlong2/latlong.dart';
 
-enum PlaceKind { charger, bikeStation }
+import '../../domain/adapters/map_places.dart';
+import '../../domain/models/map_place.dart';
 
-// Datos locales para construir la pantalla antes de conectar las fuentes reales.
-class MapPlace {
-  const MapPlace({
-    required this.id,
-    required this.name,
-    required this.address,
-    required this.position,
-    required this.kind,
-    required this.available,
-    required this.summary,
-    required this.description,
-  });
+class DemoMapPlacesImpl implements MapPlaces {
+  const DemoMapPlacesImpl();
 
-  final String id;
-  final String name;
-  final String address;
-  final LatLng position;
-  final PlaceKind kind;
-  final bool available;
-  final String summary;
-  final String description;
+  @override
+  Future<List<MapPlace>> getPlaces(MapViewport viewport) async => demoPlaces;
+
+  @override
+  Future<MapPlace?> getPlace(MapPlace selected) async {
+    for (final place in demoPlaces) {
+      if (place.id == selected.id && place.kind == selected.kind) return place;
+    }
+    return null;
+  }
 }
 
 // Las coordenadas y la disponibilidad son ilustrativas, no estaciones reales.
@@ -90,9 +83,3 @@ const demoPlaces = <MapPlace>[
     description: 'Estación de bicicletas de demostración cerca de Sant Antoni.',
   ),
 ];
-
-Uri googleMapsDirectionsUri(MapPlace place) =>
-    Uri.https('www.google.com', '/maps/dir/', {
-      'api': '1',
-      'destination': '${place.position.latitude},${place.position.longitude}',
-    });
