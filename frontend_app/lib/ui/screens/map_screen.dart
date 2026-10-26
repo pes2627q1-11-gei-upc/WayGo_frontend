@@ -3,14 +3,16 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../domain/models/map_place.dart';
+import '../../map_place.dart';
 
 const _darkGreen = Color(0xFF174C3A);
 const _brightGreen = Color(0xFF47AC3A);
 const _softGreen = Color(0xFFEAF4E8);
 
 class MapScreen extends StatefulWidget {
-  const MapScreen({super.key});
+  const MapScreen({super.key, this.accessToken});
+
+  final String? accessToken;
 
   @override
   State<MapScreen> createState() => _MapScreenState();
