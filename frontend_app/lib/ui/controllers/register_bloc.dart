@@ -62,30 +62,4 @@ class RegisterBloc extends ChangeNotifier {
       notifyListeners();
     }
   }
-
-  Future<String?> verifyCode({
-    required String email,
-    required String code,
-  }) async {
-    isLoading = true;
-    errorMessage = null;
-    notifyListeners();
-
-    try {
-      return await authRegister.verifyCode(
-        email: email,
-        code: code,
-      );
-    } on AuthApiException catch (error) {
-      errorMessage = error.message;
-      return null;
-    } catch (error) {
-      errorMessage = 'Código de verificación inválido o expirado.';
-      return null;
-    } finally {
-      isLoading = false;
-      notifyListeners();
-    }
-  }
 }
-

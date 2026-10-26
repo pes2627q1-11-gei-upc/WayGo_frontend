@@ -25,17 +25,6 @@ class MockAuthRegister implements AuthRegister {
           );
     }
   }
-
-  @override
-  Future<String> verifyCode({
-    required String email,
-    required String code,
-  }) async {
-    if (code == '123456') {
-      return 'mock_access_token';
-    }
-    throw const AuthApiException('Código de verificación incorrecto.');
-  }
 }
 
 void main() {
@@ -78,13 +67,10 @@ void main() {
   });
 
   group('RegisterScreen Widget Tests', () {
-    testWidgets('Validation errors appear when submitting empty form',
-        (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: RegisterScreen(),
-        ),
-      );
+    testWidgets('Validation errors appear when submitting empty form', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const MaterialApp(home: RegisterScreen()));
 
       final submitButton = find.text('Crear Cuenta');
       expect(submitButton, findsOneWidget);
@@ -95,45 +81,49 @@ void main() {
 
       expect(find.text('El nombre es obligatorio.'), findsOneWidget);
       expect(find.text('El nombre de usuario es obligatorio.'), findsOneWidget);
-      expect(find.text('El correo electrónico es obligatorio.'), findsOneWidget);
+      expect(
+        find.text('El correo electrónico es obligatorio.'),
+        findsOneWidget,
+      );
       expect(find.text('La contraseña es obligatoria.'), findsOneWidget);
     });
 
-    testWidgets('Validation error for invalid email format and short password',
-        (tester) async {
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: RegisterScreen(),
-        ),
-      );
+    testWidgets(
+      'Validation error for invalid email format and short password',
+      (tester) async {
+        await tester.pumpWidget(const MaterialApp(home: RegisterScreen()));
 
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Nombre y apellidos'),
-        'Alex Martin',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextField, 'Nombre de usuario'),
-        'alexmartin',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextField, 'alex.martin@email.com'),
-        'invalid-email',
-      );
-      await tester.enterText(
-        find.widgetWithText(TextField, '••••••••••'),
-        '123',
-      );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Nombre y apellidos'),
+          'Alex Martin',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'Nombre de usuario'),
+          'alexmartin',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, 'alex.martin@email.com'),
+          'invalid-email',
+        );
+        await tester.enterText(
+          find.widgetWithText(TextField, '••••••••••'),
+          '123',
+        );
 
-      final submitButton = find.text('Crear Cuenta');
-      await tester.ensureVisible(submitButton);
-      await tester.tap(submitButton);
-      await tester.pumpAndSettle();
+        final submitButton = find.text('Crear Cuenta');
+        await tester.ensureVisible(submitButton);
+        await tester.tap(submitButton);
+        await tester.pumpAndSettle();
 
-      expect(find.text('Introduce un correo electrónico válido.'), findsOneWidget);
-      expect(
-        find.text('La contraseña debe tener al menos 8 caracteres.'),
-        findsOneWidget,
-      );
-    });
+        expect(
+          find.text('Introduce un correo electrónico válido.'),
+          findsOneWidget,
+        );
+        expect(
+          find.text('La contraseña debe tener al menos 8 caracteres.'),
+          findsOneWidget,
+        );
+      },
+    );
   });
 }

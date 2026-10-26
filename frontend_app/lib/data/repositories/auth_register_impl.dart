@@ -43,7 +43,9 @@ class AuthRegisterImpl implements AuthRegister {
       );
     }
 
-    debugPrint('[AuthRegister] Respuesta backend (HTTP ${response.statusCode}): ${response.body}');
+    debugPrint(
+      '[AuthRegister] Respuesta backend (HTTP ${response.statusCode}): ${response.body}',
+    );
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       return;
@@ -51,61 +53,15 @@ class AuthRegisterImpl implements AuthRegister {
 
     _handleHttpError(
       response,
-      defaultMessage: 'No se pudo realizar el registro (HTTP ${response.statusCode}).',
+      defaultMessage:
+          'No se pudo realizar el registro (HTTP ${response.statusCode}).',
     );
   }
 
-  @override
-  Future<String> verifyCode({
-    required String email,
-    required String code,
-  }) async {
-    final targetUrl = baseUrl.resolve('/api/auth/verify-code/');
-    debugPrint('[AuthRegister] Verificando código en: $targetUrl');
-
-    final http.Response response;
-    try {
-      response = await http.post(
-        targetUrl,
-        headers: const {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        },
-        body: jsonEncode({
-          'email': email,
-          'code': code,
-        }),
-      );
-    } catch (e) {
-      debugPrint('[AuthRegister] Error de conexión: $e');
-      throw const AuthApiException(
-        'No se pudo conectar con el servidor. Verifica tu conexión a internet.',
-      );
-    }
-
-    debugPrint('[AuthRegister] Respuesta verificación (HTTP ${response.statusCode}): ${response.body}');
-
-    if (response.statusCode != 200 && response.statusCode != 201) {
-      _handleHttpError(
-        response,
-        defaultMessage: 'Código de verificación incorrecto o expirado (HTTP ${response.statusCode}).',
-      );
-    }
-
-    try {
-      final decoded = jsonDecode(response.body);
-      if (decoded is Map<String, dynamic> && decoded.containsKey('access')) {
-        final token = decoded['access'];
-        if (token is String && token.isNotEmpty) {
-          return token;
-        }
-      }
-    } catch (_) {}
-
-    return '';
-  }
-
-  Never _handleHttpError(http.Response response, {required String defaultMessage}) {
+  Never _handleHttpError(
+    http.Response response, {
+    required String defaultMessage,
+  }) {
     String generalMessage = defaultMessage;
     final Map<String, String> fieldErrors = {};
 
@@ -215,5 +171,3 @@ class AuthRegisterImpl implements AuthRegister {
     return original;
   }
 }
-
-

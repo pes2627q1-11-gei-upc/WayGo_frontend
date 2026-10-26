@@ -1,9 +1,5 @@
 class AuthApiException implements Exception {
-  const AuthApiException(
-    this.message, {
-    this.fieldErrors,
-    this.statusCode,
-  });
+  const AuthApiException(this.message, {this.fieldErrors, this.statusCode});
 
   final String message;
   final Map<String, String>? fieldErrors;
@@ -20,10 +16,4 @@ abstract class AuthRegister {
     required String email,
     required String password,
   });
-
-  Future<String> verifyCode({
-    required String email,
-    required String code,
-  });
 }
-
