@@ -4,9 +4,7 @@ import 'package:flutter/material.dart';
 import '../../data/repositories/auth_register_impl.dart';
 import '../controllers/register_bloc.dart';
 import '../widgets/google_logo_icon.dart';
-import '../widgets/verification_dialog.dart';
 import 'login_screen.dart';
-import 'map_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key, this.backendBaseUrl});
@@ -29,7 +27,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   void initState() {
     super.initState();
-    final Uri baseUrl = widget.backendBaseUrl ??
+    final Uri baseUrl =
+        widget.backendBaseUrl ??
         Uri.parse(
           !kIsWeb && defaultTargetPlatform == TargetPlatform.android
               ? 'http://10.0.2.2:8080'
@@ -89,7 +88,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     } else if (password.length < 8) {
       errors['password'] = 'La contraseña debe tener al menos 8 caracteres.';
     } else if (password.length > 128) {
-      errors['password'] = 'La contraseña no puede tener más de 128 caracteres.';
+      errors['password'] =
+          'La contraseña no puede tener más de 128 caracteres.';
     }
 
     return errors;
@@ -123,18 +123,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!mounted) return;
 
     if (success) {
+      // TODO: Conectar la verificación por correo cuando se integre en esta historia.
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('¡Cuenta creada correctamente! Inicia sesión para continuar.'),
+          content: Text(
+            '¡Cuenta creada correctamente! Inicia sesión para continuar.',
+          ),
           backgroundColor: Color.fromRGBO(71, 172, 58, 1),
           duration: Duration(seconds: 3),
         ),
       );
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(
-          builder: (context) => const LoginScreen(),
-        ),
+        MaterialPageRoute(builder: (context) => const LoginScreen()),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -146,48 +147,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
         ),
       );
     }
-  }
-
-  void _showVerificationDialog(BuildContext context) {
-    final String userEmail = _emailController.text.trim().isNotEmpty
-        ? _emailController.text.trim()
-        : 'alexmartin@gmail.com';
-
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (BuildContext dialogContext) {
-        return VerificationDialog(
-          userEmail: userEmail,
-          onConfirm: (code) async {
-            final token = await _registerBloc.verifyCode(
-              email: userEmail,
-              code: code,
-            );
-
-            if (!context.mounted) return;
-
-            if (token != null && token.isNotEmpty) {
-              Navigator.pop(dialogContext);
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(
-                  builder: (context) => const MapScreen(),
-                ),
-              );
-            } else {
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(
-                    _registerBloc.errorMessage ?? 'Código de verificación incorrecto.',
-                  ),
-                ),
-              );
-            }
-          },
-        );
-      },
-    );
   }
 
   Widget _buildField({
@@ -222,9 +181,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         Container(
           decoration: BoxDecoration(
             color: inputBg,
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(8),
-            ),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
             border: Border(
               bottom: BorderSide(
                 color: hasError ? Colors.red : accentGreen,
@@ -261,9 +218,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
               suffixIcon: isPassword
                   ? IconButton(
                       icon: Icon(
-                        _showPassword
-                            ? Icons.visibility
-                            : Icons.visibility_off,
+                        _showPassword ? Icons.visibility : Icons.visibility_off,
                         color: Colors.grey.shade600,
                       ),
                       onPressed: () {
@@ -527,8 +482,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ),
                             children: [
                               TextSpan(
-                                text:
-                                    'Al hacer clic en crear cuenta, aceptas nuestros ',
+                                text: 'Al hacer clic en crear cuenta, aceptas nuestros ',
                               ),
                               TextSpan(
                                 text: 'Términos de Servicio',
@@ -599,4 +553,3 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 }
-

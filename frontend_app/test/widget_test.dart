@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:waygo/domain/models/map_place.dart';
+import 'package:waygo/map_place.dart';
 import 'package:waygo/ui/screens/map_screen.dart';
 
 void main() {
