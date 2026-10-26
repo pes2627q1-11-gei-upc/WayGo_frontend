@@ -1,9 +1,12 @@
 # Miscellaneous
+*.env
 *.class
 *.log
 *.pyc
 *.swp
 .env
+.env.*
+!.env.example
 .DS_Store
 .atom/
 .build/

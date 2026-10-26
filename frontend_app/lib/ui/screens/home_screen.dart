@@ -7,6 +7,7 @@ import '../controllers/guest_sesion_bloc.dart';
 import 'consultar_perfil.dart';
 import 'login_screen.dart';
 import 'map_screen.dart';
+import 'register_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key, required this.backendBaseUrl});
@@ -168,7 +169,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     height: 56,
                     child: OutlinedButton(
                       onPressed: () {
-                        // Navegar a registrat
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (context) => RegisterScreen(
+                              backendBaseUrl: widget.backendBaseUrl,
+                            ),
+                          ),
+                        );
                       },
                       style: OutlinedButton.styleFrom(
                         backgroundColor: Colors.white,
