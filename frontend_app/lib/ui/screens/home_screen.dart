@@ -3,6 +3,7 @@ import 'package:waygo/data/repositories/auth_guest_impl.dart';
 
 import '../../data/repositories/user_info_impl.dart';
 import '../../domain/usecases/get_user_profile.dart';
+import '../../domain/usecases/update_user_profile.dart';
 import '../controllers/guest_sesion_bloc.dart';
 import 'consultar_perfil.dart';
 import 'login_screen.dart';
@@ -10,9 +11,10 @@ import 'map_screen.dart';
 import 'register_screen.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key, required this.backendBaseUrl});
+  const HomeScreen({super.key, required this.backendBaseUrl, this.accessToken});
 
   final Uri backendBaseUrl;
+  final String? accessToken;
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -54,7 +56,8 @@ class _HomeScreenState extends State<HomeScreen> {
     Navigator.pushReplacement(
       context,
       MaterialPageRoute(
-        builder: (context) => MapScreen(accessToken: accessToken),
+        builder: (context) =>
+            MapScreen(accessToken: accessToken, baseUrl: widget.backendBaseUrl),
       ),
     );
   }
@@ -204,13 +207,17 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 16),
                   ElevatedButton(
                     onPressed: () {
+                      final userInfo = UserInfoImpl(
+                        baseUrl: widget.backendBaseUrl,
+                      );
+
                       Navigator.push(
                         context,
                         MaterialPageRoute(
                           builder: (context) => ConsultarPerfil(
-                            getUserProfile: GetUserProfile(
-                              UserInfoImpl(baseUrl: widget.backendBaseUrl),
-                            ),
+                            getUserProfile: GetUserProfile(userInfo),
+                            updateUserProfile: UpdateUserProfile(userInfo),
+                            accessToken: widget.accessToken,
                           ),
                         ),
                       );

@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 // Asegúrate de importar el archivo main de tu aplicación
-import 'package:waygo/main.dart' as app; 
+import 'package:waygo/main.dart' as app;
 
 void main() {
   // Inicializa el binding necesario para interactuar con el motor de Flutter nativo
@@ -11,7 +11,7 @@ void main() {
     testWidgets('La aplicación arranca y muestra la pantalla de inicio de sesión', (WidgetTester tester) async {
       // ACT: Levanta la aplicación completa
       app.main();
-      
+
       // Espera a que terminen todas las animaciones y renderizados iniciales
       await tester.pumpAndSettle();
 

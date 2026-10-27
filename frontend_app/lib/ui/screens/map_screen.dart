@@ -1,25 +1,133 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../../map_place.dart';
+import '../../data/repositories/api_map_places_impl.dart';
+import '../../data/repositories/geolocator_device_location_impl.dart';
+import '../../domain/adapters/device_location.dart';
+import '../../data/repositories/demo_map_places_impl.dart';
+import '../../domain/adapters/map_places.dart';
+import '../../domain/models/map_place.dart';
+import '../controllers/map_bloc.dart';
+import '../widgets/map_widgets.dart';
+import '../widgets/common/waygo_bottom_navigation_bar.dart';
 
 const _darkGreen = Color(0xFF174C3A);
 const _brightGreen = Color(0xFF47AC3A);
 const _softGreen = Color(0xFFEAF4E8);
 
 class MapScreen extends StatefulWidget {
-  const MapScreen({super.key, this.accessToken});
+  const MapScreen({
+    super.key,
+    this.accessToken,
+    this.baseUrl,
+    this.mapPlaces,
+    this.deviceLocation,
+  });
 
   final String? accessToken;
+  final Uri? baseUrl;
+  final MapPlaces? mapPlaces;
+  final DeviceLocation? deviceLocation;
 
   @override
   State<MapScreen> createState() => _MapScreenState();
 }
 
 class _MapScreenState extends State<MapScreen> {
-  MapPlace? _selectedPlace;
+  late final MapBloc _bloc;
+  late final MapPlaces _source;
+  late final DeviceLocation _locationSource;
+  final MapController _mapController = MapController();
+  LatLng? _currentLocation;
+  bool _isLocating = false;
+  MapViewport _viewport = const MapViewport(2.12, 41.38, 2.20, 41.42);
+  Timer? _viewportTimer;
+
+  bool get _demoData => _source is DemoMapPlacesImpl;
+
+  void _reload() => _bloc.loadPlaces(_viewport);
+
+  void _onPositionChanged(MapCamera camera, bool hasGesture) {
+    if (!hasGesture) return;
+    final bounds = camera.visibleBounds;
+    _viewport = MapViewport(
+      bounds.southWest.longitude,
+      bounds.southWest.latitude,
+      bounds.northEast.longitude,
+      bounds.northEast.latitude,
+    );
+    _viewportTimer?.cancel();
+    _viewportTimer = Timer(const Duration(milliseconds: 350), _reload);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _source =
+        widget.mapPlaces ??
+        ApiMapPlacesImpl(
+          baseUrl:
+              widget.baseUrl ??
+              Uri.parse(
+                const String.fromEnvironment(
+                  'WAYGO_API_BASE_URL',
+                  defaultValue: 'http://localhost:8080',
+                ),
+              ),
+        );
+    _locationSource = widget.deviceLocation ?? GeolocatorDeviceLocationImpl();
+    _bloc = MapBloc(_source);
+    _bloc.addListener(_refresh);
+    _reload();
+  }
+
+  void _refresh() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _viewportTimer?.cancel();
+    _bloc.removeListener(_refresh);
+    _bloc.dispose();
+    _mapController.dispose();
+    if (_source case ApiMapPlacesImpl api) api.dispose();
+    super.dispose();
+  }
+
+  Future<void> _locate() async {
+    if (_isLocating) return;
+    setState(() => _isLocating = true);
+    try {
+      final location = await _locationSource.currentPosition();
+      if (!mounted) return;
+      setState(() => _currentLocation = location);
+      _bloc.clearSelection();
+      _mapController.move(location, 15);
+      final bounds = _mapController.camera.visibleBounds;
+      _viewport = MapViewport(
+        bounds.southWest.longitude,
+        bounds.southWest.latitude,
+        bounds.northEast.longitude,
+        bounds.northEast.latitude,
+      );
+      _viewportTimer?.cancel();
+      _reload();
+    } catch (error) {
+      if (!mounted) return;
+      final message = error is DeviceLocationException
+          ? error.message
+          : 'No se pudo obtener la ubicación actual. Inténtalo de nuevo.';
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(message)));
+    } finally {
+      if (mounted) setState(() => _isLocating = false);
+    }
+  }
 
   Future<void> _openDirections(MapPlace place) async {
     // Google Maps se ocupa de calcular la ruta; WayGo solo envía el destino.
@@ -55,19 +163,70 @@ class _MapScreenState extends State<MapScreen> {
                 builder: (context, constraints) => Stack(
                   children: [
                     Positioned.fill(child: _map()),
+                    if (_bloc.mapState == MapLoadState.empty &&
+                        _currentLocation != null)
+                      Positioned(
+                        left: 12,
+                        right: 12,
+                        bottom: 12,
+                        child: Card(
+                          color: Colors.white,
+                          child: Padding(
+                            padding: const EdgeInsets.all(12),
+                            child: Text(
+                              'No hay estaciones cerca de tu ubicación.',
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
+                      )
+                    else if (_bloc.mapState != MapLoadState.ready)
+                      Positioned.fill(child: Center(child: _mapFeedback())),
                     Positioned(
                       top: 12,
                       left: 12,
                       child: _mapLabel(
-                        '${demoPlaces.length} puntos · Datos de demostración',
+                        _bloc.mapState == MapLoadState.ready
+                            ? _demoData
+                                  ? '${_bloc.places.length} puntos · Datos de demostración'
+                                  : '${_bloc.places.length} puntos'
+                            : _demoData
+                            ? 'Datos de demostración'
+                            : 'Ubicaciones',
                       ),
                     ),
                     Positioned(
-                      top: 48,
+                      top: 8,
+                      right: 8,
+                      child: IconButton.filledTonal(
+                        tooltip: 'Actualizar mapa',
+                        onPressed: _reload,
+                        icon: const Icon(Icons.refresh, color: _darkGreen),
+                      ),
+                    ),
+                    Positioned(
+                      top: 60,
+                      right: 8,
+                      child: IconButton.filledTonal(
+                        tooltip: 'Mi ubicación',
+                        onPressed: _isLocating ? null : _locate,
+                        icon: _isLocating
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.my_location, color: _darkGreen),
+                      ),
+                    ),
+                    Positioned(
+                      top: 112,
                       right: 10,
                       child: _mapLabel('© OpenStreetMap contributors'),
                     ),
-                    if (_selectedPlace != null)
+                    if (_bloc.selectedPlace != null)
                       Positioned(
                         left: 12,
                         right: 12,
@@ -76,9 +235,7 @@ class _MapScreenState extends State<MapScreen> {
                           constraints: BoxConstraints(
                             maxHeight: constraints.maxHeight * 0.65,
                           ),
-                          child: SingleChildScrollView(
-                            child: _placeCard(_selectedPlace!),
-                          ),
+                          child: SingleChildScrollView(child: _selectedPanel()),
                         ),
                       ),
                   ],
@@ -88,27 +245,9 @@ class _MapScreenState extends State<MapScreen> {
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
+      bottomNavigationBar: WayGoBottomNavigationBar(
         selectedIndex: 0,
-        height: 72,
-        backgroundColor: Colors.white,
-        indicatorColor: _softGreen,
-        onDestinationSelected: (_) {}, // Secciones para una fase posterior.
-        destinations: const [
-          NavigationDestination(icon: Icon(Icons.map_outlined), label: 'Mapa'),
-          NavigationDestination(
-            icon: Icon(Icons.directions_car_outlined),
-            label: 'Vehículos',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.favorite_border),
-            label: 'Preferidos',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline),
-            label: 'Perfil',
-          ),
-        ],
+        onDestinationSelected: (_) {}, // Navegación pendiente de conectar.
       ),
     );
   }
@@ -227,13 +366,107 @@ class _MapScreenState extends State<MapScreen> {
     ),
   );
 
+  Widget _mapFeedback() {
+    final loading = _bloc.mapState == MapLoadState.loading;
+    final failed = _bloc.mapState == MapLoadState.error;
+    return Card(
+      color: Colors.white,
+      margin: const EdgeInsets.all(24),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (loading) const CircularProgressIndicator(),
+            if (!loading)
+              Icon(
+                failed ? Icons.cloud_off_outlined : Icons.location_off_outlined,
+                color: _darkGreen,
+              ),
+            const SizedBox(height: 12),
+            Text(
+              loading
+                  ? 'Cargando puntos del mapa…'
+                  : failed
+                  ? 'No se pudieron cargar las ubicaciones.'
+                  : 'No hay ubicaciones disponibles.',
+              textAlign: TextAlign.center,
+            ),
+            if (failed) ...[
+              const SizedBox(height: 10),
+              TextButton(onPressed: _reload, child: const Text('Reintentar')),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _selectedPanel() {
+    final place = _bloc.selectedDetails;
+    if (_bloc.detailsState == PlaceDetailsState.ready && place != null) {
+      return MapPlaceCard(
+        place: place,
+        demoData: _demoData,
+        onClose: _bloc.clearSelection,
+        onDirections: () => _openDirections(place),
+        onDetails: () => _showDetails(place),
+      );
+    }
+
+    final loading = _bloc.detailsState == PlaceDetailsState.loading;
+    final missing = _bloc.detailsState == PlaceDetailsState.notFound;
+    return Card(
+      key: const ValueKey('place-feedback'),
+      color: _darkGreen,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 12, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _bloc.selectedPlace?.name ?? 'Punto seleccionado',
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Cerrar información',
+                  onPressed: _bloc.clearSelection,
+                  icon: const Icon(Icons.close, color: Colors.white),
+                ),
+              ],
+            ),
+            if (loading) const CircularProgressIndicator(),
+            if (!loading)
+              Text(
+                missing
+                    ? 'Este punto ya no está disponible.'
+                    : 'No se pudo cargar la información del punto.',
+                style: const TextStyle(color: Colors.white),
+              ),
+            if (!loading)
+              TextButton(
+                onPressed: _bloc.retryDetails,
+                child: const Text('Reintentar'),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _map() => FlutterMap(
+    mapController: _mapController,
     options: MapOptions(
       initialCenter: const LatLng(41.3947, 2.1770),
       initialZoom: 13,
       minZoom: 11,
       maxZoom: 18,
-      onTap: (_, _) => setState(() => _selectedPlace = null),
+      onTap: (_, _) => _bloc.clearSelection(),
+      onPositionChanged: _onPositionChanged,
     ),
     children: [
       TileLayer(
@@ -242,60 +475,43 @@ class _MapScreenState extends State<MapScreen> {
       ),
       MarkerLayer(
         markers: [
-          for (final place in demoPlaces)
+          for (final place in _bloc.places)
             Marker(
               point: place.position,
               width: 52,
               height: 52,
-              child: _marker(place),
+              child: MapMarker(
+                place: place,
+                selected:
+                    _bloc.selectedPlace?.id == place.id &&
+                    _bloc.selectedPlace?.kind == place.kind,
+                onTap: () => _bloc.selectPlace(place),
+              ),
+            ),
+          if (_currentLocation case final location?)
+            Marker(
+              point: location,
+              width: 28,
+              height: 28,
+              child: Tooltip(
+                message: 'Mi ubicación',
+                child: Container(
+                  key: const ValueKey('current-location-marker'),
+                  decoration: BoxDecoration(
+                    color: Colors.blue,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 3),
+                    boxShadow: const [
+                      BoxShadow(color: Colors.black26, blurRadius: 6),
+                    ],
+                  ),
+                ),
+              ),
             ),
         ],
       ),
     ],
   );
-
-  Widget _marker(MapPlace place) {
-    final selected = _selectedPlace?.id == place.id;
-    final isBike = place.kind == PlaceKind.bikeStation;
-    final background = selected
-        ? _darkGreen
-        : isBike
-        ? _brightGreen
-        : Colors.white;
-    return Tooltip(
-      message: place.name,
-      child: Material(
-        color: background,
-        elevation: 4,
-        shape: const CircleBorder(),
-        child: InkWell(
-          key: ValueKey('marker-${place.id}'),
-          customBorder: const CircleBorder(),
-          onTap: () => setState(() => _selectedPlace = place),
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              Icon(
-                isBike ? Icons.pedal_bike : Icons.electric_bolt,
-                color: selected || isBike ? Colors.white : _darkGreen,
-                size: 26,
-              ),
-              if (!place.available)
-                const Positioned(
-                  right: 3,
-                  bottom: 3,
-                  child: Icon(
-                    Icons.remove_circle,
-                    size: 14,
-                    color: Color(0xFFB45345),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 
   Widget _mapLabel(String text) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
@@ -306,107 +522,10 @@ class _MapScreenState extends State<MapScreen> {
     child: Text(text, style: const TextStyle(fontSize: 10, color: _darkGreen)),
   );
 
-  Widget _placeCard(MapPlace place) => Container(
-    key: const ValueKey('place-card'),
-    padding: const EdgeInsets.fromLTRB(16, 8, 12, 14),
-    decoration: BoxDecoration(
-      color: _darkGreen,
-      borderRadius: BorderRadius.circular(22),
-      boxShadow: const [
-        BoxShadow(
-          color: Color(0x33000000),
-          blurRadius: 16,
-          offset: Offset(0, 6),
-        ),
-      ],
-    ),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Center(
-          child: Container(
-            width: 36,
-            height: 3,
-            margin: const EdgeInsets.only(bottom: 5),
-            decoration: BoxDecoration(
-              color: Colors.white54,
-              borderRadius: BorderRadius.circular(3),
-            ),
-          ),
-        ),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                place.name,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-            IconButton(
-              tooltip: 'Cerrar información',
-              visualDensity: VisualDensity.compact,
-              onPressed: () => setState(() => _selectedPlace = null),
-              icon: const Icon(Icons.close, size: 18, color: Colors.white),
-            ),
-          ],
-        ),
-        Text(
-          place.address,
-          style: const TextStyle(color: Color(0xFFDCE9DF), fontSize: 12),
-        ),
-        const SizedBox(height: 9),
-        Text(
-          place.available
-              ? 'Disponible · ${place.summary}'
-              : 'No disponible · ${place.summary}',
-          style: const TextStyle(color: Colors.white, fontSize: 12),
-        ),
-        const SizedBox(height: 5),
-        const Text(
-          'Datos y ubicación de demostración',
-          style: TextStyle(color: Color(0xFFDCE9DF), fontSize: 11),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Expanded(
-              child: FilledButton(
-                onPressed: () => _openDirections(place),
-                style: FilledButton.styleFrom(backgroundColor: _brightGreen),
-                child: const Text(
-                  'Cómo llegar',
-                  style: TextStyle(fontSize: 12),
-                ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: OutlinedButton(
-                onPressed: () => _showDetails(place),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: Colors.white,
-                  side: const BorderSide(color: Color(0xFFA4C5AD)),
-                ),
-                child: const Text(
-                  'Ver detalles',
-                  style: TextStyle(fontSize: 12),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
-
   void _showDetails(MapPlace place) => showModalBottomSheet<void>(
     context: context,
     showDragHandle: true,
+    isScrollControlled: true,
     builder: (context) => SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
@@ -415,7 +534,7 @@ class _MapScreenState extends State<MapScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              place.name,
+              mapText(place.name, 'Nombre no disponible'),
               style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
@@ -423,16 +542,21 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ),
             const SizedBox(height: 8),
-            Text(place.address),
+            Text(mapText(place.address, 'Ubicación no disponible')),
             const SizedBox(height: 12),
-            Text(place.summary),
+            Text(mapText(place.summary, 'Información adicional no disponible')),
             const SizedBox(height: 12),
-            Text(place.description),
+            Text(mapText(place.description, 'Descripción no disponible')),
+            for (final detail in place.details) ...[
+              const SizedBox(height: 8),
+              Text(detail),
+            ],
             const SizedBox(height: 16),
-            const Text(
-              'Información y posición ficticias para probar la interfaz.',
-              style: TextStyle(color: Colors.black54, fontSize: 12),
-            ),
+            if (_demoData)
+              const Text(
+                'Información y posición ficticias para probar la interfaz.',
+                style: TextStyle(color: Colors.black54, fontSize: 12),
+              ),
           ],
         ),
       ),

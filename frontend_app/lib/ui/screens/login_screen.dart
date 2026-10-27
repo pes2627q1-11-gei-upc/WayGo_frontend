@@ -295,8 +295,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             color: grayText,
                           ),
                         ),
-
-                        const SizedBox(height: 36),
+const SizedBox(height: 36),
 
                         // Identifier field (Email or Username)
                         _buildField(
@@ -305,6 +304,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           controller: _identifierController,
                           fieldKey: 'identifier',
                           keyboardType: TextInputType.emailAddress,
+                        ),
                         ),
 
                         const SizedBox(height: 20),

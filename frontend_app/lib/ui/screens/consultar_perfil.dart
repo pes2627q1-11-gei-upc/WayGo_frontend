@@ -1,16 +1,20 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/usecases/get_user_profile.dart';
+import '../../domain/usecases/update_user_profile.dart';
 import '../controllers/consultar_perfil_bloc.dart';
+import 'editar_perfil.dart';
 
 class ConsultarPerfil extends StatefulWidget {
   const ConsultarPerfil({
     super.key,
     required this.getUserProfile,
+    required this.updateUserProfile,
     this.accessToken,
   });
 
   final GetUserProfile getUserProfile;
+  final UpdateUserProfile updateUserProfile;
   final String? accessToken;
 
   @override
@@ -200,55 +204,81 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
               const SizedBox(height: 30),
               SizedBox(
                 height: 72,
-                child: OutlinedButton(
-                  onPressed: () {},
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    side: const BorderSide(color: Colors.black26),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      Container(
-                        width: 56,
-                        height: 56,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white,
-                          border: Border.all(color: Colors.black26),
-                        ),
-                        child: const Icon(
-                          Icons.person_outline,
-                          size: 30,
-                          color: primaryGreen,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      const Expanded(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Datos personales',
-                              style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.black,
-                              ),
-                            ),
-                            Text(
-                              'Edita tu información personal',
-                              style: TextStyle(fontSize: 14, color: grayText),
-                            ),
-                          ],
+                child: ListenableBuilder(
+                  listenable: profileBloc,
+                  builder: (context, child) {
+                    final currentProfile = profileBloc.profile;
+
+                    return OutlinedButton(
+                      onPressed: currentProfile == null
+                          ? null
+                          : () async {
+                              final saved = await Navigator.push<bool>(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => EditarPerfil(
+                                    profile: currentProfile,
+                                    updateUserProfile: widget.updateUserProfile,
+                                    accessToken: widget.accessToken,
+                                  ),
+                                ),
+                              );
+
+                              if (!mounted || saved != true) return;
+                              await profileBloc.loadProfile(widget.accessToken);
+                            },
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        side: const BorderSide(color: Colors.black26),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
                         ),
                       ),
-                      const Icon(Icons.chevron_right, color: primaryGreen),
-                    ],
-                  ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white,
+                              border: Border.all(color: Colors.black26),
+                            ),
+                            child: const Icon(
+                              Icons.person_outline,
+                              size: 30,
+                              color: primaryGreen,
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          const Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Datos personales',
+                                  style: TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.black,
+                                  ),
+                                ),
+                                Text(
+                                  'Edita tu información personal',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: grayText,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.chevron_right, color: primaryGreen),
+                        ],
+                      ),
+                    );
+                  },
                 ),
               ),
               const SizedBox(height: 16),

@@ -1,0 +1,227 @@
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:latlong2/latlong.dart';
+
+import '../../domain/adapters/map_places.dart';
+import '../../domain/models/map_place.dart';
+
+// Traduce el GeoJSON del backend a los datos que usa la pantalla.
+class ApiMapPlacesImpl implements MapPlaces {
+  ApiMapPlacesImpl({required this.baseUrl, http.Client? client})
+    : _client = client ?? http.Client(),
+      _ownsClient = client == null;
+
+  final Uri baseUrl;
+  final http.Client _client;
+  final bool _ownsClient;
+  static const _timeout = Duration(seconds: 12);
+
+  void dispose() {
+    if (_ownsClient) _client.close();
+  }
+
+  @override
+  Future<List<MapPlace>> getPlaces(MapViewport viewport) async {
+    final responses = await Future.wait([
+      _getCollection('charging-points', PlaceKind.charger, viewport),
+      _getCollection('bike-stations', PlaceKind.bikeStation, viewport),
+    ]);
+    return [for (final group in responses) ...group];
+  }
+
+  Future<List<MapPlace>> _getCollection(
+    String path,
+    PlaceKind kind,
+    MapViewport viewport,
+  ) async {
+    final uri = baseUrl
+        .resolve('/api/v1/stations/$path/')
+        .replace(queryParameters: {'in_bbox': viewport.bbox});
+    final response = await _client
+        .get(uri, headers: const {'Accept': 'application/json'})
+        .timeout(_timeout);
+    if (response.statusCode != 200) {
+      throw Exception('Error al cargar el mapa (HTTP ${response.statusCode}).');
+    }
+
+    final body = _jsonObject(response.body);
+    if (body['type'] != 'FeatureCollection' || body['features'] is! List) {
+      throw const FormatException('La lista de puntos no es GeoJSON válido.');
+    }
+    return [
+      for (final feature in body['features'] as List)
+        _parseFeature(feature, kind),
+    ];
+  }
+
+  @override
+  Future<MapPlace?> getPlace(MapPlace place) async {
+    final path = place.kind == PlaceKind.charger
+        ? 'charging-points'
+        : 'bike-stations';
+    final id = Uri.encodeComponent(place.id);
+    final uri = baseUrl.resolve('/api/v1/stations/$path/$id/');
+    final response = await _client
+        .get(uri, headers: const {'Accept': 'application/json'})
+        .timeout(_timeout);
+    if (response.statusCode == 404) return null;
+    if (response.statusCode != 200) {
+      throw Exception(
+        'Error al cargar el punto (HTTP ${response.statusCode}).',
+      );
+    }
+    return _parseFeature(_jsonObject(response.body), place.kind, detail: true);
+  }
+
+  MapPlace _parseFeature(Object? value, PlaceKind kind, {bool detail = false}) {
+    if (value is! Map<String, dynamic> || value['type'] != 'Feature') {
+      throw const FormatException('El punto no es GeoJSON válido.');
+    }
+    final properties = value['properties'];
+    final geometry = value['geometry'];
+    if (properties is! Map<String, dynamic> ||
+        geometry is! Map<String, dynamic> ||
+        geometry['type'] != 'Point' ||
+        geometry['coordinates'] is! List) {
+      throw const FormatException('Faltan propiedades o coordenadas.');
+    }
+    final coordinates = geometry['coordinates'] as List;
+    if (coordinates.length < 2 ||
+        coordinates[0] is! num ||
+        coordinates[1] is! num) {
+      throw const FormatException('Coordenadas no válidas.');
+    }
+    final longitude = (coordinates[0] as num).toDouble();
+    final latitude = (coordinates[1] as num).toDouble();
+    if (longitude < -180 ||
+        longitude > 180 ||
+        latitude < -90 ||
+        latitude > 90) {
+      throw const FormatException('Coordenadas fuera de rango.');
+    }
+    final id = properties['point_id'];
+    if (id is! String || id.trim().isEmpty) {
+      throw const FormatException('Falta el identificador del punto.');
+    }
+
+    final isCharger = kind == PlaceKind.charger;
+    final status = properties['status'];
+    final operational = properties['operational'];
+    final available = isCharger
+        ? (status == 'OPEN'
+              ? true
+              : status == 'CLOSE'
+              ? false
+              : null)
+        : operational is bool
+        ? operational
+        : null;
+
+    String? summary;
+    String? description;
+    final details = <String>[];
+
+    if (isCharger) {
+      final current = _string(properties['current_type']);
+      final speed = _string(properties['speed_category']);
+      final speedLabel = speed == null ? null : _speedLabel(speed);
+      summary = [
+        ?current,
+        ?speedLabel,
+        if (detail && properties['number_of_chargers'] is num)
+          '${properties['number_of_chargers']} cargadores',
+      ].join(' · ');
+      if (summary.isEmpty) summary = null;
+      if (detail) {
+        final chargers = properties['chargers'];
+        if (chargers is List) {
+          for (final charger in chargers) {
+            if (charger is! Map<String, dynamic>) continue;
+            final chargerType = charger['charger_type'];
+            final typeName = chargerType is Map<String, dynamic>
+                ? _string(chargerType['name'])
+                : null;
+            final info = [
+              typeName ?? 'Conector',
+              if (charger['power'] is num) '${charger['power']} kW',
+              if (charger['schedule'] is String) charger['schedule'] as String,
+            ].join(' · ');
+            details.add(info);
+            if (charger['price'] is num) {
+              details.add('Precio: ${charger['price']} (unidad no indicada)');
+            }
+          }
+        }
+      }
+    } else {
+      final system = _string(properties['system']);
+      if (detail) {
+        final electric = properties['available_electric_bikes'];
+        final mechanical = properties['available_mechanical_bikes'];
+        final slots = properties['available_slots'];
+        summary = [
+          if (electric is num) '$electric eléctricas',
+          if (mechanical is num) '$mechanical mecánicas',
+          if (slots is num) '$slots anclajes libres',
+        ].join(' · ');
+        if (summary.isEmpty) summary = null;
+        if (system != null) details.add('Red: $system');
+        if (properties['capacity'] is num) {
+          details.add('Capacidad: ${properties['capacity']} plazas');
+        }
+        if (properties['last_updated'] is String) {
+          details.add('Actualizado: ${properties['last_updated']}');
+        }
+      } else {
+        summary = system;
+      }
+      description = system == null ? null : 'Estación de $system';
+    }
+
+    final availabilityText = isCharger
+        ? available == true
+              ? 'Punto abierto'
+              : available == false
+              ? 'Punto cerrado'
+              : null
+        : available == true
+        ? 'Estación operativa'
+        : available == false
+        ? 'Fuera de servicio'
+        : null;
+
+    return MapPlace(
+      id: id,
+      name:
+          _string(properties['name']) ??
+          (isCharger ? 'Punto de carga $id' : 'Estación de bicicletas $id'),
+      address: _string(properties['address']),
+      position: LatLng(latitude, longitude),
+      kind: kind,
+      available: available,
+      availabilityText: availabilityText,
+      summary: summary,
+      description: description,
+      details: details,
+    );
+  }
+
+  Map<String, dynamic> _jsonObject(String body) {
+    final decoded = jsonDecode(body);
+    if (decoded is! Map<String, dynamic>) {
+      throw const FormatException('La respuesta de la API no es un objeto.');
+    }
+    return decoded;
+  }
+
+  String? _string(Object? value) =>
+      value is String && value.trim().isNotEmpty ? value.trim() : null;
+
+  String _speedLabel(String speed) => switch (speed) {
+    'Fast' => 'Rápido',
+    'Semi-fast' => 'Semirrápido',
+    'Super-fast' => 'Ultrarrápido',
+    _ => speed,
+  };
+}
