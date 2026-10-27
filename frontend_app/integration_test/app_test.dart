@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 // Asegúrate de importar el archivo main de tu aplicación
-import 'package:waygo_front/main.dart' as app; 
+import 'package:waygo/main.dart' as app; 
 
 void main() {
   // Inicializa el binding necesario para interactuar con el motor de Flutter nativo

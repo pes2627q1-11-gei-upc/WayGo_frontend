@@ -140,7 +140,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           context,
                           MaterialPageRoute(
                             builder: (context) => LoginScreen(
-                              backendBaseUrl: backendBaseUrl,
+                              backendBaseUrl: widget.backendBaseUrl,
                             ),
                           ),
                         );

@@ -1,10 +1,13 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../../data/repositories/auth_login_impl.dart';
 import '../../data/repositories/auth_register_impl.dart';
+import '../controllers/login_bloc.dart';
 import '../controllers/register_bloc.dart';
 import '../widgets/google_logo_icon.dart';
 import 'login_screen.dart';
+import 'map_screen.dart';
 
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key, this.backendBaseUrl});
@@ -23,12 +26,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   bool _showPassword = false;
   late final RegisterBloc _registerBloc;
+  late final LoginBloc _loginBloc;
 
   @override
   void initState() {
     super.initState();
-    final Uri baseUrl =
-        widget.backendBaseUrl ??
+    final Uri baseUrl = widget.backendBaseUrl ??
         Uri.parse(
           !kIsWeb && defaultTargetPlatform == TargetPlatform.android
               ? 'http://10.0.2.2:8080'
@@ -36,11 +39,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
         );
     final authRegister = AuthRegisterImpl(baseUrl: baseUrl);
     _registerBloc = RegisterBloc(authRegister);
+
+    final authLogin = AuthLoginImpl(baseUrl: baseUrl);
+    _loginBloc = LoginBloc(authLogin);
   }
 
   @override
   void dispose() {
     _registerBloc.dispose();
+    _loginBloc.dispose();
     _nameController.dispose();
     _usernameController.dispose();
     _emailController.dispose();
@@ -88,8 +95,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
     } else if (password.length < 8) {
       errors['password'] = 'La contraseña debe tener al menos 8 caracteres.';
     } else if (password.length > 128) {
-      errors['password'] =
-          'La contraseña no puede tener más de 128 caracteres.';
+      errors['password'] = 'La contraseña no puede tener más de 128 caracteres.';
     }
 
     return errors;
@@ -123,19 +129,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!mounted) return;
 
     if (success) {
-      // TODO: Conectar la verificación por correo cuando se integre en esta historia.
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text(
-            '¡Cuenta creada correctamente! Inicia sesión para continuar.',
-          ),
+          content: Text('¡Cuenta creada correctamente! Inicia sesión para continuar.'),
           backgroundColor: Color.fromRGBO(71, 172, 58, 1),
           duration: Duration(seconds: 3),
         ),
       );
       Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (context) => const LoginScreen()),
+        MaterialPageRoute(
+          builder: (context) => const LoginScreen(),
+        ),
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -143,6 +148,35 @@ class _RegisterScreenState extends State<RegisterScreen> {
           content: Text(
             _registerBloc.errorMessage ?? 'Error al registrar usuario.',
           ),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    }
+  }
+
+  Future<void> _handleGoogleLogin() async {
+    final session = await _loginBloc.loginWithGoogle();
+    if (!mounted) return;
+
+    if (session != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('¡Sesión iniciada con Google con éxito!'),
+          backgroundColor: Color.fromRGBO(71, 172, 58, 1),
+          duration: Duration(seconds: 2),
+        ),
+      );
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const MapScreen(),
+        ),
+      );
+    } else if (_loginBloc.errorMessage != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_loginBloc.errorMessage!),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -181,7 +215,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         Container(
           decoration: BoxDecoration(
             color: inputBg,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(8),
+            ),
             border: Border(
               bottom: BorderSide(
                 color: hasError ? Colors.red : accentGreen,
@@ -218,7 +254,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
               suffixIcon: isPassword
                   ? IconButton(
                       icon: Icon(
-                        _showPassword ? Icons.visibility : Icons.visibility_off,
+                        _showPassword
+                            ? Icons.visibility
+                            : Icons.visibility_off,
                         color: Colors.grey.shade600,
                       ),
                       onPressed: () {
@@ -435,9 +473,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           width: double.infinity,
                           height: 54,
                           child: ElevatedButton(
-                            onPressed: () {
-                              // Acción de Google Sign-In
-                            },
+                            onPressed: _loginBloc.isLoading ? null : _handleGoogleLogin,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFFEEEEEE),
                               elevation: 0,
@@ -482,7 +518,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ),
                             children: [
                               TextSpan(
-                                text: 'Al hacer clic en crear cuenta, aceptas nuestros ',
+                                text:
+                                    'Al hacer clic en crear cuenta, aceptas nuestros ',
                               ),
                               TextSpan(
                                 text: 'Términos de Servicio',
@@ -553,3 +590,4 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 }
+

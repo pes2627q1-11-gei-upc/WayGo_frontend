@@ -111,6 +111,35 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Future<void> _handleGoogleLogin() async {
+    final session = await _loginBloc.loginWithGoogle();
+    if (!mounted) return;
+
+    if (session != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('¡Sesión iniciada con Google con éxito!'),
+          backgroundColor: Color.fromRGBO(71, 172, 58, 1),
+          duration: Duration(seconds: 2),
+        ),
+      );
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => const MapScreen(),
+        ),
+      );
+    } else if (_loginBloc.errorMessage != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_loginBloc.errorMessage!),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    }
+  }
+
   Widget _buildField({
     required String label,
     required String hintText,
@@ -404,9 +433,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           width: double.infinity,
                           height: 54,
                           child: ElevatedButton(
-                            onPressed: () {
-                              // Acción de Google Sign-In
-                            },
+                            onPressed: _loginBloc.isLoading ? null : _handleGoogleLogin,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFFEEEEEE),
                               elevation: 0,
