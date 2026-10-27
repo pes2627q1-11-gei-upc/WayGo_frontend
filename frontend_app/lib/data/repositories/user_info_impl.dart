@@ -26,7 +26,45 @@ class UserInfoImpl implements UserInfoAdp {
       );
     }
 
-    final decoded = jsonDecode(response.body);
+    return _decodeProfile(response.body);
+  }
+
+  @override
+  Future<UserProfile> updateProfile(
+    String accessToken,
+    String? name,
+    String? username,
+  ) async {
+    final data = <String, dynamic>{};
+
+    if (name != null) data['name'] = name;
+    if (username != null) data['username'] = username;
+
+    if (data.isEmpty) {
+      throw ArgumentError('Debes indicar al menos un campo para actualizar.');
+    }
+
+    final response = await http.patch(
+      baseUrl.resolve("/api/auth/profile/"),
+      headers: {
+        'Accept': 'application/json',
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer $accessToken',
+      },
+      body: jsonEncode(data),
+    );
+
+    if (response.statusCode != 200) {
+      throw Exception(
+        "No se pudo actualizar el perfil (HTTP ${response.statusCode}).",
+      );
+    }
+
+    return _decodeProfile(response.body);
+  }
+
+  UserProfile _decodeProfile(String body) {
+    final decoded = jsonDecode(body);
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException("La respuesta del perfil no es válida.");
     }
