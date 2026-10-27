@@ -305,7 +305,6 @@ const SizedBox(height: 36),
                           fieldKey: 'identifier',
                           keyboardType: TextInputType.emailAddress,
                         ),
-                        ),
 
                         const SizedBox(height: 20),
 
