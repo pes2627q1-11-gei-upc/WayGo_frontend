@@ -11,7 +11,7 @@ void main() {
     testWidgets('La aplicación arranca y muestra la pantalla de inicio de sesión', (WidgetTester tester) async {
       // ACT: Levanta la aplicación completa
       app.main();
-      
+
       // Espera a que terminen todas las animaciones y renderizados iniciales
       await tester.pumpAndSettle();
 

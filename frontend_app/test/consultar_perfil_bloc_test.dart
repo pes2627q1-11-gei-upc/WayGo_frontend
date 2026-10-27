@@ -28,6 +28,15 @@ class UserInfoFalso implements UserInfoAdp {
       languageDisplay: 'Español',
     );
   }
+
+  @override
+  Future<UserProfile> updateProfile(
+    String accessToken,
+    String? name,
+    String? username,
+  ) async {
+    return getProfile(accessToken);
+  }
 }
 
 void main() {
