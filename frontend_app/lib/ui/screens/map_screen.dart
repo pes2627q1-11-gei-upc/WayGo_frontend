@@ -6,14 +6,18 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/repositories/api_map_places_impl.dart';
-import '../../data/repositories/geolocator_device_location_impl.dart';
-import '../../domain/adapters/device_location.dart';
 import '../../data/repositories/demo_map_places_impl.dart';
+import '../../data/repositories/geolocator_device_location_impl.dart';
+import '../../data/repositories/user_info_impl.dart';
+import '../../domain/adapters/device_location.dart';
 import '../../domain/adapters/map_places.dart';
 import '../../domain/models/map_place.dart';
+import '../../domain/usecases/get_user_profile.dart';
+import '../../domain/usecases/update_user_profile.dart';
 import '../controllers/map_bloc.dart';
-import '../widgets/map_widgets.dart';
 import '../widgets/common/waygo_bottom_navigation_bar.dart';
+import '../widgets/map_widgets.dart';
+import 'consultar_perfil.dart';
 
 const _darkGreen = Color(0xFF174C3A);
 const _brightGreen = Color(0xFF47AC3A);
@@ -247,7 +251,28 @@ class _MapScreenState extends State<MapScreen> {
       ),
       bottomNavigationBar: WayGoBottomNavigationBar(
         selectedIndex: 0,
-        onDestinationSelected: (_) {}, // Navegación pendiente de conectar.
+        onDestinationSelected: (index) {
+          if (index == 3) {
+            final effectiveBaseUrl = widget.baseUrl ??
+                Uri.parse(
+                  const String.fromEnvironment(
+                    'WAYGO_API_BASE_URL',
+                    defaultValue: 'http://localhost:8080',
+                  ),
+                );
+            final userInfo = UserInfoImpl(baseUrl: effectiveBaseUrl);
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => ConsultarPerfil(
+                  getUserProfile: GetUserProfile(userInfo),
+                  updateUserProfile: UpdateUserProfile(userInfo),
+                  accessToken: widget.accessToken,
+                ),
+              ),
+            );
+          }
+        },
       ),
     );
   }

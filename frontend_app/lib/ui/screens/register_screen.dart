@@ -5,6 +5,7 @@ import '../../data/repositories/auth_login_impl.dart';
 import '../../data/repositories/auth_register_impl.dart';
 import '../controllers/login_bloc.dart';
 import '../controllers/register_bloc.dart';
+import '../widgets/email_verification_dialog.dart';
 import '../widgets/google_logo_icon.dart';
 import 'login_screen.dart';
 import 'map_screen.dart';
@@ -119,6 +120,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
 
+    final baseUrl = widget.backendBaseUrl ??
+        Uri.parse(
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+              ? 'http://10.0.2.2:8080'
+              : 'http://localhost:8080',
+        );
+
     final success = await _registerBloc.register(
       name: name,
       username: username,
@@ -129,17 +137,71 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (!mounted) return;
 
     if (success) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('¡Cuenta creada correctamente! Inicia sesión para continuar.'),
-          backgroundColor: Color.fromRGBO(71, 172, 58, 1),
-          duration: Duration(seconds: 3),
+      final verified = await EmailVerificationDialog.show(
+        context,
+        email: email,
+        onVerify: (code) => _registerBloc.verifyEmail(
+          email: email,
+          code: code,
         ),
+        onResend: () => _registerBloc.resendCode(email: email),
       );
+
+      if (!mounted) return;
+
+      if (verified == true) {
+        final session = await _loginBloc.login(
+          identifier: email,
+          password: password,
+        );
+
+        if (!mounted) return;
+
+        if (session != null) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('¡Email verificado y sesión iniciada con éxito!'),
+              backgroundColor: Color.fromRGBO(71, 172, 58, 1),
+              duration: Duration(seconds: 2),
+            ),
+          );
+
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (context) => MapScreen(
+                accessToken: session.access,
+                baseUrl: baseUrl,
+              ),
+            ),
+          );
+          return;
+        }
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('¡Email verificado correctamente! Inicia sesión para continuar.'),
+            backgroundColor: Color.fromRGBO(71, 172, 58, 1),
+            duration: Duration(seconds: 3),
+          ),
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Tu cuenta requiere ser verificada antes de iniciar sesión.'),
+            backgroundColor: Colors.orange,
+            duration: Duration(seconds: 3),
+          ),
+        );
+      }
+
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (context) => const LoginScreen(),
+          builder: (context) => LoginScreen(
+            backendBaseUrl: baseUrl,
+            initialEmail: email,
+          ),
         ),
       );
     } else {
@@ -155,6 +217,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _handleGoogleLogin() async {
+    final baseUrl = widget.backendBaseUrl ??
+        Uri.parse(
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+              ? 'http://10.0.2.2:8080'
+              : 'http://localhost:8080',
+        );
+
     final session = await _loginBloc.loginWithGoogle();
     if (!mounted) return;
 
@@ -170,7 +239,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (context) => const MapScreen(),
+          builder: (context) => MapScreen(
+            accessToken: session.access,
+            baseUrl: baseUrl,
+          ),
         ),
       );
     } else if (_loginBloc.errorMessage != null) {

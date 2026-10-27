@@ -62,4 +62,57 @@ class RegisterBloc extends ChangeNotifier {
       notifyListeners();
     }
   }
+
+  Future<bool> verifyEmail({
+    required String email,
+    required String code,
+  }) async {
+    isLoading = true;
+    errorMessage = null;
+    fieldErrors.clear();
+    notifyListeners();
+
+    try {
+      await authRegister.verifyEmail(
+        email: email,
+        code: code,
+      );
+      return true;
+    } on AuthApiException catch (error) {
+      errorMessage = error.message;
+      if (error.fieldErrors != null) {
+        fieldErrors = Map.from(error.fieldErrors!);
+      }
+      return false;
+    } catch (error) {
+      errorMessage = 'Código de verificación incorrecto o caducado.';
+      return false;
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<bool> resendCode({
+    required String email,
+  }) async {
+    isLoading = true;
+    errorMessage = null;
+    fieldErrors.clear();
+    notifyListeners();
+
+    try {
+      await authRegister.resendCode(email: email);
+      return true;
+    } on AuthApiException catch (error) {
+      errorMessage = error.message;
+      return false;
+    } catch (error) {
+      errorMessage = 'No se pudo reenviar el código de verificación.';
+      return false;
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
 }

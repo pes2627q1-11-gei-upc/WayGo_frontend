@@ -8,9 +8,10 @@ import 'map_screen.dart';
 import 'register_screen.dart';
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key, this.backendBaseUrl});
+  const LoginScreen({super.key, this.backendBaseUrl, this.initialEmail});
 
   final Uri? backendBaseUrl;
+  final String? initialEmail;
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
@@ -26,6 +27,9 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   void initState() {
     super.initState();
+    if (widget.initialEmail != null && widget.initialEmail!.isNotEmpty) {
+      _identifierController.text = widget.initialEmail!;
+    }
     final Uri baseUrl = widget.backendBaseUrl ??
         Uri.parse(
           !kIsWeb && defaultTargetPlatform == TargetPlatform.android
@@ -77,6 +81,13 @@ class _LoginScreenState extends State<LoginScreen> {
     final identifier = _identifierController.text.trim();
     final password = _passwordController.text;
 
+    final Uri baseUrl = widget.backendBaseUrl ??
+        Uri.parse(
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+              ? 'http://10.0.2.2:8080'
+              : 'http://localhost:8080',
+        );
+
     final session = await _loginBloc.login(
       identifier: identifier,
       password: password,
@@ -96,7 +107,10 @@ class _LoginScreenState extends State<LoginScreen> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (context) => const MapScreen(),
+          builder: (context) => MapScreen(
+            accessToken: session.access,
+            baseUrl: baseUrl,
+          ),
         ),
       );
     } else {
@@ -112,6 +126,13 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _handleGoogleLogin() async {
+    final Uri baseUrl = widget.backendBaseUrl ??
+        Uri.parse(
+          !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+              ? 'http://10.0.2.2:8080'
+              : 'http://localhost:8080',
+        );
+
     final session = await _loginBloc.loginWithGoogle();
     if (!mounted) return;
 
@@ -127,7 +148,10 @@ class _LoginScreenState extends State<LoginScreen> {
       Navigator.pushReplacement(
         context,
         MaterialPageRoute(
-          builder: (context) => const MapScreen(),
+          builder: (context) => MapScreen(
+            accessToken: session.access,
+            baseUrl: baseUrl,
+          ),
         ),
       );
     } else if (_loginBloc.errorMessage != null) {

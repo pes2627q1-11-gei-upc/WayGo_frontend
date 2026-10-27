@@ -58,6 +58,90 @@ class AuthRegisterImpl implements AuthRegister {
     );
   }
 
+  @override
+  Future<void> verifyEmail({
+    required String email,
+    required String code,
+  }) async {
+    final targetUrl = baseUrl.resolve('/api/auth/verify-email/');
+    debugPrint('[AuthRegister] Intentando verificar email en: $targetUrl');
+
+    final http.Response response;
+    try {
+      response = await http.post(
+        targetUrl,
+        headers: const {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({
+          'email': email,
+          'code': code,
+        }),
+      );
+    } catch (e) {
+      debugPrint('[AuthRegister] Error de conexión al verificar email: $e');
+      throw const AuthApiException(
+        'No se pudo conectar con el servidor. Verifica tu conexión a internet o la dirección del backend.',
+      );
+    }
+
+    debugPrint(
+      '[AuthRegister] Respuesta verificar email (HTTP ${response.statusCode}): ${response.body}',
+    );
+
+    if (response.statusCode == 200) {
+      return;
+    }
+
+    _handleHttpError(
+      response,
+      defaultMessage:
+          'Código de verificación incorrecto o caducado.',
+    );
+  }
+
+  @override
+  Future<void> resendCode({
+    required String email,
+  }) async {
+    final targetUrl = baseUrl.resolve('/api/auth/resend-code/');
+    debugPrint('[AuthRegister] Intentando reenviar código en: $targetUrl');
+
+    final http.Response response;
+    try {
+      response = await http.post(
+        targetUrl,
+        headers: const {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+        },
+        body: jsonEncode({
+          'email': email,
+        }),
+      );
+    } catch (e) {
+      debugPrint('[AuthRegister] Error de conexión al reenviar código: $e');
+      throw const AuthApiException(
+        'No se pudo conectar con el servidor. Verifica tu conexión a internet o la dirección del backend.',
+      );
+    }
+
+    debugPrint(
+      '[AuthRegister] Respuesta reenviar código (HTTP ${response.statusCode}): ${response.body}',
+    );
+
+    if (response.statusCode == 200) {
+      return;
+    }
+
+    _handleHttpError(
+      response,
+      defaultMessage:
+          'No se pudo reenviar el código de verificación.',
+    );
+  }
+
   Never _handleHttpError(
     http.Response response, {
     required String defaultMessage,

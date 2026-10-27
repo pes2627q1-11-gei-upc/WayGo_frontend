@@ -86,7 +86,7 @@ void main() {
     });
   });
 
-  group('LoginScreen Widget Tests', () {
+  group('LoginScreen Widget & Navigation Tests', () {
     testWidgets('Validation errors appear when submitting empty form',
         (tester) async {
       await tester.pumpWidget(
@@ -110,6 +110,16 @@ void main() {
         find.text('Introduce tu contraseña.'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('LoginScreen fills initialEmail when provided', (tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: LoginScreen(initialEmail: 'unverified@example.com'),
+        ),
+      );
+
+      expect(find.text('unverified@example.com'), findsOneWidget);
     });
   });
 }
