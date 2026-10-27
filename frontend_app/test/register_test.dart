@@ -3,9 +3,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:waygo/domain/adapters/auth_register.dart';
 import 'package:waygo/ui/controllers/register_bloc.dart';
 import 'package:waygo/ui/screens/register_screen.dart';
+import 'package:waygo/ui/widgets/email_verification_dialog.dart';
 
 class MockAuthRegister implements AuthRegister {
   bool shouldSucceed = true;
+  bool verifyShouldSucceed = true;
+  bool resendShouldSucceed = true;
   AuthApiException? apiExceptionToThrow;
 
   @override
@@ -22,6 +25,33 @@ class MockAuthRegister implements AuthRegister {
             fieldErrors: {
               'email': 'Este correo electrónico ya está registrado.',
             },
+          );
+    }
+  }
+
+  @override
+  Future<void> verifyEmail({
+    required String email,
+    required String code,
+  }) async {
+    if (!verifyShouldSucceed) {
+      throw apiExceptionToThrow ??
+          const AuthApiException(
+            'Código de verificación incorrecto o caducado.',
+            statusCode: 400,
+          );
+    }
+  }
+
+  @override
+  Future<void> resendCode({
+    required String email,
+  }) async {
+    if (!resendShouldSucceed) {
+      throw apiExceptionToThrow ??
+          const AuthApiException(
+            'No se pudo reenviar el código de verificación.',
+            statusCode: 400,
           );
     }
   }
@@ -63,6 +93,81 @@ void main() {
 
       bloc.clearFieldError('email');
       expect(bloc.fieldErrors.containsKey('email'), isFalse);
+    });
+
+    test('verifyEmail success returns true', () async {
+      final mock = MockAuthRegister()..verifyShouldSucceed = true;
+      final bloc = RegisterBloc(mock);
+
+      final result = await bloc.verifyEmail(
+        email: 'test@example.com',
+        code: '123456',
+      );
+
+      expect(result, isTrue);
+      expect(bloc.errorMessage, isNull);
+    });
+
+    test('verifyEmail failure sets errorMessage and returns false', () async {
+      final mock = MockAuthRegister()..verifyShouldSucceed = false;
+      final bloc = RegisterBloc(mock);
+
+      final result = await bloc.verifyEmail(
+        email: 'test@example.com',
+        code: '000000',
+      );
+
+      expect(result, isFalse);
+      expect(bloc.errorMessage, 'Código de verificación incorrecto o caducado.');
+    });
+
+    test('resendCode success returns true', () async {
+      final mock = MockAuthRegister()..resendShouldSucceed = true;
+      final bloc = RegisterBloc(mock);
+
+      final result = await bloc.resendCode(email: 'test@example.com');
+      expect(result, isTrue);
+    });
+  });
+
+  group('EmailVerificationDialog Widget Tests', () {
+    testWidgets('EmailVerificationDialog renders and triggers onVerify', (tester) async {
+      bool verified = false;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => ElevatedButton(
+              onPressed: () {
+                EmailVerificationDialog.show(
+                  context,
+                  email: 'test@domain.com',
+                  onVerify: (code) async {
+                    if (code == '123456') {
+                      verified = true;
+                      return true;
+                    }
+                    return false;
+                  },
+                  onResend: () async => true,
+                );
+              },
+              child: const Text('Open Dialog'),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open Dialog'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Te enviamos un código a'), findsOneWidget);
+      expect(find.text('test@domain.com'), findsOneWidget);
+
+      await tester.enterText(find.byType(TextField), '123456');
+      await tester.tap(find.text('Aceptar'));
+      await tester.pumpAndSettle();
+
+      expect(verified, isTrue);
     });
   });
 

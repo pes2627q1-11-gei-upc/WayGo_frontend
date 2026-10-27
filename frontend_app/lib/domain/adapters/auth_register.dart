@@ -16,4 +16,13 @@ abstract class AuthRegister {
     required String email,
     required String password,
   });
+
+  Future<void> verifyEmail({
+    required String email,
+    required String code,
+  });
+
+  Future<void> resendCode({
+    required String email,
+  });
 }

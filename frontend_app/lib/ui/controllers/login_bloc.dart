@@ -109,7 +109,13 @@ class LoginBloc extends ChangeNotifier {
       return null;
     } catch (error) {
       debugPrint('[LoginBloc] Error en loginWithGoogle: $error');
-      errorMessage = 'Ocurrió un error al iniciar sesión con Google ($error).';
+      final errStr = error.toString();
+      if (errStr.contains('10') || errStr.contains('sign_in_failed')) {
+        errorMessage =
+            'Error 10 de Google Sign-In (ApiException 10): Es necesario registrar el SHA-1 de debug en Google Cloud Console para el paquete com.example.waygo.';
+      } else {
+        errorMessage = 'Ocurrió un error al iniciar sesión con Google ($error).';
+      }
       return null;
     } finally {
       isLoading = false;
