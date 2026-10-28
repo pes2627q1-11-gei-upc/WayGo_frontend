@@ -7,6 +7,7 @@ import '../controllers/login_bloc.dart';
 import '../controllers/register_bloc.dart';
 import '../widgets/email_verification_dialog.dart';
 import '../widgets/google_logo_icon.dart';
+import 'home_screen.dart';
 import 'login_screen.dart';
 import 'map_screen.dart';
 
@@ -171,6 +172,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             MaterialPageRoute(
               builder: (context) => MapScreen(
                 accessToken: session.access,
+                refreshToken: session.refresh,
                 baseUrl: baseUrl,
               ),
             ),
@@ -241,6 +243,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         MaterialPageRoute(
           builder: (context) => MapScreen(
             accessToken: session.access,
+            refreshToken: session.refresh,
             baseUrl: baseUrl,
           ),
         ),
@@ -378,7 +381,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () => Navigator.maybePop(context),
+          onPressed: () {
+            if (Navigator.canPop(context)) {
+              Navigator.pop(context);
+            } else {
+              final Uri baseUrl = widget.backendBaseUrl ??
+                  Uri.parse(
+                    !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+                        ? 'http://10.0.2.2:8080'
+                        : 'http://localhost:8080',
+                  );
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => HomeScreen(
+                    backendBaseUrl: baseUrl,
+                  ),
+                ),
+              );
+            }
+          },
         ),
       ),
       body: SafeArea(

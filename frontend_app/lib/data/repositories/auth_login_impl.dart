@@ -112,6 +112,49 @@ class AuthLoginImpl implements AuthLogin {
     );
   }
 
+  @override
+  Future<void> logout({
+    required String refreshToken,
+    String? accessToken,
+  }) async {
+    final targetUrl = baseUrl.resolve('/api/auth/logout/');
+    debugPrint('[AuthLogin] Intentando cerrar sesión en: $targetUrl');
+
+    final headers = <String, String>{
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'Host': 'localhost:8080',
+    };
+
+    if (accessToken != null && accessToken.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $accessToken';
+    }
+
+    try {
+      final response = await http.post(
+        targetUrl,
+        headers: headers,
+        body: jsonEncode({
+          'refresh': refreshToken,
+        }),
+      );
+
+      debugPrint(
+        '[AuthLogin] Respuesta backend logout (HTTP ${response.statusCode}): ${response.body}',
+      );
+
+      if (response.statusCode != 200 &&
+          response.statusCode != 204 &&
+          response.statusCode != 205) {
+        debugPrint(
+          '[AuthLogin] El backend devolvió HTTP ${response.statusCode} al intentar cerrar sesión.',
+        );
+      }
+    } catch (e) {
+      debugPrint('[AuthLogin] Error de conexión durante logout: $e');
+    }
+  }
+
   Never _handleHttpError(http.Response response, {required String defaultMessage}) {
     String generalMessage = defaultMessage;
     final Map<String, String> fieldErrors = {};

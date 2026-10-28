@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../../domain/adapters/auth_login.dart';
 import '../../domain/usecases/get_user_profile.dart';
 import '../../domain/usecases/update_user_profile.dart';
 import '../controllers/consultar_perfil_bloc.dart';
+import '../widgets/common/waygo_bottom_navigation_bar.dart';
 import 'editar_perfil.dart';
+import 'home_screen.dart';
+import 'map_screen.dart';
 
 class ConsultarPerfil extends StatefulWidget {
   const ConsultarPerfil({
@@ -11,11 +15,17 @@ class ConsultarPerfil extends StatefulWidget {
     required this.getUserProfile,
     required this.updateUserProfile,
     this.accessToken,
+    this.refreshToken,
+    this.backendBaseUrl,
+    this.authLogin,
   });
 
   final GetUserProfile getUserProfile;
   final UpdateUserProfile updateUserProfile;
   final String? accessToken;
+  final String? refreshToken;
+  final Uri? backendBaseUrl;
+  final AuthLogin? authLogin;
 
   @override
   State<ConsultarPerfil> createState() {
@@ -29,7 +39,10 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
   @override
   void initState() {
     super.initState();
-    final profileBloc = ConsultarPerfilBloc(widget.getUserProfile);
+    final profileBloc = ConsultarPerfilBloc(
+      widget.getUserProfile,
+      widget.authLogin,
+    );
     consultarPerfilBloc = profileBloc;
     profileBloc.loadProfile(widget.accessToken);
   }
@@ -38,6 +51,45 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
   void dispose() {
     consultarPerfilBloc?.dispose();
     super.dispose();
+  }
+
+  Future<void> _handleLogout() async {
+    final bloc = consultarPerfilBloc;
+    if (bloc == null || bloc.isLoggingOut) return;
+
+    await bloc.logout(
+      refreshToken: widget.refreshToken,
+      accessToken: widget.accessToken,
+      baseUrl: widget.backendBaseUrl,
+    );
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Sesión cerrada correctamente.'),
+        backgroundColor: Color.fromRGBO(71, 172, 58, 1),
+        duration: Duration(seconds: 2),
+      ),
+    );
+
+    final effectiveBaseUrl = widget.backendBaseUrl ??
+        Uri.parse(
+          const String.fromEnvironment(
+            'WAYGO_API_BASE_URL',
+            defaultValue: 'http://localhost:8080',
+          ),
+        );
+
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(
+        builder: (context) => HomeScreen(
+          backendBaseUrl: effectiveBaseUrl,
+        ),
+      ),
+      (route) => false,
+    );
   }
 
   @override
@@ -54,11 +106,18 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight - 16,
+                ),
+                child: IntrinsicHeight(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
               Row(
                 children: [
                   Padding(
@@ -305,14 +364,14 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                           color: Colors.white,
                           border: Border.all(color: Colors.black26),
                         ),
-                        child: Icon(
+                        child: const Icon(
                           Icons.security,
                           size: 30,
                           color: primaryGreen,
                         ),
                       ),
-                      SizedBox(width: 16),
-                      Expanded(
+                      const SizedBox(width: 16),
+                      const Expanded(
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -332,7 +391,7 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                           ],
                         ),
                       ),
-                      Icon(Icons.chevron_right, color: primaryGreen),
+                      const Icon(Icons.chevron_right, color: primaryGreen),
                     ],
                   ),
                 ),
@@ -361,19 +420,19 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                           color: Colors.white,
                           border: Border.all(color: Colors.black26),
                         ),
-                        child: Icon(
+                        child: const Icon(
                           Icons.language,
                           size: 30,
                           color: primaryGreen,
                         ),
                       ),
-                      SizedBox(width: 16),
+                      const SizedBox(width: 16),
                       Expanded(
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
+                            const Text(
                               'Idioma',
                               style: TextStyle(
                                 fontSize: 20,
@@ -395,12 +454,12 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                           ],
                         ),
                       ),
-                      Icon(Icons.chevron_right, color: primaryGreen),
+                      const Icon(Icons.chevron_right, color: primaryGreen),
                     ],
                   ),
                 ),
               ),
-              SizedBox(height: 16),
+              const SizedBox(height: 16),
               SizedBox(
                 height: 72,
                 child: OutlinedButton(
@@ -424,10 +483,10 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                           color: Colors.white,
                           border: Border.all(color: Colors.black26),
                         ),
-                        child: Icon(Icons.help, size: 30, color: primaryGreen),
+                        child: const Icon(Icons.help, size: 30, color: primaryGreen),
                       ),
-                      SizedBox(width: 16),
-                      Expanded(
+                      const SizedBox(width: 16),
+                      const Expanded(
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -447,14 +506,95 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                           ],
                         ),
                       ),
-                      Icon(Icons.chevron_right, color: primaryGreen),
+                      const Icon(Icons.chevron_right, color: primaryGreen),
                     ],
                   ),
                 ),
               ),
-            ],
-          ),
+
+                      const Spacer(),
+                      const SizedBox(height: 24),
+
+                      // Botón «Cerrar Sesión»
+                      ListenableBuilder(
+                        listenable: profileBloc,
+                        builder: (context, child) {
+                          return SizedBox(
+                            height: 56,
+                            child: OutlinedButton(
+                              onPressed: profileBloc.isLoggingOut ? null : _handleLogout,
+                              style: OutlinedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                side: const BorderSide(color: Colors.red, width: 1.5),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
+                              child: profileBloc.isLoggingOut
+                                  ? const SizedBox(
+                                      width: 24,
+                                      height: 24,
+                                      child: CircularProgressIndicator(
+                                        color: Colors.red,
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Row(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(
+                                          Icons.logout,
+                                          color: Colors.red,
+                                          size: 24,
+                                        ),
+                                        SizedBox(width: 8),
+                                        Text(
+                                          'Cerrar Sesión',
+                                          style: TextStyle(
+                                            fontSize: 16,
+                                            fontFamily: 'Inter',
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.red,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
         ),
+      ),
+      bottomNavigationBar: WayGoBottomNavigationBar(
+        selectedIndex: 3,
+        onDestinationSelected: (index) {
+          if (index == 0) {
+            final effectiveBaseUrl = widget.backendBaseUrl ??
+                Uri.parse(
+                  const String.fromEnvironment(
+                    'WAYGO_API_BASE_URL',
+                    defaultValue: 'http://localhost:8080',
+                  ),
+                );
+            Navigator.pushReplacement(
+              context,
+              MaterialPageRoute(
+                builder: (context) => MapScreen(
+                  accessToken: widget.accessToken,
+                  refreshToken: widget.refreshToken,
+                  baseUrl: effectiveBaseUrl,
+                ),
+              ),
+            );
+          }
+        },
       ),
     );
   }

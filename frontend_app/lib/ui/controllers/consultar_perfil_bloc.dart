@@ -1,14 +1,18 @@
 import 'package:flutter/foundation.dart';
 
+import '../../data/repositories/auth_login_impl.dart';
+import '../../domain/adapters/auth_login.dart';
 import '../../domain/entities/user_profile.dart';
 import '../../domain/usecases/get_user_profile.dart';
 
 class ConsultarPerfilBloc extends ChangeNotifier {
-  ConsultarPerfilBloc(this.getUserProfile);
+  ConsultarPerfilBloc(this.getUserProfile, [this.authLogin]);
 
   final GetUserProfile getUserProfile;
+  final AuthLogin? authLogin;
 
   bool isLoading = false;
+  bool isLoggingOut = false;
   String? errorMessage;
   UserProfile? profile;
 
@@ -34,5 +38,44 @@ class ConsultarPerfilBloc extends ChangeNotifier {
       isLoading = false;
       notifyListeners();
     }
+  }
+
+  Future<bool> logout({
+    required String? refreshToken,
+    required String? accessToken,
+    required Uri? baseUrl,
+  }) async {
+    if (isLoggingOut) return false;
+
+    isLoggingOut = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      final authRepo = authLogin ??
+          AuthLoginImpl(
+            baseUrl: baseUrl ??
+                Uri.parse(
+                  const String.fromEnvironment(
+                    'WAYGO_API_BASE_URL',
+                    defaultValue: 'http://localhost:8080',
+                  ),
+                ),
+          );
+
+      if (refreshToken != null && refreshToken.trim().isNotEmpty) {
+        await authRepo.logout(
+          refreshToken: refreshToken,
+          accessToken: accessToken,
+        );
+      }
+    } catch (e) {
+      debugPrint('[ConsultarPerfilBloc] Error durante el logout: $e');
+    } finally {
+      isLoggingOut = false;
+      profile = null;
+      notifyListeners();
+    }
+    return true;
   }
 }

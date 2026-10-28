@@ -11,4 +11,9 @@ abstract class AuthLogin {
   Future<AuthSession> loginWithGoogle({
     required String idToken,
   });
+
+  Future<void> logout({
+    required String refreshToken,
+    String? accessToken,
+  });
 }

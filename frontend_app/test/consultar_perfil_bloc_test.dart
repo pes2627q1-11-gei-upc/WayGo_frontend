@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:waygo/domain/adapters/auth_login.dart';
 import 'package:waygo/domain/adapters/user_info_adp.dart';
 import 'package:waygo/domain/entities/user_profile.dart';
+import 'package:waygo/domain/models/auth_session.dart';
 import 'package:waygo/domain/usecases/get_user_profile.dart';
 import 'package:waygo/ui/controllers/consultar_perfil_bloc.dart';
 
@@ -36,6 +38,42 @@ class UserInfoFalso implements UserInfoAdp {
     String? username,
   ) async {
     return getProfile(accessToken);
+  }
+}
+
+class AuthLoginFalso implements AuthLogin {
+  AuthLoginFalso({this.debeFallar = false});
+
+  final bool debeFallar;
+  String? refreshRecibido;
+  String? accessRecibido;
+  int llamadasLogout = 0;
+
+  @override
+  Future<AuthSession> login({
+    required String identifier,
+    required String password,
+  }) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<AuthSession> loginWithGoogle({required String idToken}) async {
+    throw UnimplementedError();
+  }
+
+  @override
+  Future<void> logout({
+    required String refreshToken,
+    String? accessToken,
+  }) async {
+    llamadasLogout++;
+    refreshRecibido = refreshToken;
+    accessRecibido = accessToken;
+
+    if (debeFallar) {
+      throw Exception('Error al invalidar token');
+    }
   }
 }
 
@@ -100,6 +138,77 @@ void main() {
       if (bloc.errorMessage == null) {
         fail('El BLoC debería explicar que hace falta iniciar sesión');
       }
+    } finally {
+      bloc.dispose();
+    }
+  });
+
+  test('el BLoC realiza el logout enviando el refresh token al repositorio', () async {
+    final userInfo = UserInfoFalso();
+    final authLogin = AuthLoginFalso();
+    final bloc = ConsultarPerfilBloc(GetUserProfile(userInfo), authLogin);
+
+    try {
+      await bloc.loadProfile('token-access');
+      expect(bloc.profile, isNotNull);
+
+      final result = await bloc.logout(
+        refreshToken: 'token-refresh',
+        accessToken: 'token-access',
+        baseUrl: Uri.parse('http://localhost:8080'),
+      );
+
+      expect(result, isTrue);
+      expect(authLogin.llamadasLogout, 1);
+      expect(authLogin.refreshRecibido, 'token-refresh');
+      expect(authLogin.accessRecibido, 'token-access');
+      expect(bloc.profile, isNull);
+      expect(bloc.isLoggingOut, isFalse);
+    } finally {
+      bloc.dispose();
+    }
+  });
+
+  test('el BLoC completa el logout local aunque el backend devuelva un error', () async {
+    final userInfo = UserInfoFalso();
+    final authLogin = AuthLoginFalso(debeFallar: true);
+    final bloc = ConsultarPerfilBloc(GetUserProfile(userInfo), authLogin);
+
+    try {
+      await bloc.loadProfile('token-access');
+      expect(bloc.profile, isNotNull);
+
+      final result = await bloc.logout(
+        refreshToken: 'token-refresh-invalido',
+        accessToken: 'token-access',
+        baseUrl: Uri.parse('http://localhost:8080'),
+      );
+
+      expect(result, isTrue);
+      expect(authLogin.llamadasLogout, 1);
+      expect(bloc.profile, isNull);
+      expect(bloc.isLoggingOut, isFalse);
+    } finally {
+      bloc.dispose();
+    }
+  });
+
+  test('el BLoC ignora peticiones de logout duplicadas cuando ya está en progreso', () async {
+    final userInfo = UserInfoFalso();
+    final authLogin = AuthLoginFalso();
+    final bloc = ConsultarPerfilBloc(GetUserProfile(userInfo), authLogin);
+
+    try {
+      bloc.isLoggingOut = true;
+
+      final result = await bloc.logout(
+        refreshToken: 'token-refresh',
+        accessToken: 'token-access',
+        baseUrl: Uri.parse('http://localhost:8080'),
+      );
+
+      expect(result, isFalse);
+      expect(authLogin.llamadasLogout, 0);
     } finally {
       bloc.dispose();
     }
