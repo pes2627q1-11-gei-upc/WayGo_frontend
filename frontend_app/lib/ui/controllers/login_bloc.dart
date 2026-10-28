@@ -5,7 +5,7 @@ import '../../domain/adapters/auth_login.dart';
 import '../../domain/models/auth_session.dart';
 
 const String kGoogleWebClientId =
-    '913910996327-sg3us9fo8go86lnd4i5c7q4mfjpdopk1.apps.googleusercontent.com';
+    '913910996327-iuil0crsr7uelrc269067uuhf80mv88v.apps.googleusercontent.com';
 
 class LoginBloc extends ChangeNotifier {
   LoginBloc(this.authLogin);
