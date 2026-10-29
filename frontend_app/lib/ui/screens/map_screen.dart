@@ -27,12 +27,14 @@ class MapScreen extends StatefulWidget {
   const MapScreen({
     super.key,
     this.accessToken,
+    this.refreshToken,
     this.baseUrl,
     this.mapPlaces,
     this.deviceLocation,
   });
 
   final String? accessToken;
+  final String? refreshToken;
   final Uri? baseUrl;
   final MapPlaces? mapPlaces;
   final DeviceLocation? deviceLocation;
@@ -268,6 +270,8 @@ class _MapScreenState extends State<MapScreen> {
                   getUserProfile: GetUserProfile(userInfo),
                   updateUserProfile: UpdateUserProfile(userInfo),
                   accessToken: widget.accessToken,
+                  refreshToken: widget.refreshToken,
+                  backendBaseUrl: effectiveBaseUrl,
                 ),
               ),
             );

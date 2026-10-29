@@ -51,6 +51,12 @@ class MockAuthLogin implements AuthLogin {
       loginMethod: 'google',
     );
   }
+
+  @override
+  Future<void> logout({
+    required String refreshToken,
+    String? accessToken,
+  }) async {}
 }
 
 void main() {

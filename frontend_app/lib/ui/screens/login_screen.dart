@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../data/repositories/auth_login_impl.dart';
 import '../controllers/login_bloc.dart';
 import '../widgets/google_logo_icon.dart';
+import 'home_screen.dart';
 import 'map_screen.dart';
 import 'register_screen.dart';
 
@@ -109,6 +110,7 @@ class _LoginScreenState extends State<LoginScreen> {
         MaterialPageRoute(
           builder: (context) => MapScreen(
             accessToken: session.access,
+            refreshToken: session.refresh,
             baseUrl: baseUrl,
           ),
         ),
@@ -150,6 +152,7 @@ class _LoginScreenState extends State<LoginScreen> {
         MaterialPageRoute(
           builder: (context) => MapScreen(
             accessToken: session.access,
+            refreshToken: session.refresh,
             baseUrl: baseUrl,
           ),
         ),
@@ -273,7 +276,26 @@ class _LoginScreenState extends State<LoginScreen> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () => Navigator.maybePop(context),
+          onPressed: () {
+            if (Navigator.canPop(context)) {
+              Navigator.pop(context);
+            } else {
+              final Uri baseUrl = widget.backendBaseUrl ??
+                  Uri.parse(
+                    !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+                        ? 'http://10.0.2.2:8080'
+                        : 'http://localhost:8080',
+                  );
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => HomeScreen(
+                    backendBaseUrl: baseUrl,
+                  ),
+                ),
+              );
+            }
+          },
         ),
       ),
       body: SafeArea(
