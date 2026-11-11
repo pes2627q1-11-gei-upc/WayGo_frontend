@@ -42,7 +42,7 @@ void main() {
     bloc.dispose();
   });
 
-  test('un error borra marcadores y permite reintentar', () async {
+  test('un error conserva los marcadores y permite reintentar', () async {
     var attempts = 0;
     final bloc = MapBloc(
       FakeMapPlaces(
@@ -59,12 +59,42 @@ void main() {
     expect(bloc.mapState, MapLoadState.ready);
     await bloc.loadPlaces(viewport);
     expect(bloc.mapState, MapLoadState.error);
-    expect(bloc.places, isEmpty);
+    expect(bloc.places.length, demoPlaces.length);
     await bloc.loadPlaces(viewport);
     expect(bloc.mapState, MapLoadState.ready);
     expect(bloc.places.length, demoPlaces.length);
     bloc.dispose();
   });
+
+  test(
+    'actualiza en segundo plano sin borrar los puntos ni la selección',
+    () async {
+      final pending = Completer<List<MapPlace>>();
+      var calls = 0;
+      final bloc = MapBloc(
+        FakeMapPlaces(
+          loadPlaces: () async => ++calls == 1 ? demoPlaces : pending.future,
+          loadPlace: (place) async => place,
+        ),
+      );
+      await bloc.loadPlaces(viewport);
+      await bloc.selectPlace(demoPlaces.first);
+      var notifications = 0;
+      bloc.addListener(() => notifications++);
+
+      final refresh = bloc.loadPlaces(viewport);
+      expect(bloc.mapState, MapLoadState.ready);
+      expect(bloc.places.length, demoPlaces.length);
+      expect(bloc.selectedDetails, demoPlaces.first);
+      expect(notifications, 0);
+
+      pending.complete([]);
+      await refresh;
+      expect(bloc.mapState, MapLoadState.empty);
+      expect(bloc.selectedDetails, demoPlaces.first);
+      bloc.dispose();
+    },
+  );
 
   test('error de detalle, reintento y punto inexistente', () async {
     var attempts = 0;

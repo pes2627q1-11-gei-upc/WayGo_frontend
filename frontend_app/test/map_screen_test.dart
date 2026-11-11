@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
@@ -36,7 +39,17 @@ void main() {
       return [];
     });
 
-    await tester.pumpWidget(MaterialApp(home: MapScreen(mapPlaces: source)));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          mapPlaces: source,
+          deviceLocation: _Location(
+            () async =>
+                throw const DeviceLocationException('Ubicación no disponible.'),
+          ),
+        ),
+      ),
+    );
     await tester.pumpAndSettle();
     expect(find.text('No se pudieron cargar las ubicaciones.'), findsOneWidget);
     expect(find.text('Reintentar'), findsOneWidget);
@@ -46,7 +59,9 @@ void main() {
     expect(find.text('No hay ubicaciones disponibles.'), findsOneWidget);
     expect(find.byKey(const ValueKey('place-card')), findsNothing);
   });
-  testWidgets('muestra la ubicación al solicitarla', (tester) async {
+  testWidgets('centra al entrar y permite volver a la ubicación', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: MapScreen(
@@ -57,13 +72,62 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    expect(
+      map.mapController!.camera.center.latitude,
+      closeTo(41.3947, 0.00001),
+    );
+    expect(map.mapController!.camera.zoom, 15);
+    map.mapController!.move(const LatLng(41.42, 2.20), 14);
+    await tester.pump();
+    expect(map.mapController!.camera.center.latitude, closeTo(41.42, 0.00001));
+
     await tester.tap(find.byTooltip('Mi ubicación'));
     await tester.pumpAndSettle();
+    expect(
+      map.mapController!.camera.center.latitude,
+      closeTo(41.3947, 0.00001),
+    );
 
+    final mapBox = tester.getRect(find.byType(FlutterMap));
+    final attribution = tester.getRect(
+      find.byKey(const ValueKey('map-attribution')),
+    );
+    expect(attribution.right, closeTo(mapBox.right - 4, 1));
+    expect(attribution.bottom, closeTo(mapBox.bottom - 2, 1));
     expect(
       find.byKey(const ValueKey('current-location-marker')),
       findsOneWidget,
     );
+  });
+
+  testWidgets('una ubicación tardía respeta el movimiento del usuario', (
+    tester,
+  ) async {
+    final pending = Completer<LatLng>();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          mapPlaces: _Response(() async => []),
+          deviceLocation: _Location(() => pending.future),
+        ),
+      ),
+    );
+    await tester.pump();
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    final camera = map.mapController!.camera;
+    map.options.onPositionChanged!(camera, true);
+    pending.complete(const LatLng(37.42, -122.08));
+    await tester.pumpAndSettle();
+    expect(
+      map.mapController!.camera.center.latitude,
+      closeTo(camera.center.latitude, 0.00001),
+    );
+    // La ubicación queda fuera del área visible y no debe forzar el centrado.
+    final markers = tester
+        .widget<MarkerLayer>(find.byType(MarkerLayer))
+        .markers;
+    expect(markers.any((marker) => marker.point.latitude == 37.42), isTrue);
   });
 
   testWidgets('mantiene el mapa si se deniega la ubicación', (tester) async {

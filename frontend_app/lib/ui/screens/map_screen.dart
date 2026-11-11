@@ -50,6 +50,7 @@ class _MapScreenState extends State<MapScreen> {
   final MapController _mapController = MapController();
   LatLng? _currentLocation;
   bool _isLocating = false;
+  bool _hasMapGesture = false;
   MapViewport _viewport = const MapViewport(2.12, 41.38, 2.20, 41.42);
   Timer? _viewportTimer;
 
@@ -59,6 +60,7 @@ class _MapScreenState extends State<MapScreen> {
 
   void _onPositionChanged(MapCamera camera, bool hasGesture) {
     if (!hasGesture) return;
+    _hasMapGesture = true;
     final bounds = camera.visibleBounds;
     _viewport = MapViewport(
       bounds.southWest.longitude,
@@ -67,7 +69,7 @@ class _MapScreenState extends State<MapScreen> {
       bounds.northEast.latitude,
     );
     _viewportTimer?.cancel();
-    _viewportTimer = Timer(const Duration(milliseconds: 350), _reload);
+    _viewportTimer = Timer(const Duration(milliseconds: 650), _reload);
   }
 
   @override
@@ -88,7 +90,6 @@ class _MapScreenState extends State<MapScreen> {
     _locationSource = widget.deviceLocation ?? GeolocatorDeviceLocationImpl();
     _bloc = MapBloc(_source);
     _bloc.addListener(_refresh);
-    _reload();
   }
 
   void _refresh() {
@@ -105,13 +106,15 @@ class _MapScreenState extends State<MapScreen> {
     super.dispose();
   }
 
-  Future<void> _locate() async {
+  Future<void> _locate({bool initial = false}) async {
     if (_isLocating) return;
     setState(() => _isLocating = true);
     try {
       final location = await _locationSource.currentPosition();
       if (!mounted) return;
       setState(() => _currentLocation = location);
+      // Una respuesta GPS tardía no interrumpe a quien ya está moviendo el mapa.
+      if (initial && _hasMapGesture) return;
       _bloc.clearSelection();
       _mapController.move(location, 15);
       final bounds = _mapController.camera.visibleBounds;
@@ -130,6 +133,16 @@ class _MapScreenState extends State<MapScreen> {
           : 'No se pudo obtener la ubicación actual. Inténtalo de nuevo.';
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
+      if (initial && !_hasMapGesture) {
+        final bounds = _mapController.camera.visibleBounds;
+        _viewport = MapViewport(
+          bounds.southWest.longitude,
+          bounds.southWest.latitude,
+          bounds.northEast.longitude,
+          bounds.northEast.latitude,
+        );
+        _reload();
+      }
     } finally {
       if (mounted) setState(() => _isLocating = false);
     }
@@ -174,20 +187,40 @@ class _MapScreenState extends State<MapScreen> {
                       Positioned(
                         left: 12,
                         right: 12,
-                        bottom: 12,
+                        bottom: 30,
                         child: Card(
                           color: Colors.white,
                           child: Padding(
                             padding: const EdgeInsets.all(12),
                             child: Text(
-                              'No hay estaciones cerca de tu ubicación.',
+                              'No hay estaciones ni puntos de carga en esta zona.',
                               textAlign: TextAlign.center,
                             ),
                           ),
                         ),
                       )
-                    else if (_bloc.mapState != MapLoadState.ready)
+                    else if (_bloc.mapState != MapLoadState.ready &&
+                        _bloc.places.isEmpty)
                       Positioned.fill(child: Center(child: _mapFeedback())),
+                    if (_bloc.mapState == MapLoadState.error &&
+                        _bloc.places.isNotEmpty)
+                      Positioned(
+                        top: 44,
+                        left: 12,
+                        right: 64,
+                        child: Material(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(12),
+                          child: TextButton.icon(
+                            onPressed: _reload,
+                            icon: const Icon(Icons.refresh, size: 16),
+                            label: const Text(
+                              'No se pudo actualizar. Reintentar',
+                              style: TextStyle(fontSize: 11),
+                            ),
+                          ),
+                        ),
+                      ),
                     Positioned(
                       top: 12,
                       left: 12,
@@ -228,15 +261,26 @@ class _MapScreenState extends State<MapScreen> {
                       ),
                     ),
                     Positioned(
-                      top: 112,
-                      right: 10,
-                      child: _mapLabel('© OpenStreetMap contributors'),
+                      bottom: 2,
+                      right: 4,
+                      child: Container(
+                        key: const ValueKey('map-attribution'),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 2,
+                        ),
+                        color: Colors.white.withValues(alpha: 0.85),
+                        child: const Text(
+                          '© OpenStreetMap contributors',
+                          style: TextStyle(fontSize: 9, color: _darkGreen),
+                        ),
+                      ),
                     ),
                     if (_bloc.selectedPlace != null)
                       Positioned(
                         left: 12,
                         right: 12,
-                        bottom: 12,
+                        bottom: 26,
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
                             maxHeight: constraints.maxHeight * 0.65,
@@ -255,7 +299,8 @@ class _MapScreenState extends State<MapScreen> {
         selectedIndex: 0,
         onDestinationSelected: (index) {
           if (index == 3) {
-            final effectiveBaseUrl = widget.baseUrl ??
+            final effectiveBaseUrl =
+                widget.baseUrl ??
                 Uri.parse(
                   const String.fromEnvironment(
                     'WAYGO_API_BASE_URL',
@@ -496,6 +541,7 @@ class _MapScreenState extends State<MapScreen> {
       maxZoom: 18,
       onTap: (_, _) => _bloc.clearSelection(),
       onPositionChanged: _onPositionChanged,
+      onMapReady: () => _locate(initial: true),
     ),
     children: [
       TileLayer(

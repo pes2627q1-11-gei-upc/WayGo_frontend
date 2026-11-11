@@ -21,13 +21,15 @@ class MapBloc extends ChangeNotifier {
   int _mapRequest = 0;
   int _detailsRequest = 0;
   bool _disposed = false;
+  bool _hasLoaded = false;
 
   Future<void> loadPlaces(MapViewport viewport) async {
     final request = ++_mapRequest;
-    clearSelection();
-    places = const [];
-    mapState = MapLoadState.loading;
-    _notify();
+    // Conservamos los puntos y la ficha durante las actualizaciones del mapa.
+    if (!_hasLoaded) {
+      mapState = MapLoadState.loading;
+      _notify();
+    }
 
     try {
       final result = await mapPlaces.getPlaces(viewport);
@@ -36,9 +38,9 @@ class MapBloc extends ChangeNotifier {
       mapState = places.isEmpty ? MapLoadState.empty : MapLoadState.ready;
     } catch (_) {
       if (_disposed || request != _mapRequest) return;
-      places = const [];
       mapState = MapLoadState.error;
     }
+    _hasLoaded = true;
     _notify();
   }
 
