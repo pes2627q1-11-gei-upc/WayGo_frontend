@@ -1,8 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:waygo/domain/adapters/device_location.dart';
 import 'package:waygo/data/repositories/demo_map_places_impl.dart';
 import 'package:waygo/domain/models/map_place.dart';
 import 'package:waygo/ui/screens/map_screen.dart';
+
+// La prueba usa una posición fija y no depende del GPS del dispositivo.
+class _FixedLocation implements DeviceLocation {
+  @override
+  Future<LatLng> currentPosition() async => const LatLng(41.401, 2.1755);
+}
 
 void main() {
   test('Google Maps recibe el destino del punto seleccionado', () {
@@ -28,12 +36,17 @@ void main() {
 
   testWidgets('Al pulsar un punto aparece su información', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(home: MapScreen(mapPlaces: DemoMapPlacesImpl())),
+      MaterialApp(
+        home: MapScreen(
+          mapPlaces: const DemoMapPlacesImpl(),
+          deviceLocation: _FixedLocation(),
+        ),
+      ),
     );
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const ValueKey('marker-mallorca')));
-    await tester.pump();
+    await tester.pumpAndSettle();
 
     expect(find.byKey(const ValueKey('place-card')), findsOneWidget);
     expect(find.text('Cómo llegar'), findsOneWidget);
