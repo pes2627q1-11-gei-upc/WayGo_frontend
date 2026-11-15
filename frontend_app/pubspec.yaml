@@ -31,6 +31,7 @@ dependencies:
   flutter:
     sdk: flutter
   google_sign_in: ^6.2.1 # O la versión estable más reciente
+  flutter_secure_storage: ^11.2.0
   http: ^1.2.0           # Para realizar la petición POST a tu backend
 
   # The following adds the Cupertino Icons font to your application.

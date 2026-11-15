@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'session_store.dart';
 
 import 'package:http/http.dart' as http;
 
@@ -12,13 +13,13 @@ class UserInfoImpl implements UserInfoAdp {
 
   @override
   Future<UserProfile> getProfile(String accessToken) async {
-    final response = await http.get(
+    final response = await SessionStore.instance.authorized(baseUrl, accessToken, (token) => http.get(
       baseUrl.resolve("/api/auth/profile/"),
       headers: {
         'Accept': 'application/json',
-        "Authorization": 'Bearer $accessToken',
+        "Authorization": 'Bearer $token',
       },
-    );
+    ));
 
     if (response.statusCode != 200) {
       throw Exception(
@@ -44,15 +45,15 @@ class UserInfoImpl implements UserInfoAdp {
       throw ArgumentError('Debes indicar al menos un campo para actualizar.');
     }
 
-    final response = await http.patch(
+    final response = await SessionStore.instance.authorized(baseUrl, accessToken, (token) => http.patch(
       baseUrl.resolve("/api/auth/profile/"),
       headers: {
         'Accept': 'application/json',
         'Content-Type': 'application/json',
-        'Authorization': 'Bearer $accessToken',
+        'Authorization': 'Bearer $token',
       },
       body: jsonEncode(data),
-    );
+    ));
 
     if (response.statusCode != 200) {
       throw Exception(
