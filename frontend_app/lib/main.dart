@@ -1,5 +1,5 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:waygo/ui/screens/home_screen.dart';
 import 'data/repositories/session_store.dart';
 import 'ui/screens/session_gate.dart';

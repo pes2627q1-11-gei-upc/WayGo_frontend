@@ -53,7 +53,7 @@ class AuthLoginImpl implements AuthLogin {
           return session;
         }
       } catch (e) {
-        debugPrint('[AuthLogin] No se pudo guardar la sesión.');
+        throw const AuthApiException('No se pudo recuperar o guardar la sesión. Inténtalo de nuevo.');
       }
     }
 
@@ -108,7 +108,7 @@ class AuthLoginImpl implements AuthLogin {
           return session;
         }
       } catch (e) {
-        debugPrint('[AuthLogin] No se pudo guardar la sesión de Google.');
+        throw const AuthApiException('No se pudo recuperar o guardar la sesión de Google. Inténtalo de nuevo.');
       }
     }
 

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import '../../data/repositories/session_store.dart';
 import '../../domain/models/auth_session.dart';
 import 'home_screen.dart';
