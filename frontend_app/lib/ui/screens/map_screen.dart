@@ -31,6 +31,7 @@ class MapScreen extends StatefulWidget {
     this.baseUrl,
     this.mapPlaces,
     this.deviceLocation,
+    this.isGuest = false,
   });
 
   final String? accessToken;
@@ -38,6 +39,7 @@ class MapScreen extends StatefulWidget {
   final Uri? baseUrl;
   final MapPlaces? mapPlaces;
   final DeviceLocation? deviceLocation;
+  final bool isGuest;
 
   @override
   State<MapScreen> createState() => _MapScreenState();
@@ -317,6 +319,7 @@ class _MapScreenState extends State<MapScreen> {
                   accessToken: widget.accessToken,
                   refreshToken: widget.refreshToken,
                   backendBaseUrl: effectiveBaseUrl,
+                  isGuest: widget.isGuest,
                 ),
               ),
             );
