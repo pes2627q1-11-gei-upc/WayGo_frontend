@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'session_store.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -7,9 +8,10 @@ import '../../domain/adapters/auth_login.dart';
 import '../../domain/models/auth_session.dart';
 
 class AuthLoginImpl implements AuthLogin {
-  const AuthLoginImpl({required this.baseUrl});
+  const AuthLoginImpl({required this.baseUrl, this.client});
 
   final Uri baseUrl;
+  final http.Client? client;
 
   @override
   Future<AuthSession> login({
@@ -21,7 +23,7 @@ class AuthLoginImpl implements AuthLogin {
 
     final http.Response response;
     try {
-      response = await http.post(
+      response = await (client?.post ?? http.post)(
         targetUrl,
         headers: const {
           'Content-Type': 'application/json',
@@ -40,16 +42,18 @@ class AuthLoginImpl implements AuthLogin {
       );
     }
 
-    debugPrint('[AuthLogin] Respuesta backend (HTTP ${response.statusCode}): ${response.body}');
+    debugPrint('[AuthLogin] Respuesta backend (HTTP ${response.statusCode})');
 
     if (response.statusCode == 200) {
       try {
         final decoded = jsonDecode(response.body);
         if (decoded is Map<String, dynamic>) {
-          return AuthSession.fromJson(decoded);
+          final session = AuthSession.fromJson(decoded);
+          await SessionStore.instance.save(session);
+          return session;
         }
       } catch (e) {
-        debugPrint('[AuthLogin] Error al decodificar la respuesta JSON: $e');
+        throw const AuthApiException('No se pudo recuperar o guardar la sesión. Inténtalo de nuevo.');
       }
     }
 
@@ -75,7 +79,7 @@ class AuthLoginImpl implements AuthLogin {
 
     final http.Response response;
     try {
-      response = await http.post(
+      response = await (client?.post ?? http.post)(
         targetUrl,
         headers: const {
           'Content-Type': 'application/json',
@@ -93,16 +97,18 @@ class AuthLoginImpl implements AuthLogin {
       );
     }
 
-    debugPrint('[AuthLogin] Respuesta backend Google Auth (HTTP ${response.statusCode}): ${response.body}');
+    debugPrint('[AuthLogin] Respuesta backend Google Auth (HTTP ${response.statusCode})');
 
     if (response.statusCode == 200 || response.statusCode == 201) {
       try {
         final decoded = jsonDecode(response.body);
         if (decoded is Map<String, dynamic>) {
-          return AuthSession.fromJson(decoded);
+          final session = AuthSession.fromJson(decoded);
+          await SessionStore.instance.save(session);
+          return session;
         }
       } catch (e) {
-        debugPrint('[AuthLogin] Error al decodificar la respuesta JSON de Google Auth: $e');
+        throw const AuthApiException('No se pudo recuperar o guardar la sesión de Google. Inténtalo de nuevo.');
       }
     }
 
@@ -117,41 +123,10 @@ class AuthLoginImpl implements AuthLogin {
     required String refreshToken,
     String? accessToken,
   }) async {
-    final targetUrl = baseUrl.resolve('/api/auth/logout/');
-    debugPrint('[AuthLogin] Intentando cerrar sesión en: $targetUrl');
-
-    final headers = <String, String>{
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-      'Host': 'localhost:8080',
-    };
-
-    if (accessToken != null && accessToken.isNotEmpty) {
-      headers['Authorization'] = 'Bearer $accessToken';
-    }
-
     try {
-      final response = await http.post(
-        targetUrl,
-        headers: headers,
-        body: jsonEncode({
-          'refresh': refreshToken,
-        }),
-      );
-
-      debugPrint(
-        '[AuthLogin] Respuesta backend logout (HTTP ${response.statusCode}): ${response.body}',
-      );
-
-      if (response.statusCode != 200 &&
-          response.statusCode != 204 &&
-          response.statusCode != 205) {
-        debugPrint(
-          '[AuthLogin] El backend devolvió HTTP ${response.statusCode} al intentar cerrar sesión.',
-        );
-      }
-    } catch (e) {
-      debugPrint('[AuthLogin] Error de conexión durante logout: $e');
+      await SessionStore.instance.logout(baseUrl, refreshToken, accessToken);
+    } catch (_) {
+      // Local credentials have already been removed, even while offline.
     }
   }
 
@@ -200,7 +175,7 @@ class AuthLoginImpl implements AuthLogin {
         generalMessage = decoded.join('\n');
       }
     } catch (_) {
-      generalMessage = 'Error (${response.statusCode}): ${response.body}';
+      generalMessage = 'Error (${response.statusCode})';
     }
 
     throw AuthApiException(

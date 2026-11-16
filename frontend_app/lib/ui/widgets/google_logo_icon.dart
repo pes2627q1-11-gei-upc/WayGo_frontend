@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Dynamic Google "G" logo painted cleanly without requiring asset images or extra packages.
 class GoogleLogoIcon extends StatelessWidget {

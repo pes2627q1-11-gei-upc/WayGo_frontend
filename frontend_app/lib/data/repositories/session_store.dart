@@ -1,0 +1,190 @@
+import 'dart:convert';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:http/http.dart' as http;
+import '../../domain/models/auth_session.dart';
+
+class SessionRejected implements Exception {}
+
+class SessionStore extends ChangeNotifier {
+  SessionStore({FlutterSecureStorage? storage, http.Client? client})
+      : _storage = storage ?? const FlutterSecureStorage(),
+        _client = client ?? http.Client();
+  static final instance = SessionStore();
+  final FlutterSecureStorage _storage;
+  final http.Client _client;
+  static const _key = 'waygo.auth.session';
+  AuthSession? session;
+  int _generation = 0;
+  Future<void> _writes = Future.value();
+  Future<String>? _refreshing;
+  bool _ended = false;
+  bool _loggingOut = false;
+  Map<String, dynamic>? _rotatedDuringLogout;
+
+  Future<void> _write(String? value) {
+    final next = _writes.then((_) => value == null
+        ? _storage.delete(key: _key)
+        : _storage.write(key: _key, value: value));
+    _writes = next.catchError((Object _) {});
+    return next;
+  }
+
+  Future<void> save(AuthSession value) async {
+    if (value.isGuest || value.access.isEmpty || value.refresh.isEmpty) {
+      throw const FormatException('Sesión incompleta');
+    }
+    _generation++;
+    _ended = false;
+    session = value;
+    await _write(jsonEncode(value.toJson()));
+  }
+
+  Future<void> clear({bool rejected = false}) async {
+    _generation++;
+    _ended = true;
+    session = null;
+    _refreshing = null;
+    await _write(null);
+    if (rejected) notifyListeners();
+  }
+
+  static bool expired(String token) {
+    try {
+      final payload = jsonDecode(utf8.decode(base64Url.decode(
+        base64Url.normalize(token.split('.')[1]),
+      ))) as Map<String, dynamic>;
+      return (payload['exp'] as num) * 1000 <=
+          DateTime.now().millisecondsSinceEpoch + 10000;
+    } catch (_) { return true; }
+  }
+
+  Future<AuthSession?> restore(Uri baseUrl) async {
+    final generation = _generation;
+    final saved = await _storage.read(key: _key);
+    if (generation != _generation || saved == null) return null;
+    try {
+      session = AuthSession.fromJson(jsonDecode(saved) as Map<String, dynamic>);
+      if (session!.isGuest || session!.refresh.isEmpty) {
+        await clear();
+        return null;
+      }
+    } catch (_) {
+      await clear();
+      return null;
+    }
+    try {
+      await access(baseUrl);
+      return session;
+    } on SessionRejected { return null; }
+  }
+
+  Future<String> access(Uri baseUrl, {bool force = false}) async {
+    final current = session;
+    if (current == null) throw SessionRejected();
+    if (!force && !expired(current.access)) return current.access;
+    final pending = _refreshing;
+    if (pending != null) return pending;
+    final future = _refresh(baseUrl, current, _generation);
+    _refreshing = future;
+    try { return await future; }
+    finally {
+      if (identical(_refreshing, future)) _refreshing = null;
+    }
+  }
+
+  Future<String> _refresh(Uri baseUrl, AuthSession old, int generation) async {
+    final response = await _client.post(
+      baseUrl.resolve('/api/auth/token/refresh/'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'refresh': old.refresh}),
+    ).timeout(const Duration(seconds: 15));
+    if (generation != _generation) {
+      if (_loggingOut && response.statusCode == 200) {
+        _rotatedDuringLogout = jsonDecode(response.body) as Map<String, dynamic>;
+      }
+      throw SessionRejected();
+    }
+    if (response.statusCode == 401) {
+      await clear(rejected: true);
+      throw SessionRejected();
+    }
+    if (response.statusCode != 200) {
+      throw Exception('No se pudo renovar la sesión. Inténtalo de nuevo.');
+    }
+    final data = jsonDecode(response.body) as Map<String, dynamic>;
+    final token = data['access'] as String;
+    if (token.isEmpty) throw const FormatException('Token vacío');
+    session = AuthSession(
+      access: token, refresh: data['refresh'] as String? ?? old.refresh,
+      userId: old.userId, isGuest: old.isGuest, loginMethod: old.loginMethod,
+    );
+    await _write(jsonEncode(session!.toJson()));
+    if (generation != _generation) throw SessionRejected();
+    return token;
+  }
+
+  /// Uses the latest pair even when a screen still holds an older token.
+  Future<http.Response> authorized(Uri baseUrl, String fallback,
+      Future<http.Response> Function(String) send) async {
+    if (session == null) {
+      if (_ended) throw SessionRejected();
+      return send(fallback);
+    }
+    final generation = _generation;
+    final token = await access(baseUrl);
+    final response = await send(token).timeout(const Duration(seconds: 15));
+    if (response.statusCode != 401 || generation != _generation) return response;
+    try {
+      final data = jsonDecode(response.body) as Map<String, dynamic>;
+      if (data['code'] != 'token_not_valid') return response;
+    } catch (_) { return response; }
+    final latest = session;
+    if (latest == null) throw SessionRejected();
+    final renewed = latest.access != token
+        ? latest.access : await access(baseUrl, force: true);
+    return send(renewed).timeout(const Duration(seconds: 15));
+  }
+
+  /// Fence refresh first, then revoke the latest pair (including any rotation
+  /// that was already in flight). Never persist credentials during logout.
+  Future<void> logout(Uri baseUrl, String refresh, String? accessToken) async {
+    final pending = _refreshing;
+    final old = session;
+    _loggingOut = true;
+    _rotatedDuringLogout = null;
+    _generation++;
+    _ended = true;
+    session = null;
+    _refreshing = null;
+    await _write(null);
+    if (pending != null) {
+      try { await pending; } catch (_) {}
+    }
+    var revokeAccess = _rotatedDuringLogout?['access'] as String? ?? old?.access ?? accessToken;
+    var revokeRefresh = _rotatedDuringLogout?['refresh'] as String? ?? old?.refresh ?? refresh;
+    _loggingOut = false;
+    _rotatedDuringLogout = null;
+    if (revokeAccess != null && expired(revokeAccess)) {
+      try {
+        final renewed = await _client.post(baseUrl.resolve('/api/auth/token/refresh/'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'refresh': revokeRefresh}),
+        ).timeout(const Duration(seconds: 15));
+        if (renewed.statusCode == 200) {
+          final data = jsonDecode(renewed.body) as Map<String, dynamic>;
+          revokeAccess = data['access'] as String;
+          revokeRefresh = data['refresh'] as String? ?? revokeRefresh;
+        }
+      } catch (_) { /* Still attempt the existing invalidation endpoint. */ }
+    }
+    await _client.post(baseUrl.resolve('/api/auth/logout/'),
+      headers: {
+        'Content-Type': 'application/json',
+        if (revokeAccess?.isNotEmpty == true)
+          'Authorization': 'Bearer $revokeAccess',
+      },
+      body: jsonEncode({'refresh': revokeRefresh}),
+    ).timeout(const Duration(seconds: 15));
+  }
+}

@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -7,6 +8,8 @@ import 'package:waygo/data/repositories/auth_register_impl.dart';
 import 'package:waygo/data/repositories/user_info_impl.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   final baseUrl = Uri.parse('http://localhost:8080');
 
   test('Prueba de integración completa contra el backend local (Docker)', () async {
