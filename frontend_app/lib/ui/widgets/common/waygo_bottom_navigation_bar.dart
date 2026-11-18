@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 /// Barra común: cada pantalla indica su pestaña y decide adónde navegar.
 class WayGoBottomNavigationBar extends StatelessWidget {

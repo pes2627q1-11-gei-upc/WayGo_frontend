@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:waygo/data/repositories/auth_guest_impl.dart';
 
 import '../../data/repositories/auth_login_impl.dart';
