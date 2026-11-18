@@ -6,7 +6,6 @@ import '../../data/repositories/auth_register_impl.dart';
 import '../controllers/login_bloc.dart';
 import '../controllers/register_bloc.dart';
 import '../widgets/email_verification_dialog.dart';
-import '../widgets/google_logo_icon.dart';
 import 'home_screen.dart';
 import 'login_screen.dart';
 import 'map_screen.dart';
@@ -212,46 +211,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
           content: Text(
             _registerBloc.errorMessage ?? 'Error al registrar usuario.',
           ),
-          backgroundColor: Colors.red.shade700,
-        ),
-      );
-    }
-  }
-
-  Future<void> _handleGoogleLogin() async {
-    final baseUrl = widget.backendBaseUrl ??
-        Uri.parse(
-          !kIsWeb && defaultTargetPlatform == TargetPlatform.android
-              ? 'http://10.0.2.2:8080'
-              : 'http://localhost:8080',
-        );
-
-    final session = await _loginBloc.loginWithGoogle();
-    if (!mounted) return;
-
-    if (session != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('¡Sesión iniciada con Google con éxito!'),
-          backgroundColor: Color.fromRGBO(71, 172, 58, 1),
-          duration: Duration(seconds: 2),
-        ),
-      );
-
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (context) => MapScreen(
-            accessToken: session.access,
-            refreshToken: session.refresh,
-            baseUrl: baseUrl,
-          ),
-        ),
-      );
-    } else if (_loginBloc.errorMessage != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_loginBloc.errorMessage!),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -530,75 +489,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
 
                         const SizedBox(height: 24),
-
-                        // Divider "o"
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Container(
-                                height: 1,
-                                color: Colors.grey.shade300,
-                              ),
-                            ),
-                            const Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 12.0),
-                              child: Text(
-                                'o',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  fontFamily: 'Inter',
-                                  color: grayText,
-                                ),
-                              ),
-                            ),
-                            Expanded(
-                              child: Container(
-                                height: 1,
-                                color: Colors.grey.shade300,
-                              ),
-                            ),
-                          ],
-                        ),
-
-                        const SizedBox(height: 24),
-
-                        // Continuar con Google button
-                        SizedBox(
-                          width: double.infinity,
-                          height: 54,
-                          child: ElevatedButton(
-                            onPressed: _loginBloc.isLoading ? null : _handleGoogleLogin,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFEEEEEE),
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            child: const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                GoogleLogoIcon(size: 20),
-                                SizedBox(width: 10),
-                                Flexible(
-                                  child: Text(
-                                    'Continuar con Google',
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontFamily: 'Inter',
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.black,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-
-                        const SizedBox(height: 20),
 
                         // Terms & Privacy
                         RichText(

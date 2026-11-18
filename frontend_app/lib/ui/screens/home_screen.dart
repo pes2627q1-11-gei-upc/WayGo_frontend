@@ -1,11 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:waygo/data/repositories/auth_guest_impl.dart';
 
-import '../../data/repositories/user_info_impl.dart';
-import '../../domain/usecases/get_user_profile.dart';
-import '../../domain/usecases/update_user_profile.dart';
+import '../../data/repositories/auth_login_impl.dart';
+import '../controllers/login_bloc.dart';
+import '../widgets/google_logo_icon.dart';
 import '../controllers/guest_sesion_bloc.dart';
-import 'consultar_perfil.dart';
 import 'login_screen.dart';
 import 'map_screen.dart';
 import 'register_screen.dart';
@@ -22,18 +21,54 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   late final GuestSessionBloc guestSessionBloc;
+  late final LoginBloc _loginBloc;
 
   @override
   void initState() {
     super.initState();
     final authGuest = AuthGuestImpl(baseUrl: widget.backendBaseUrl);
     guestSessionBloc = GuestSessionBloc(authGuest);
+    _loginBloc = LoginBloc(AuthLoginImpl(baseUrl: widget.backendBaseUrl));
   }
 
   @override
   void dispose() {
     guestSessionBloc.dispose();
+    _loginBloc.dispose();
     super.dispose();
+  }
+
+  Future<void> _handleGoogleLogin() async {
+    final session = await _loginBloc.loginWithGoogle();
+    if (!mounted) return;
+
+    if (session != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('¡Sesión iniciada con Google con éxito!'),
+          backgroundColor: Color.fromRGBO(71, 172, 58, 1),
+          duration: Duration(seconds: 2),
+        ),
+      );
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => MapScreen(
+            accessToken: session.access,
+            refreshToken: session.refresh,
+            baseUrl: widget.backendBaseUrl,
+          ),
+        ),
+      );
+    } else if (_loginBloc.errorMessage != null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_loginBloc.errorMessage!),
+          backgroundColor: Colors.red.shade700,
+        ),
+      );
+    }
   }
 
   Future<void> _continueAsGuest() async {
@@ -208,39 +243,44 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: () {
-                      final userInfo = UserInfoImpl(
-                        baseUrl: widget.backendBaseUrl,
-                      );
-
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => ConsultarPerfil(
-                            getUserProfile: GetUserProfile(userInfo),
-                            updateUserProfile: UpdateUserProfile(userInfo),
-                            accessToken: widget.accessToken,
+                  ListenableBuilder(
+                    listenable: _loginBloc,
+                    builder: (context, _) =>
+                        // Continuar con Google
+                        SizedBox(
+                          width: double.infinity,
+                          height: 54,
+                          child: ElevatedButton(
+                            onPressed: _loginBloc.isLoading ? null : _handleGoogleLogin,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFEEEEEE),
+                              elevation: 0,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            child: const Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                GoogleLogoIcon(size: 20),
+                                SizedBox(width: 10),
+                                Flexible(
+                                  child: Text(
+                                    'Continuar con Google',
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontFamily: 'Inter',
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.black,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      );
-                    },
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: accentGreen,
-                      elevation: 0,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                    ),
-                    child: const Text(
-                      'Consultar perfil',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontFamily: 'Inter',
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
-                      ),
-                    ),
                   ),
 
                   const SizedBox(height: 8),
