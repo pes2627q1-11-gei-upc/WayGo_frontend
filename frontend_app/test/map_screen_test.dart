@@ -8,6 +8,8 @@ import 'package:waygo/domain/adapters/device_location.dart';
 import 'package:waygo/domain/adapters/map_places.dart';
 import 'package:waygo/domain/models/map_place.dart';
 import 'package:waygo/ui/screens/map_screen.dart';
+import 'package:waygo/ui/screens/place_details_screen.dart';
+import 'package:waygo/ui/screens/vehicles_screen.dart';
 
 class _Response implements MapPlaces {
   _Response(this.result);
@@ -21,6 +23,12 @@ class _Response implements MapPlaces {
   Future<MapPlace?> getPlace(MapPlace place) async => null;
 }
 
+class _DetailsResponse extends _Response {
+  _DetailsResponse(super.result);
+  @override
+  Future<MapPlace?> getPlace(MapPlace place) async => place;
+}
+
 class _Location implements DeviceLocation {
   _Location(this.result);
 
@@ -31,6 +39,45 @@ class _Location implements DeviceLocation {
 }
 
 void main() {
+  testWidgets('navega desde detalles a vehículos y vuelve al mismo mapa', (
+    tester,
+  ) async {
+    const point = MapPlace(
+      id: 'test-point',
+      name: 'Estación de prueba',
+      position: LatLng(41.3957, 2.1770),
+      kind: PlaceKind.bikeStation,
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          isGuest: true,
+          mapPlaces: _DetailsResponse(() async => [point]),
+          deviceLocation: _Location(() async => const LatLng(41.3947, 2.1770)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('marker-test-point')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver detalles'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PlaceDetailsScreen), findsOneWidget);
+    await tester.tap(find.text('Vehículos'));
+    await tester.pumpAndSettle();
+    expect(find.byType(VehiclesScreen), findsOneWidget);
+    await tester.tap(find.text('Mapa'));
+    await tester.pumpAndSettle();
+    expect(find.byType(PlaceDetailsScreen), findsNothing);
+    expect(find.byKey(const ValueKey('place-card')), findsOneWidget);
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    expect(
+      map.mapController!.camera.center.latitude,
+      closeTo(41.3947, 0.00001),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('muestra error de mapa y recupera al reintentar', (tester) async {
     var attempts = 0;
     final source = _Response(() async {

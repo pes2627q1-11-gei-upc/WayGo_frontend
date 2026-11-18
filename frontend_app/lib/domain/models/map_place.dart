@@ -14,6 +14,7 @@ class MapPlace {
     this.summary,
     this.description,
     this.details = const [],
+    this.infoSections = const [],
   });
 
   final String id;
@@ -26,6 +27,7 @@ class MapPlace {
   final String? summary;
   final String? description;
   final List<String> details;
+  final List<PlaceInfoSection> infoSections;
 }
 
 Uri googleMapsDirectionsUri(MapPlace place) =>
@@ -33,3 +35,10 @@ Uri googleMapsDirectionsUri(MapPlace place) =>
       'api': '1',
       'destination': '${place.position.latitude},${place.position.longitude}',
     });
+
+// Datos de presentación etiquetados; la UI no necesita interpretar texto de la API.
+class PlaceInfoSection {
+  const PlaceInfoSection(this.title, this.fields);
+  final String title;
+  final Map<String, String> fields;
+}
