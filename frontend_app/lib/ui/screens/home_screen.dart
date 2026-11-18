@@ -105,7 +105,7 @@ class _HomeScreenState extends State<HomeScreen> {
     const primaryGreen = Color.fromRGBO(23, 76, 58, 1);
     const accentGreen = Color.fromRGBO(71, 172, 58, 1);
     const grayText = Color.fromRGBO(107, 114, 128, 1);
-
+    final isDark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -245,42 +245,52 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 16),
                   ListenableBuilder(
                     listenable: _loginBloc,
-                    builder: (context, _) =>
-                        // Continuar con Google
-                        SizedBox(
-                          width: double.infinity,
-                          height: 54,
-                          child: ElevatedButton(
-                            onPressed: _loginBloc.isLoading ? null : _handleGoogleLogin,
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFFEEEEEE),
-                              elevation: 0,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            child: const Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                GoogleLogoIcon(size: 20),
-                                SizedBox(width: 10),
-                                Flexible(
-                                  child: Text(
-                                    'Continuar con Google',
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 16,
-                                      fontFamily: 'Inter',
-                                      fontWeight: FontWeight.w600,
-                                      color: Colors.black,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                    builder: (context, _) => SizedBox(
+                      width: double.infinity,
+                      height: 56,
+                      child: OutlinedButton(
+                        onPressed: _loginBloc.isLoading ? null : _handleGoogleLogin,
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: isDark ? const Color(0xFF131314) : Colors.white,
+                          foregroundColor: isDark ? Colors.white : Colors.black,
+                          side: BorderSide(
+                            color: isDark ? const Color(0xFF8E918F) : Colors.black12,
+                            width: 1.5,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
                           ),
                         ),
+                        child: _loginBloc.isLoading
+                            ? SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: isDark ? Colors.white : Colors.black,
+                                ),
+                              )
+                            : const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            GoogleLogoIcon(size: 20),
+                            SizedBox(width: 10),
+                            Flexible(
+                              child: Text(
+                                'Continuar con Google',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 16,
+                                  fontFamily: 'Inter',
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
 
                   const SizedBox(height: 8),
