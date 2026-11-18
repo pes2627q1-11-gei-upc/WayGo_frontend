@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 /// Permite buscar escribiendo, pero solo guardar opciones del catálogo.
 class SearchableCatalogField extends StatelessWidget {

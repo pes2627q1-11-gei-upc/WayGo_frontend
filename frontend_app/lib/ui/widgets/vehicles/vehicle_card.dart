@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import '../../../domain/models/vehicle.dart';
 import '../common/vehicle_brand_logo.dart';
