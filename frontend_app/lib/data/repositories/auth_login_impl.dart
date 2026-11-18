@@ -89,7 +89,7 @@ class AuthLoginImpl implements AuthLogin {
         body: jsonEncode({
           'id_token': idToken,
         }),
-      );
+      ).timeout(const Duration(seconds: 15));
     } catch (e) {
       debugPrint('[AuthLogin] Error de conexión con Google Auth: $e');
       throw const AuthApiException(
