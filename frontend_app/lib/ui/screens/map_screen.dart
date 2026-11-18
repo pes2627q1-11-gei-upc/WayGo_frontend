@@ -16,12 +16,15 @@ import '../../domain/usecases/get_user_profile.dart';
 import '../../domain/usecases/update_user_profile.dart';
 import '../controllers/map_bloc.dart';
 import '../widgets/common/waygo_bottom_navigation_bar.dart';
+import '../widgets/common/vehicle_brand_logo.dart';
 import '../widgets/map_widgets.dart';
 import 'consultar_perfil.dart';
+import 'vehicles_screen.dart';
+import '../../data/repositories/api_vehicles_impl.dart';
+import '../../domain/models/vehicle.dart';
 
 const _darkGreen = Color(0xFF174C3A);
 const _brightGreen = Color(0xFF47AC3A);
-const _softGreen = Color(0xFFEAF4E8);
 
 class MapScreen extends StatefulWidget {
   const MapScreen({
@@ -55,6 +58,7 @@ class _MapScreenState extends State<MapScreen> {
   bool _hasMapGesture = false;
   MapViewport _viewport = const MapViewport(2.12, 41.38, 2.20, 41.42);
   Timer? _viewportTimer;
+  Vehicle? _activeVehicle;
 
   bool get _demoData => _source is DemoMapPlacesImpl;
 
@@ -92,6 +96,39 @@ class _MapScreenState extends State<MapScreen> {
     _locationSource = widget.deviceLocation ?? GeolocatorDeviceLocationImpl();
     _bloc = MapBloc(_source);
     _bloc.addListener(_refresh);
+    _loadActiveVehicle();
+  }
+
+  Uri get _effectiveBaseUrl =>
+      widget.baseUrl ??
+      Uri.parse(
+        const String.fromEnvironment(
+          'WAYGO_API_BASE_URL',
+          defaultValue: 'http://localhost:8080',
+        ),
+      );
+
+  Future<void> _loadActiveVehicle() async {
+    if (widget.isGuest || widget.accessToken?.isNotEmpty != true) return;
+    final source = ApiVehiclesImpl(
+      baseUrl: _effectiveBaseUrl,
+      accessToken: widget.accessToken!,
+    );
+    try {
+      final vehicles = await source.list();
+      Vehicle? selected;
+      for (final vehicle in vehicles) {
+        if (vehicle.active) {
+          selected = vehicle;
+          break;
+        }
+      }
+      if (mounted) setState(() => _activeVehicle = selected);
+    } catch (_) {
+      // Un fallo de vehículos no impide utilizar el mapa.
+    } finally {
+      source.dispose();
+    }
   }
 
   void _refresh() {
@@ -299,7 +336,22 @@ class _MapScreenState extends State<MapScreen> {
       ),
       bottomNavigationBar: WayGoBottomNavigationBar(
         selectedIndex: 0,
-        onDestinationSelected: (index) {
+        onDestinationSelected: (index) async {
+          if (index == 1) {
+            await Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => VehiclesScreen(
+                  baseUrl: _effectiveBaseUrl,
+                  accessToken: widget.accessToken,
+                  refreshToken: widget.refreshToken,
+                  isGuest: widget.isGuest,
+                ),
+              ),
+            );
+            if (mounted) await _loadActiveVehicle();
+          }
+          if (!context.mounted) return;
           if (index == 3) {
             final effectiveBaseUrl =
                 widget.baseUrl ??
@@ -333,12 +385,13 @@ class _MapScreenState extends State<MapScreen> {
     padding: const EdgeInsets.fromLTRB(18, 10, 12, 4),
     child: Row(
       children: [
-        const CircleAvatar(
-          backgroundColor: _softGreen,
-          child: Icon(Icons.directions_car_outlined, color: _darkGreen),
+        VehicleBrandLogo(
+          imageUrl: _activeVehicle?.imageUrl,
+          brand: _activeVehicle?.brand,
+          size: 40,
         ),
         const SizedBox(width: 10),
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -347,7 +400,10 @@ class _MapScreenState extends State<MapScreen> {
                 style: TextStyle(fontSize: 11, color: Colors.black54),
               ),
               Text(
-                'Tesla Model 3',
+                _activeVehicle?.name ??
+                    (widget.isGuest
+                        ? 'Modo invitado'
+                        : 'Sin vehículo seleccionado'),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
@@ -356,12 +412,6 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ],
           ),
-        ),
-        const Chip(
-          label: Text('CCS2', style: TextStyle(fontSize: 11)),
-          backgroundColor: _softGreen,
-          side: BorderSide.none,
-          visualDensity: VisualDensity.compact,
         ),
         IconButton(
           tooltip: 'Notificaciones (pendiente)',

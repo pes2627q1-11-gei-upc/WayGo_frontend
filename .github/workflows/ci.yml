@@ -5,6 +5,7 @@ on:
     types: [opened, synchronize, labeled]
     branches:
       - main
+      - dev
       - develop
 
 jobs:

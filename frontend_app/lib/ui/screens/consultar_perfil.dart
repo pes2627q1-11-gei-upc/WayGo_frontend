@@ -8,6 +8,7 @@ import '../widgets/common/waygo_bottom_navigation_bar.dart';
 import 'editar_perfil.dart';
 import 'home_screen.dart';
 import 'map_screen.dart';
+import 'vehicles_screen.dart';
 
 class ConsultarPerfil extends StatefulWidget {
   const ConsultarPerfil({
@@ -641,6 +642,13 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
       bottomNavigationBar: WayGoBottomNavigationBar(
         selectedIndex: 3,
         onDestinationSelected: (index) {
+          if (index == 1) {
+            final baseUrl = widget.backendBaseUrl ?? Uri.parse(
+              const String.fromEnvironment('WAYGO_API_BASE_URL', defaultValue: 'http://localhost:8080'));
+            Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => VehiclesScreen(
+              baseUrl: baseUrl, accessToken: widget.accessToken,
+              refreshToken: widget.refreshToken, isGuest: widget.isGuest)));
+          }
           if (index == 0) {
             final effectiveBaseUrl =
                 widget.backendBaseUrl ??
