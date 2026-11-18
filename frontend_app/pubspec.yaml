@@ -30,7 +30,6 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  material_ui: ^1.11.0
   flutter_svg: ^2.2.0
   google_sign_in: ^6.2.1 # O la versión estable más reciente
   flutter_secure_storage: ^11.2.0
