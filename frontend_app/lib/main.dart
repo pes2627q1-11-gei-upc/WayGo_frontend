@@ -5,6 +5,7 @@ import 'ui/widgets/system_bars.dart';
 import 'package:waygo/ui/screens/home_screen.dart';
 import 'data/repositories/session_store.dart';
 import 'ui/screens/session_gate.dart';
+import 'ui/navigation/map_route_observer.dart';
 
 final _navigator = GlobalKey<NavigatorState>();
 
@@ -38,6 +39,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: _navigator,
+      navigatorObservers: [mapRouteObserver],
       title: 'WayGo',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.light(),

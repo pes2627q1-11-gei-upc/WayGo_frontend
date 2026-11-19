@@ -11,6 +11,8 @@ import '../../data/repositories/geolocator_device_location_impl.dart';
 import '../../data/repositories/user_info_impl.dart';
 import '../../domain/adapters/device_location.dart';
 import '../../domain/adapters/map_places.dart';
+import '../../domain/adapters/vehicles.dart';
+import '../navigation/map_route_observer.dart';
 import '../../domain/models/map_place.dart';
 import '../../domain/usecases/get_user_profile.dart';
 import '../../domain/usecases/update_user_profile.dart';
@@ -35,6 +37,7 @@ class MapScreen extends StatefulWidget {
     this.baseUrl,
     this.mapPlaces,
     this.deviceLocation,
+    this.vehiclesSource,
     this.isGuest = false,
   });
 
@@ -43,13 +46,14 @@ class MapScreen extends StatefulWidget {
   final Uri? baseUrl;
   final MapPlaces? mapPlaces;
   final DeviceLocation? deviceLocation;
+  final Vehicles? vehiclesSource;
   final bool isGuest;
 
   @override
   State<MapScreen> createState() => _MapScreenState();
 }
 
-class _MapScreenState extends State<MapScreen> {
+class _MapScreenState extends State<MapScreen> with RouteAware {
   late final MapBloc _bloc;
   late final MapPlaces _source;
   late final DeviceLocation _locationSource;
@@ -60,6 +64,7 @@ class _MapScreenState extends State<MapScreen> {
   MapViewport _viewport = const MapViewport(2.12, 41.38, 2.20, 41.42);
   Timer? _viewportTimer;
   Vehicle? _activeVehicle;
+  int _vehicleRequest = 0;
 
   bool get _demoData => _source is DemoMapPlacesImpl;
 
@@ -100,6 +105,21 @@ class _MapScreenState extends State<MapScreen> {
     _loadActiveVehicle();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute<dynamic>) {
+      mapRouteObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    // También se ejecuta si Perfil se ha reemplazado por Vehículos.
+    _loadActiveVehicle();
+  }
+
   Uri get _effectiveBaseUrl =>
       widget.baseUrl ??
       Uri.parse(
@@ -110,11 +130,18 @@ class _MapScreenState extends State<MapScreen> {
       );
 
   Future<void> _loadActiveVehicle() async {
-    if (widget.isGuest || widget.accessToken?.isNotEmpty != true) return;
-    final source = ApiVehiclesImpl(
-      baseUrl: _effectiveBaseUrl,
-      accessToken: widget.accessToken!,
-    );
+    if (widget.isGuest ||
+        (widget.vehiclesSource == null &&
+            widget.accessToken?.isNotEmpty != true)) {
+      return;
+    }
+    final request = ++_vehicleRequest;
+    final source =
+        widget.vehiclesSource ??
+        ApiVehiclesImpl(
+          baseUrl: _effectiveBaseUrl,
+          accessToken: widget.accessToken ?? '',
+        );
     try {
       final vehicles = await source.list();
       Vehicle? selected;
@@ -124,11 +151,15 @@ class _MapScreenState extends State<MapScreen> {
           break;
         }
       }
-      if (mounted) setState(() => _activeVehicle = selected);
+      if (mounted && request == _vehicleRequest) {
+        setState(() => _activeVehicle = selected);
+      }
     } catch (_) {
       // Un fallo de vehículos no impide utilizar el mapa.
     } finally {
-      source.dispose();
+      if (widget.vehiclesSource == null && source is ApiVehiclesImpl) {
+        source.dispose();
+      }
     }
   }
 
@@ -138,6 +169,7 @@ class _MapScreenState extends State<MapScreen> {
 
   @override
   void dispose() {
+    mapRouteObserver.unsubscribe(this);
     _viewportTimer?.cancel();
     _bloc.removeListener(_refresh);
     _bloc.dispose();
@@ -355,7 +387,6 @@ class _MapScreenState extends State<MapScreen> {
           ),
         ),
       );
-      if (mounted) await _loadActiveVehicle();
     }
     if (!mounted) return;
     if (index == 3) {
