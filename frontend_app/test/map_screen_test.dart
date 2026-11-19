@@ -6,6 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:waygo/domain/adapters/device_location.dart';
 import 'package:waygo/domain/adapters/map_places.dart';
+import 'package:waygo/domain/adapters/vehicles.dart';
+import 'package:waygo/domain/models/vehicle.dart';
+import 'package:waygo/ui/navigation/map_route_observer.dart';
+import 'package:waygo/ui/screens/consultar_perfil.dart';
 import 'package:waygo/domain/models/map_place.dart';
 import 'package:waygo/ui/screens/map_screen.dart';
 import 'package:waygo/ui/screens/place_details_screen.dart';
@@ -38,7 +42,83 @@ class _Location implements DeviceLocation {
   Future<LatLng> currentPosition() => result();
 }
 
+class _ActiveVehicles implements Vehicles {
+  List<Vehicle> rows = [];
+  int requests = 0;
+
+  @override
+  Future<List<Vehicle>> list() async {
+    requests++;
+    return rows;
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
+  for (final throughProfile in [false, true]) {
+    testWidgets(
+      'actualiza el vehículo al volver de ${throughProfile ? "Perfil → Vehículos" : "Vehículos"}',
+      (tester) async {
+        final vehicles = _ActiveVehicles();
+        await tester.pumpWidget(
+          MaterialApp(
+            navigatorObservers: [mapRouteObserver],
+            home: MapScreen(
+              vehiclesSource: vehicles,
+              mapPlaces: _Response(() async => []),
+              deviceLocation: _Location(
+                () async => const LatLng(41.3947, 2.1770),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.text('Sin vehículo seleccionado'), findsOneWidget);
+        final originalMap = tester.state(find.byType(MapScreen));
+        final originalCenter = tester
+            .widget<FlutterMap>(find.byType(FlutterMap))
+            .mapController!
+            .camera
+            .center;
+
+        if (throughProfile) {
+          await tester.tap(find.text('Perfil'));
+          await tester.pumpAndSettle();
+          expect(find.byType(ConsultarPerfil), findsOneWidget);
+        }
+        await tester.tap(find.text('Vehículos'));
+        await tester.pumpAndSettle();
+        expect(find.byType(VehiclesScreen), findsOneWidget);
+        // Simula el estado confirmado por el servidor tras seleccionar un coche.
+        vehicles.rows = [
+          const Vehicle(
+            licensePlate: '4321 BCD',
+            brand: 'BMW',
+            model: 'i4',
+            active: true,
+          ),
+        ];
+        await tester.tap(find.text('Mapa'));
+        await tester.pumpAndSettle();
+        expect(find.text('BMW i4'), findsOneWidget);
+        expect(find.text('Sin vehículo seleccionado'), findsNothing);
+        expect(vehicles.requests, 2);
+        expect(tester.state(find.byType(MapScreen)), same(originalMap));
+        expect(
+          tester
+              .widget<FlutterMap>(find.byType(FlutterMap))
+              .mapController!
+              .camera
+              .center,
+          originalCenter,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('navega desde detalles a vehículos y vuelve al mismo mapa', (
     tester,
   ) async {
