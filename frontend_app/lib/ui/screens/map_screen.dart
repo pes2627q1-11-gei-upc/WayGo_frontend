@@ -19,6 +19,7 @@ import '../widgets/common/waygo_bottom_navigation_bar.dart';
 import '../widgets/common/vehicle_brand_logo.dart';
 import '../widgets/map_widgets.dart';
 import 'consultar_perfil.dart';
+import 'place_details_screen.dart';
 import 'vehicles_screen.dart';
 import '../../data/repositories/api_vehicles_impl.dart';
 import '../../domain/models/vehicle.dart';
@@ -336,49 +337,51 @@ class _MapScreenState extends State<MapScreen> {
       ),
       bottomNavigationBar: WayGoBottomNavigationBar(
         selectedIndex: 0,
-        onDestinationSelected: (index) async {
-          if (index == 1) {
-            await Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => VehiclesScreen(
-                  baseUrl: _effectiveBaseUrl,
-                  accessToken: widget.accessToken,
-                  refreshToken: widget.refreshToken,
-                  isGuest: widget.isGuest,
-                ),
-              ),
-            );
-            if (mounted) await _loadActiveVehicle();
-          }
-          if (!context.mounted) return;
-          if (index == 3) {
-            final effectiveBaseUrl =
-                widget.baseUrl ??
-                Uri.parse(
-                  const String.fromEnvironment(
-                    'WAYGO_API_BASE_URL',
-                    defaultValue: 'http://localhost:8080',
-                  ),
-                );
-            final userInfo = UserInfoImpl(baseUrl: effectiveBaseUrl);
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => ConsultarPerfil(
-                  getUserProfile: GetUserProfile(userInfo),
-                  updateUserProfile: UpdateUserProfile(userInfo),
-                  accessToken: widget.accessToken,
-                  refreshToken: widget.refreshToken,
-                  backendBaseUrl: effectiveBaseUrl,
-                  isGuest: widget.isGuest,
-                ),
-              ),
-            );
-          }
-        },
+        onDestinationSelected: _navigateFromMap,
       ),
     );
+  }
+
+  Future<void> _navigateFromMap(int index) async {
+    if (index == 1) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => VehiclesScreen(
+            baseUrl: _effectiveBaseUrl,
+            accessToken: widget.accessToken,
+            refreshToken: widget.refreshToken,
+            isGuest: widget.isGuest,
+          ),
+        ),
+      );
+      if (mounted) await _loadActiveVehicle();
+    }
+    if (!mounted) return;
+    if (index == 3) {
+      final effectiveBaseUrl =
+          widget.baseUrl ??
+          Uri.parse(
+            const String.fromEnvironment(
+              'WAYGO_API_BASE_URL',
+              defaultValue: 'http://localhost:8080',
+            ),
+          );
+      final userInfo = UserInfoImpl(baseUrl: effectiveBaseUrl);
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => ConsultarPerfil(
+            getUserProfile: GetUserProfile(userInfo),
+            updateUserProfile: UpdateUserProfile(userInfo),
+            accessToken: widget.accessToken,
+            refreshToken: widget.refreshToken,
+            backendBaseUrl: effectiveBaseUrl,
+            isGuest: widget.isGuest,
+          ),
+        ),
+      );
+    }
   }
 
   Widget _header() => Padding(
@@ -650,43 +653,25 @@ class _MapScreenState extends State<MapScreen> {
     child: Text(text, style: const TextStyle(fontSize: 10, color: _darkGreen)),
   );
 
-  void _showDetails(MapPlace place) => showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (context) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              mapText(place.name, 'Nombre no disponible'),
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: _darkGreen,
+  void _showDetails(MapPlace place) => Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => PlaceDetailsScreen(
+        place: place,
+        demoData: _demoData,
+        onDirections: () => _openDirections(place),
+        onDestinationSelected: (index) {
+          if (index == 2) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Preferidos estará disponible próximamente.'),
               ),
-            ),
-            const SizedBox(height: 8),
-            Text(mapText(place.address, 'Ubicación no disponible')),
-            const SizedBox(height: 12),
-            Text(mapText(place.summary, 'Información adicional no disponible')),
-            const SizedBox(height: 12),
-            Text(mapText(place.description, 'Descripción no disponible')),
-            for (final detail in place.details) ...[
-              const SizedBox(height: 8),
-              Text(detail),
-            ],
-            const SizedBox(height: 16),
-            if (_demoData)
-              const Text(
-                'Información y posición ficticias para probar la interfaz.',
-                style: TextStyle(color: Colors.black54, fontSize: 12),
-              ),
-          ],
-        ),
+            );
+            return;
+          }
+          Navigator.pop(context);
+          _navigateFromMap(index);
+        },
       ),
     ),
   );

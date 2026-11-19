@@ -119,6 +119,11 @@ void main() {
       expect(details?.summary, contains('2 cargadores'));
       expect(details?.details, contains('CCS2 (Combo 2) · 50.0 kW · 24/7'));
       expect(details?.availabilityText, 'Punto abierto');
+      expect(details?.infoSections.last.fields['Conector'], 'CCS2 (Combo 2)');
+      expect(
+        details?.infoSections.last.fields['Precio'],
+        '0.45 (unidad no indicada)',
+      );
     },
   );
 
@@ -161,6 +166,8 @@ void main() {
         '6 eléctricas · 10 mecánicas · 4 anclajes libres',
       );
       expect(details?.details, contains('Capacidad: 20 plazas'));
+      expect(details?.infoSections.single.fields['Bicicletas mecánicas'], '10');
+      expect(details?.infoSections.single.fields['Anclajes disponibles'], '4');
     },
   );
   test('distingue 404 de error y formato inválido', () async {

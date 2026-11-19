@@ -121,6 +121,7 @@ class ApiMapPlacesImpl implements MapPlaces {
     String? summary;
     String? description;
     final details = <String>[];
+    final sections = <PlaceInfoSection>[];
 
     if (isCharger) {
       final current = _string(properties['current_type']);
@@ -134,6 +135,19 @@ class ApiMapPlacesImpl implements MapPlaces {
       ].join(' · ');
       if (summary.isEmpty) summary = null;
       if (detail) {
+        sections.add(
+          PlaceInfoSection('Datos de carga', {
+            'Corriente': current ?? 'No disponible',
+            'Velocidad': speedLabel ?? 'No disponible',
+            'Cargadores':
+                '${properties['number_of_chargers'] ?? 'No disponible'}',
+            'Estado': available == null
+                ? 'No disponible'
+                : available
+                ? 'Abierto'
+                : 'Cerrado',
+          }),
+        );
         final chargers = properties['chargers'];
         if (chargers is List) {
           for (final charger in chargers) {
@@ -148,6 +162,19 @@ class ApiMapPlacesImpl implements MapPlaces {
               if (charger['schedule'] is String) charger['schedule'] as String,
             ].join(' · ');
             details.add(info);
+            sections.add(
+              PlaceInfoSection('Cargador ${sections.length}', {
+                'Conector': typeName ?? 'No disponible',
+                'Potencia': charger['power'] is num
+                    ? '${charger['power']} kW'
+                    : 'No disponible',
+                'Horario': _string(charger['schedule']) ?? 'No disponible',
+                // El servidor aún no especifica la unidad del precio.
+                'Precio': charger['price'] is num
+                    ? '${charger['price']} (unidad no indicada)'
+                    : 'No disponible',
+              }),
+            );
             if (charger['price'] is num) {
               details.add('Precio: ${charger['price']} (unidad no indicada)');
             }
@@ -166,6 +193,22 @@ class ApiMapPlacesImpl implements MapPlaces {
           if (slots is num) '$slots anclajes libres',
         ].join(' · ');
         if (summary.isEmpty) summary = null;
+        sections.add(
+          PlaceInfoSection('Datos de la estación', {
+            'Bicicletas mecánicas': mechanical is num
+                ? '$mechanical'
+                : 'No disponible',
+            'Bicicletas eléctricas': electric is num
+                ? '$electric'
+                : 'No disponible',
+            'Anclajes disponibles': slots is num ? '$slots' : 'No disponible',
+            'Capacidad': properties['capacity'] is num
+                ? '${properties['capacity']} plazas'
+                : 'No disponible',
+            'Red': ?system,
+            'Actualizado': ?_string(properties['last_updated']),
+          }),
+        );
         if (system != null) details.add('Red: $system');
         if (properties['capacity'] is num) {
           details.add('Capacidad: ${properties['capacity']} plazas');
@@ -204,6 +247,7 @@ class ApiMapPlacesImpl implements MapPlaces {
       summary: summary,
       description: description,
       details: details,
+      infoSections: sections,
     );
   }
 
