@@ -76,7 +76,13 @@ class SessionStore extends ChangeNotifier {
     try {
       await access(baseUrl);
       return session;
-    } on SessionRejected { return null; }
+    } on SessionRejected {
+      return null;
+    } catch (_) {
+      // A pending session must not authenticate requests until restoration succeeds.
+      session = null;
+      rethrow;
+    }
   }
 
   Future<String> access(Uri baseUrl, {bool force = false}) async {
