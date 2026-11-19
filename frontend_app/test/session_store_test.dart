@@ -65,7 +65,7 @@ void main() {
     final store = SessionStore(client: MockClient((_) async => http.Response('{}', 503)));
     await store.save(pair(jwt(-1)));
     await expectLater(store.restore(url), throwsException);
-    expect(store.session?.refresh, 'refresh');
+    expect(store.session, isNull);
     final retry = SessionStore(client: MockClient((_) async =>
       http.Response(jsonEncode({'access': jwt(3600)}), 200)));
     expect(await retry.restore(url), isNotNull);
