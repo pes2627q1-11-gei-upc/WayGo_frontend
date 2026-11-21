@@ -19,6 +19,7 @@ import '../../domain/usecases/update_user_profile.dart';
 import '../controllers/map_bloc.dart';
 import '../widgets/common/waygo_bottom_navigation_bar.dart';
 import '../widgets/common/vehicle_brand_logo.dart';
+import '../widgets/map_filters_sheet.dart';
 import '../widgets/map_widgets.dart';
 import 'consultar_perfil.dart';
 import 'place_details_screen.dart';
@@ -63,7 +64,6 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   bool _hasMapGesture = false;
   MapViewport _viewport = const MapViewport(2.12, 41.38, 2.20, 41.42);
   Timer? _viewportTimer;
-  Vehicle? _activeVehicle;
   int _vehicleRequest = 0;
 
   bool get _demoData => _source is DemoMapPlacesImpl;
@@ -152,7 +152,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         }
       }
       if (mounted && request == _vehicleRequest) {
-        setState(() => _activeVehicle = selected);
+        _bloc.setActiveVehicle(selected);
       }
     } catch (_) {
       // Un fallo de vehículos no impide utilizar el mapa.
@@ -422,8 +422,8 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     child: Row(
       children: [
         VehicleBrandLogo(
-          imageUrl: _activeVehicle?.imageUrl,
-          brand: _activeVehicle?.brand,
+          imageUrl: _bloc.activeVehicle?.imageUrl,
+          brand: _bloc.activeVehicle?.brand,
           size: 40,
         ),
         const SizedBox(width: 10),
@@ -436,7 +436,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                 style: TextStyle(fontSize: 11, color: Colors.black54),
               ),
               Text(
-                _activeVehicle?.name ??
+                _bloc.activeVehicle?.name ??
                     (widget.isGuest
                         ? 'Modo invitado'
                         : 'Sin vehículo seleccionado'),
@@ -488,12 +488,17 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         ),
         const SizedBox(width: 8),
         IconButton.filledTonal(
-          tooltip: 'Filtros (pendiente)',
-          onPressed: () {},
+          tooltip: 'Filtros del mapa',
+          onPressed: openFilters,
           icon: const Icon(Icons.tune),
           style: IconButton.styleFrom(
             minimumSize: const Size(48, 48),
-            backgroundColor: Colors.white,
+            backgroundColor:
+                _bloc.selectedCurrentType != null ||
+                    _bloc.selectedSpeedCategory != null ||
+                    _bloc.useActiveVehicle
+                ? _brightGreen.withValues(alpha: 0.15)
+                : Colors.white,
             foregroundColor: _darkGreen,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
@@ -504,6 +509,19 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       ],
     ),
   );
+
+  void openFilters() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (context) {
+        return MapFiltersSheet(bloc: _bloc);
+      },
+    );
+  }
 
   Widget _quickFilters() => SingleChildScrollView(
     scrollDirection: Axis.horizontal,

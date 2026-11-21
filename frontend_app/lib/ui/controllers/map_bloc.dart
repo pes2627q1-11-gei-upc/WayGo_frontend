@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../domain/adapters/map_places.dart';
 import '../../domain/models/map_place.dart';
+import '../../domain/models/vehicle.dart';
 
 enum MapLoadState { loading, ready, empty, error }
 
@@ -15,6 +16,10 @@ class MapBloc extends ChangeNotifier {
   final Set<PlaceKind> selectedKinds = {};
   bool fastDcOnly = false;
   bool availableOnly = false;
+  String? selectedCurrentType;
+  String? selectedSpeedCategory;
+  Vehicle? activeVehicle;
+  bool useActiveVehicle = false;
   List<MapPlace> loadedPlaces = const [];
   List<MapPlace> places = const [];
   MapLoadState mapState = MapLoadState.loading;
@@ -48,6 +53,45 @@ class MapBloc extends ChangeNotifier {
     applyFilters();
   }
 
+  void setCurrentType(String? currentType) {
+    selectedCurrentType = currentType;
+    applyFilters();
+  }
+
+  void setSpeedCategory(String? speedCategory) {
+    selectedSpeedCategory = speedCategory;
+    applyFilters();
+  }
+
+  bool get canUseActiveVehicle {
+    final specs = activeVehicle?.specs;
+    return specs != null && (specs.supportsAc || specs.supportsDc);
+  }
+
+  void setActiveVehicle(Vehicle? vehicle) {
+    activeVehicle = vehicle;
+    if (!canUseActiveVehicle) {
+      useActiveVehicle = false;
+    }
+    applyFilters();
+  }
+
+  void setUseActiveVehicle(bool selected) {
+    useActiveVehicle = selected && canUseActiveVehicle;
+    applyFilters();
+  }
+
+  bool matchesActiveVehicle(MapPlace place) {
+    if (!useActiveVehicle) return true;
+
+    final specs = activeVehicle?.specs;
+    if (specs == null || place.kind != PlaceKind.charger) return false;
+
+    final hasAc = place.currentType == 'AC' || place.currentType == 'AC/DC';
+    final hasDc = place.currentType == 'DC' || place.currentType == 'AC/DC';
+    return (hasAc && specs.supportsAc) || (hasDc && specs.supportsDc);
+  }
+
   void applyFilters() {
     updateVisiblePlaces();
 
@@ -59,11 +103,14 @@ class MapBloc extends ChangeNotifier {
     _notify();
   }
 
-  void clearKindFilters() {
-    if (selectedKinds.isEmpty) return;
+  void clearFilters() {
     selectedKinds.clear();
-    updateVisiblePlaces();
-    _notify();
+    fastDcOnly = false;
+    availableOnly = false;
+    selectedCurrentType = null;
+    selectedSpeedCategory = null;
+    useActiveVehicle = false;
+    applyFilters();
   }
 
   bool matchesFilters(MapPlace place) {
@@ -71,7 +118,17 @@ class MapBloc extends ChangeNotifier {
         selectedKinds.isEmpty || selectedKinds.contains(place.kind);
     final matchesFastDc = !fastDcOnly || place.isFastDc;
     final matchesAvailability = !availableOnly || place.hasAvailability;
-    return matchesKind && matchesFastDc && matchesAvailability;
+    final matchesCurrent =
+        selectedCurrentType == null || place.currentType == selectedCurrentType;
+    final matchesSpeed =
+        selectedSpeedCategory == null ||
+        place.speedCategory == selectedSpeedCategory;
+    return matchesKind &&
+        matchesFastDc &&
+        matchesAvailability &&
+        matchesCurrent &&
+        matchesSpeed &&
+        matchesActiveVehicle(place);
   }
 
   void updateVisiblePlaces() {
