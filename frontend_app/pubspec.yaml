@@ -51,6 +51,7 @@ dependencies:
 
   # --- NUEVAS HERRAMIENTAS PARA CD Y NOTIFICACIONES ---
   firebase_core: ^2.24.0
+  firebase_app_installations: ^0.2.5+7
   firebase_messaging: ^14.7.10
 
 

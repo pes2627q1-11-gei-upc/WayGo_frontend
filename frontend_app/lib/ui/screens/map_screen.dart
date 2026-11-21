@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/repositories/api_map_places_impl.dart';
+import '../../data/repositories/api_availability_alerts.dart';
 import '../../data/repositories/demo_map_places_impl.dart';
 import '../../data/repositories/geolocator_device_location_impl.dart';
 import '../../data/repositories/user_info_impl.dart';
@@ -22,6 +23,7 @@ import '../widgets/common/vehicle_brand_logo.dart';
 import '../widgets/map_widgets.dart';
 import 'consultar_perfil.dart';
 import 'place_details_screen.dart';
+import 'availability_notifications_screen.dart';
 import 'vehicles_screen.dart';
 import '../../data/repositories/api_vehicles_impl.dart';
 import '../../domain/models/vehicle.dart';
@@ -38,6 +40,7 @@ class MapScreen extends StatefulWidget {
     this.mapPlaces,
     this.deviceLocation,
     this.vehiclesSource,
+    this.availabilityAlertsLoader,
     this.isGuest = false,
   });
 
@@ -47,6 +50,7 @@ class MapScreen extends StatefulWidget {
   final MapPlaces? mapPlaces;
   final DeviceLocation? deviceLocation;
   final Vehicles? vehiclesSource;
+  final AvailabilityAlertsLoader? availabilityAlertsLoader;
   final bool isGuest;
 
   @override
@@ -448,9 +452,19 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
           ),
         ),
         IconButton(
-          tooltip: 'Notificaciones (pendiente)',
+          tooltip: 'Notificaciones',
           icon: const Icon(Icons.notifications_none, color: _darkGreen),
-          onPressed: () {},
+          onPressed: () => Navigator.push<void>(
+            context,
+            MaterialPageRoute(builder: (_) => NotificationsScreen(
+              loadAlerts: widget.availabilityAlertsLoader,
+              onViewStation: (station) {
+                // Reutiliza la ficha y la navegación del mapa.
+                Navigator.pop(context);
+                _showDetails(station);
+              },
+            )),
+          ),
         ),
       ],
     ),
@@ -690,6 +704,21 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       builder: (_) => PlaceDetailsScreen(
         place: place,
         demoData: _demoData,
+        createAvailabilityAlert: () async {
+          if (_demoData) {
+            throw const AvailabilityAlertException('Los datos de demostración no permiten crear avisos reales.');
+          }
+          final api = ApiAvailabilityAlerts(
+            baseUrl: _effectiveBaseUrl,
+            accessToken: widget.accessToken ?? '',
+            isGuest: widget.isGuest,
+          );
+          try {
+            return await api.create(place);
+          } finally {
+            api.dispose();
+          }
+        },
         onDirections: () => _openDirections(place),
         onDestinationSelected: (index) {
           if (index == 2) {
