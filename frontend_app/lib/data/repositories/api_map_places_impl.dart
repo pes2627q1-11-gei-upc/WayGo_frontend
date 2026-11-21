@@ -106,8 +106,11 @@ class ApiMapPlacesImpl implements MapPlaces {
     }
 
     final isCharger = kind == PlaceKind.charger;
+    final current = _string(properties['current_type']);
+    final speed = _string(properties['speed_category']);
     final status = properties['status'];
     final operational = properties['operational'];
+    final hasAvailableBikes = properties['has_available_bikes'] == true;
     final available = isCharger
         ? (status == 'OPEN'
               ? true
@@ -124,8 +127,6 @@ class ApiMapPlacesImpl implements MapPlaces {
     final sections = <PlaceInfoSection>[];
 
     if (isCharger) {
-      final current = _string(properties['current_type']);
-      final speed = _string(properties['speed_category']);
       final speedLabel = speed == null ? null : _speedLabel(speed);
       summary = [
         ?current,
@@ -242,7 +243,10 @@ class ApiMapPlacesImpl implements MapPlaces {
       address: _string(properties['address']),
       position: LatLng(latitude, longitude),
       kind: kind,
+      currentType: current,
+      speedCategory: speed,
       available: available,
+      hasAvailableBikes: hasAvailableBikes,
       availabilityText: availabilityText,
       summary: summary,
       description: description,

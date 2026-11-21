@@ -50,6 +50,7 @@ void main() {
               'point_id': 'BIKE-BCN-001',
               'system': 'Bicing',
               'operational': true,
+              'has_available_bikes': true,
             }),
           ],
         });
@@ -66,11 +67,15 @@ void main() {
     );
     expect(places, hasLength(2));
     expect(places.first.kind, PlaceKind.charger);
+    expect(places.first.currentType, 'DC');
+    expect(places.first.speedCategory, 'Fast');
+    expect(places.first.hasAvailability, isTrue);
     expect(places.first.position.latitude, 41.4036);
     expect(places.first.position.longitude, 2.1744);
     expect(places.last.kind, PlaceKind.bikeStation);
     expect(places.last.name, 'Estación de bicicletas BIKE-BCN-001');
     expect(places.last.availabilityText, 'Estación operativa');
+    expect(places.last.hasAvailability, isTrue);
   });
 
   test(

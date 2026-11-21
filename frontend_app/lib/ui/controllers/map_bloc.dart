@@ -12,6 +12,10 @@ class MapBloc extends ChangeNotifier {
   MapBloc(this.mapPlaces);
 
   final MapPlaces mapPlaces;
+  final Set<PlaceKind> selectedKinds = {};
+  bool fastDcOnly = false;
+  bool availableOnly = false;
+  List<MapPlace> loadedPlaces = const [];
   List<MapPlace> places = const [];
   MapLoadState mapState = MapLoadState.loading;
   MapPlace? selectedPlace;
@@ -22,6 +26,75 @@ class MapBloc extends ChangeNotifier {
   int _detailsRequest = 0;
   bool _disposed = false;
   bool _hasLoaded = false;
+
+  bool isKindSelected(PlaceKind kind) {
+    return selectedKinds.contains(kind);
+  }
+
+  void toggleKind(PlaceKind kind) {
+    if (!selectedKinds.remove(kind)) {
+      selectedKinds.add(kind);
+    }
+    applyFilters();
+  }
+
+  void toggleFastDc() {
+    fastDcOnly = !fastDcOnly;
+    applyFilters();
+  }
+
+  void toggleAvailable() {
+    availableOnly = !availableOnly;
+    applyFilters();
+  }
+
+  void applyFilters() {
+    updateVisiblePlaces();
+
+    final selected = selectedPlace;
+    if (selected != null && !matchesFilters(selected)) {
+      clearSelection();
+      return;
+    }
+    _notify();
+  }
+
+  void clearKindFilters() {
+    if (selectedKinds.isEmpty) return;
+    selectedKinds.clear();
+    updateVisiblePlaces();
+    _notify();
+  }
+
+  bool matchesFilters(MapPlace place) {
+    final matchesKind =
+        selectedKinds.isEmpty || selectedKinds.contains(place.kind);
+    final matchesFastDc = !fastDcOnly || place.isFastDc;
+    final matchesAvailability = !availableOnly || place.hasAvailability;
+    return matchesKind && matchesFastDc && matchesAvailability;
+  }
+
+  void updateVisiblePlaces() {
+    final List<MapPlace> visiblePlaces = [];
+
+    for (final place in loadedPlaces) {
+      if (matchesFilters(place)) {
+        visiblePlaces.add(place);
+      }
+    }
+
+    places = visiblePlaces;
+
+    if (mapState == MapLoadState.loading || mapState == MapLoadState.error) {
+      return;
+    }
+
+    if (places.isEmpty) {
+      mapState = MapLoadState.empty;
+    } else {
+      mapState = MapLoadState.ready;
+    }
+  }
 
   Future<void> loadPlaces(MapViewport viewport) async {
     final request = ++_mapRequest;
@@ -34,8 +107,9 @@ class MapBloc extends ChangeNotifier {
     try {
       final result = await mapPlaces.getPlaces(viewport);
       if (_disposed || request != _mapRequest) return;
-      places = List.unmodifiable(result);
-      mapState = places.isEmpty ? MapLoadState.empty : MapLoadState.ready;
+      loadedPlaces = List.unmodifiable(result);
+      mapState = MapLoadState.ready;
+      updateVisiblePlaces();
     } catch (_) {
       if (_disposed || request != _mapRequest) return;
       mapState = MapLoadState.error;
