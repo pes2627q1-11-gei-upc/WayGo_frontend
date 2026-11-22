@@ -56,11 +56,13 @@ class ApiMapPlacesImpl implements MapPlaces {
   }
 
   @override
-  Future<MapPlace?> getPlace(MapPlace place) async {
-    final path = place.kind == PlaceKind.charger
+  Future<MapPlace?> getPlace(MapPlace place) => getById(place.id, place.kind);
+
+  Future<MapPlace?> getById(String pointId, PlaceKind kind) async {
+    final path = kind == PlaceKind.charger
         ? 'charging-points'
         : 'bike-stations';
-    final id = Uri.encodeComponent(place.id);
+    final id = Uri.encodeComponent(pointId);
     final uri = baseUrl.resolve('/api/v1/stations/$path/$id/');
     final response = await _client
         .get(uri, headers: const {'Accept': 'application/json'})
@@ -71,7 +73,7 @@ class ApiMapPlacesImpl implements MapPlaces {
         'Error al cargar el punto (HTTP ${response.statusCode}).',
       );
     }
-    return _parseFeature(_jsonObject(response.body), place.kind, detail: true);
+    return _parseFeature(_jsonObject(response.body), kind, detail: true);
   }
 
   MapPlace _parseFeature(Object? value, PlaceKind kind, {bool detail = false}) {

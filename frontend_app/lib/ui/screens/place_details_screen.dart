@@ -17,11 +17,13 @@ class PlaceDetailsScreen extends StatefulWidget {
     this.demoData = false,
     this.reviewsSection,
     this.createAvailabilityAlert,
+    this.loadAvailabilityAlertActive,
     this.deactivateAvailabilityAlert,
   });
 
   final MapPlace place;
   final Future<bool> Function()? createAvailabilityAlert;
+  final Future<bool> Function()? loadAvailabilityAlertActive;
   // El adaptador deberá completar solo tras una respuesta de éxito del servidor.
   final Future<void> Function()? deactivateAvailabilityAlert;
   final VoidCallback onDirections;
@@ -37,6 +39,36 @@ class PlaceDetailsScreen extends StatefulWidget {
 class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
   bool _alertActive = false;
   bool _deactivationOpen = false;
+  bool _checkingAlert = false;
+  bool _alertCheckFailed = false;
+  int _alertRequest = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAlert();
+  }
+
+  Future<void> _checkAlert() async {
+    final request = ++_alertRequest;
+    final load = widget.loadAvailabilityAlertActive;
+    if (load == null) return;
+    setState(() { _checkingAlert = true; _alertCheckFailed = false; });
+    try {
+      final active = await load();
+      if (mounted && request == _alertRequest) {
+        setState(() => _alertActive = active);
+      }
+    } catch (_) {
+      if (mounted && request == _alertRequest) {
+        setState(() => _alertCheckFailed = true);
+      }
+    } finally {
+      if (mounted && request == _alertRequest) {
+        setState(() => _checkingAlert = false);
+      }
+    }
+  }
 
   @override
   void didUpdateWidget(covariant PlaceDetailsScreen oldWidget) {
@@ -44,6 +76,9 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
     if (oldWidget.place.id != widget.place.id ||
         oldWidget.place.kind != widget.place.kind) {
       _alertActive = false;
+      _checkingAlert = false;
+      _alertCheckFailed = false;
+      _checkAlert();
     }
   }
 
@@ -260,12 +295,13 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
           if (place.canRequestAvailability) ...[
             const SizedBox(height: 10),
             OutlinedButton.icon(
-              onPressed: _alertActive ? _confirmDeactivation : () => showAvailabilityAlertEntry(
+              onPressed: _checkingAlert ? null : _alertCheckFailed ? _checkAlert : _alertActive ? _confirmDeactivation : () => showAvailabilityAlertEntry(
                 context, place,
                 createAlert: widget.createAvailabilityAlert == null ? null : _createAlert,
               ),
               icon: Icon(_alertActive ? Icons.notifications_active : Icons.notifications_none),
-              label: Text(_alertActive ? 'Aviso activo' : 'Avisar disponibilidad'),
+              label: Text(_checkingAlert ? 'Consultando aviso…' : _alertCheckFailed
+                ? 'Reintentar consulta del aviso' : _alertActive ? 'Aviso activo' : 'Avisar disponibilidad'),
               style: OutlinedButton.styleFrom(
                 foregroundColor: _forest,
                 disabledForegroundColor: _forest,
@@ -286,7 +322,7 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
           // Sin valoraciones ni reseñas ficticias mientras no estén implementadas.
           if (reviewsSection != null) ...[
             const SizedBox(height: 24),
-            reviewsSection!,
+            reviewsSection,
           ],
         ],
       ),

@@ -1,20 +1,24 @@
 import 'package:flutter/material.dart';
 import '../../data/repositories/api_availability_alerts.dart';
 import '../../domain/models/map_place.dart';
+import '../../domain/models/availability_alert.dart';
 
 enum AvailabilityAlertStatus { waiting, available }
 
 class AvailabilityAlert {
-  const AvailabilityAlert({required this.station, this.status = AvailabilityAlertStatus.waiting});
-  final MapPlace station;
+  const AvailabilityAlert({required this.station, this.status = AvailabilityAlertStatus.waiting}) : reference = null;
+  final MapPlace? station;
+  final PendingAvailabilityAlert? reference;
+  const AvailabilityAlert.pending(PendingAvailabilityAlert alert)
+      : reference = alert, station = null, status = AvailabilityAlertStatus.waiting;
   final AvailabilityAlertStatus status;
 }
 typedef AvailabilityAlertsLoader = Future<List<AvailabilityAlert>> Function();
 
 class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key, required this.onViewStation, this.loadAlerts});
+  const NotificationsScreen({super.key, required this.onViewStation, this.loadAlerts, this.onViewReference});
   final ValueChanged<MapPlace> onViewStation;
-  // Pendiente: adaptador que consulte los avisos de la cuenta autenticada.
+  final Future<void> Function(PendingAvailabilityAlert)? onViewReference;
   final AvailabilityAlertsLoader? loadAlerts;
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
@@ -51,7 +55,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
         }
         if (snapshot.hasError) {
           return Column(children: [
-            const Text('No se pudieron cargar los avisos.'),
+            Text(snapshot.error is AvailabilityAlertException
+              ? (snapshot.error as AvailabilityAlertException).message
+              : 'No se pudieron cargar los avisos.'),
             TextButton(onPressed: _retry, child: const Text('Reintentar')),
           ]);
         }
@@ -66,22 +72,31 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             child: Padding(padding: const EdgeInsets.all(16),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  const CircleAvatar(backgroundColor: Color(0xFFEAF4E8),
-                    child: Icon(Icons.pedal_bike, color: Color(0xFF2B4E3E))),
+                  CircleAvatar(backgroundColor: const Color(0xFFEAF4E8),
+                    child: Icon(alert.reference?.kind == 'charging' ? Icons.ev_station_outlined : Icons.pedal_bike,
+                      color: const Color(0xFF2B4E3E))),
                   const SizedBox(width: 12),
                   Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(alert.station.name, style: const TextStyle(
+                    Text(alert.station?.name ?? alert.reference!.pointName, style: const TextStyle(
                       fontWeight: FontWeight.w700, color: Color(0xFF2B4E3E))),
-                    if (alert.station.address?.trim().isNotEmpty == true) Text(alert.station.address!),
+                    if (alert.station?.address?.trim().isNotEmpty == true) Text(alert.station!.address!),
                   ])),
                 ]),
                 const SizedBox(height: 16),
                 Text(alert.status == AvailabilityAlertStatus.waiting
-                  ? 'Aviso activo · Esperando bicicletas disponibles'
+                  ? (alert.reference?.kind == 'charging'
+                    ? 'Aviso activo · Esperando disponibilidad'
+                    : 'Aviso activo · Esperando bicicletas disponibles')
                   : 'Ya hay bicicletas disponibles en esta estación'),
                 const Divider(height: 24),
                 Align(alignment: Alignment.centerRight, child: TextButton(
-                  onPressed: () => widget.onViewStation(alert.station),
+                  onPressed: () async {
+                    if (alert.station != null) {
+                      widget.onViewStation(alert.station!);
+                    } else {
+                      await widget.onViewReference?.call(alert.reference!);
+                    }
+                  },
                   child: const Text('Ver estación ›'))),
               ])),
           ),
