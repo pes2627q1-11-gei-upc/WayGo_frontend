@@ -129,10 +129,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 Align(alignment: Alignment.centerRight, child: TextButton(
                   onPressed: () async {
                     if (alert.station != null) {
-                      widget.onViewStation(alert.station!);
+                      await widget.onViewStation(alert.station!);
                     } else {
                       await widget.onViewReference?.call(alert.reference!);
                     }
+                    if (mounted) _retry();
                   },
                   child: const Text('Ver estación ›'))),
               ])),

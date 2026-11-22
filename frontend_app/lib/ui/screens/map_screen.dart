@@ -121,8 +121,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         alert.kind == 'bike' ? PlaceKind.bikeStation : PlaceKind.charger);
       if (!mounted) return;
       if (station == null) throw StateError('Estación no disponible');
-      Navigator.pop(context);
-      _showDetails(station);
+      await _showDetails(station);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -524,11 +523,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
               loadAlerts: _loadAvailabilityAlerts,
               onViewReference: _openAlertStation,
               onDeleteAlert: _deleteAvailabilityAlert,
-              onViewStation: (station) {
-                // Reutiliza la ficha y la navegación del mapa.
-                Navigator.pop(context);
-                _showDetails(station);
-              },
+              onViewStation: _showDetails,
             )),
           ),
         ),
@@ -764,7 +759,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     child: Text(text, style: const TextStyle(fontSize: 10, color: _darkGreen)),
   );
 
-  void _showDetails(MapPlace place) => Navigator.push<void>(
+  Future<void> _showDetails(MapPlace place) => Navigator.push<void>(
     context,
     MaterialPageRoute(
       builder: (_) => PlaceDetailsScreen(
@@ -805,7 +800,8 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
             );
             return;
           }
-          Navigator.pop(context);
+          final mapRoute = ModalRoute.of(context);
+          Navigator.popUntil(context, (route) => route == mapRoute);
           _navigateFromMap(index);
         },
       ),
