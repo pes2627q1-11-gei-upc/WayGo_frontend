@@ -15,6 +15,7 @@ import '../../domain/adapters/map_places.dart';
 import '../../domain/adapters/vehicles.dart';
 import '../navigation/map_route_observer.dart';
 import '../../domain/models/map_place.dart';
+import '../../domain/models/availability_alert.dart';
 import '../../domain/usecases/get_user_profile.dart';
 import '../../domain/usecases/update_user_profile.dart';
 import '../controllers/map_bloc.dart';
@@ -69,6 +70,43 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   Timer? _viewportTimer;
   Vehicle? _activeVehicle;
   int _vehicleRequest = 0;
+
+  Future<List<AvailabilityAlert>> _loadAvailabilityAlerts() async {
+    final custom = widget.availabilityAlertsLoader;
+    if (custom != null) return custom();
+    final api = ApiAvailabilityAlerts(
+      baseUrl: _effectiveBaseUrl, accessToken: widget.accessToken ?? '',
+      isGuest: widget.isGuest,
+    );
+    try {
+      return (await api.list()).map(AvailabilityAlert.pending).toList();
+    } finally {
+      api.dispose();
+    }
+  }
+
+  bool _openingAlertStation = false;
+
+  Future<void> _openAlertStation(PendingAvailabilityAlert alert) async {
+    if (_openingAlertStation) return;
+    _openingAlertStation = true;
+    final api = ApiMapPlacesImpl(baseUrl: _effectiveBaseUrl);
+    try {
+      final station = await api.getById(alert.pointId,
+        alert.kind == 'bike' ? PlaceKind.bikeStation : PlaceKind.charger);
+      if (!mounted) return;
+      if (station == null) throw StateError('Estación no disponible');
+      await _showDetails(station);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo abrir la estación. Inténtalo de nuevo.')));
+      }
+    } finally {
+      api.dispose();
+      _openingAlertStation = false;
+    }
+  }
 
   bool get _demoData => _source is DemoMapPlacesImpl;
 
@@ -457,12 +495,9 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
           onPressed: () => Navigator.push<void>(
             context,
             MaterialPageRoute(builder: (_) => NotificationsScreen(
-              loadAlerts: widget.availabilityAlertsLoader,
-              onViewStation: (station) {
-                // Reutiliza la ficha y la navegación del mapa.
-                Navigator.pop(context);
-                _showDetails(station);
-              },
+              loadAlerts: _loadAvailabilityAlerts,
+              onViewReference: _openAlertStation,
+              onViewStation: _showDetails,
             )),
           ),
         ),
@@ -698,12 +733,21 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     child: Text(text, style: const TextStyle(fontSize: 10, color: _darkGreen)),
   );
 
-  void _showDetails(MapPlace place) => Navigator.push<void>(
+  Future<void> _showDetails(MapPlace place) => Navigator.push<void>(
     context,
     MaterialPageRoute(
       builder: (_) => PlaceDetailsScreen(
         place: place,
         demoData: _demoData,
+        loadAvailabilityAlertActive: widget.isGuest || _demoData ||
+            (widget.accessToken?.isNotEmpty != true && widget.availabilityAlertsLoader == null)
+          ? null : () async {
+              final alerts = await _loadAvailabilityAlerts();
+              return alerts.any((alert) =>
+                (alert.station?.id ?? alert.reference?.pointId) == place.id &&
+                (alert.station?.kind ?? (alert.reference?.kind == 'bike'
+                  ? PlaceKind.bikeStation : PlaceKind.charger)) == place.kind);
+            },
         createAvailabilityAlert: () async {
           if (_demoData) {
             throw const AvailabilityAlertException('Los datos de demostración no permiten crear avisos reales.');
@@ -729,7 +773,8 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
             );
             return;
           }
-          Navigator.pop(context);
+          final mapRoute = ModalRoute.of(context);
+          Navigator.popUntil(context, (route) => route == mapRoute);
           _navigateFromMap(index);
         },
       ),

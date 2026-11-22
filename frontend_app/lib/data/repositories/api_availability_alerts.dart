@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:firebase_app_installations/firebase_app_installations.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:http/http.dart' as http;
 
 import '../../domain/models/map_place.dart';
+import '../../domain/models/availability_alert.dart';
 import '../../firebase_options.dart';
 import 'session_store.dart';
 
@@ -32,7 +32,15 @@ Future<String> availabilityInstallationId() async {
       throw const AvailabilityAlertException(
         'Activa el permiso de notificaciones para recibir el aviso.');
     }
-    return await FirebaseInstallations.instance.getId();
+    final registration = FirebaseMessaging.instance.onRegistered
+        .where((fid) => fid.trim().isNotEmpty)
+        .timeout(const Duration(seconds: 15))
+        .first;
+    final (fid, _) = await (
+      registration,
+      FirebaseMessaging.instance.register(),
+    ).wait;
+    return fid;
   } on AvailabilityAlertException {
     rethrow;
   } catch (_) {
@@ -73,6 +81,51 @@ class ApiAvailabilityAlerts {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
         }, body: jsonEncode(body)).timeout(const Duration(seconds: 15)));
+
+  Future<List<PendingAvailabilityAlert>> list() async {
+    if (isGuest || accessToken.isEmpty) {
+      throw const AvailabilityAlertException('Inicia sesión para consultar tus avisos.');
+    }
+    try {
+      final response = await _sessions.authorized(baseUrl, accessToken, (token) =>
+        _client.get(baseUrl.resolve('/api/v1/stations/availability-alerts/'),
+          headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 15)));
+      if (response.statusCode != 200) {
+        throw const AvailabilityAlertException('No se pudieron consultar tus avisos.');
+      }
+      final data = jsonDecode(response.body);
+      if (data is! List) throw const FormatException('Lista de avisos inválida');
+      final alerts = <PendingAvailabilityAlert>[];
+      for (final row in data) {
+        if (row is! Map<String, dynamic> ||
+            row['id'] is! int || row['point_id'] is! String ||
+            (row['point_id'] as String).isEmpty ||
+            row['point_name'] is! String ||
+            !const ['bike', 'charging'].contains(row['kind']) ||
+            row['active'] is! bool) {
+          throw const FormatException('Aviso inválido');
+        }
+        if (row['active'] == true) {
+          alerts.add(PendingAvailabilityAlert(
+            id: row['id'] as int,
+            pointId: row['point_id'] as String,
+            pointName: row['point_name'] as String,
+            kind: row['kind'] as String,
+          ));
+        }
+      }
+      return alerts;
+    } on SessionRejected {
+      throw const AvailabilityAlertException('Tu sesión ha caducado. Vuelve a iniciar sesión.');
+    } on TimeoutException {
+      throw const AvailabilityAlertException('La consulta ha tardado demasiado. Reintenta.');
+    } on http.ClientException {
+      throw const AvailabilityAlertException('No se pudo conectar. Comprueba tu conexión.');
+    } on FormatException {
+      throw const AvailabilityAlertException('El servidor devolvió una lista de avisos inválida.');
+    }
+  }
 
   /// True: aviso nuevo (201); false: aviso activo existente (200).
   Future<bool> create(MapPlace station) async {

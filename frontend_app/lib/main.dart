@@ -1,13 +1,50 @@
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'ui/widgets/system_bars.dart';
 import 'package:waygo/ui/screens/home_screen.dart';
 import 'data/repositories/session_store.dart';
+import 'firebase_options.dart';
 import 'ui/screens/session_gate.dart';
 import 'ui/navigation/map_route_observer.dart';
 
 final _navigator = GlobalKey<NavigatorState>();
+final _messenger = GlobalKey<ScaffoldMessengerState>();
+
+Future<void> _listenForAvailabilityAlerts() async {
+  try {
+    if (Firebase.apps.isEmpty) {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+    }
+    FirebaseMessaging.onMessage.listen((message) {
+      final kind = message.data['kind'];
+      if (message.data['alert_id'] == null ||
+          (kind != 'bike' && kind != 'charging')) {
+        return;
+      }
+      final notification = message.notification;
+      if (notification == null) return;
+      final text = [notification.title, notification.body]
+          .whereType<String>()
+          .where((part) => part.trim().isNotEmpty)
+          .join('\n');
+      if (text.isEmpty) return;
+      _messenger.currentState?.showSnackBar(
+        SnackBar(
+          content: Text(text),
+          duration: const Duration(seconds: 8),
+          showCloseIcon: true,
+        ),
+      );
+    });
+  } on FirebaseException catch (error) {
+    debugPrint('No se pudieron activar los avisos en primer plano: ${error.code}');
+  }
+}
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -28,6 +65,11 @@ void main() {
     );
   });
   runApp(MyApp(backendBaseUrl: Uri.parse(backendBaseUrl)));
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _listenForAvailabilityAlerts();
+    });
+  }
 }
 
 class MyApp extends StatelessWidget {
@@ -39,6 +81,7 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: _navigator,
+      scaffoldMessengerKey: _messenger,
       navigatorObservers: [mapRouteObserver],
       title: 'WayGo',
       debugShowCheckedModeBanner: false,
