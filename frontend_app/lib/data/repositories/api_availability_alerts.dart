@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:firebase_app_installations/firebase_app_installations.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:http/http.dart' as http;
@@ -33,7 +32,15 @@ Future<String> availabilityInstallationId() async {
       throw const AvailabilityAlertException(
         'Activa el permiso de notificaciones para recibir el aviso.');
     }
-    return await FirebaseInstallations.instance.getId();
+    final registration = FirebaseMessaging.instance.onRegistered
+        .where((fid) => fid.trim().isNotEmpty)
+        .timeout(const Duration(seconds: 15))
+        .first;
+    final (fid, _) = await (
+      registration,
+      FirebaseMessaging.instance.register(),
+    ).wait;
+    return fid;
   } on AvailabilityAlertException {
     rethrow;
   } catch (_) {
