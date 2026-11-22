@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../../data/repositories/api_availability_alerts.dart';
 import '../../domain/models/map_place.dart';
@@ -17,7 +19,7 @@ typedef AvailabilityAlertsLoader = Future<List<AvailabilityAlert>> Function();
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key, required this.onViewStation, this.loadAlerts, this.onViewReference});
-  final ValueChanged<MapPlace> onViewStation;
+  final FutureOr<void> Function(MapPlace) onViewStation;
   final Future<void> Function(PendingAvailabilityAlert)? onViewReference;
   final AvailabilityAlertsLoader? loadAlerts;
   @override
@@ -92,10 +94,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 Align(alignment: Alignment.centerRight, child: TextButton(
                   onPressed: () async {
                     if (alert.station != null) {
-                      widget.onViewStation(alert.station!);
+                      await widget.onViewStation(alert.station!);
                     } else {
                       await widget.onViewReference?.call(alert.reference!);
                     }
+                    if (mounted) _retry();
                   },
                   child: const Text('Ver estación ›'))),
               ])),
