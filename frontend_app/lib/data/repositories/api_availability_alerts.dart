@@ -82,6 +82,27 @@ class ApiAvailabilityAlerts {
           'Accept': 'application/json',
         }, body: jsonEncode(body)).timeout(const Duration(seconds: 15)));
 
+  Future<void> delete(int alertId) async {
+    if (isGuest || accessToken.isEmpty) {
+      throw const AvailabilityAlertException('Inicia sesión para eliminar tus avisos.');
+    }
+    try {
+      final response = await _sessions.authorized(baseUrl, accessToken, (token) =>
+        _client.delete(baseUrl.resolve('/api/v1/stations/availability-alerts/$alertId/'),
+          headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'})
+          .timeout(const Duration(seconds: 15)));
+      // Un reintento o el envío automático pueden haber retirado ya este aviso.
+      if (response.statusCode == 204 || response.statusCode == 404) return;
+      throw const AvailabilityAlertException('No se pudo eliminar el aviso.');
+    } on SessionRejected {
+      throw const AvailabilityAlertException('Tu sesión ha caducado. Vuelve a iniciar sesión.');
+    } on TimeoutException {
+      throw const AvailabilityAlertException('La solicitud ha tardado demasiado. Reintenta.');
+    } on http.ClientException {
+      throw const AvailabilityAlertException('No se pudo conectar. Comprueba tu conexión.');
+    }
+  }
+
   Future<List<PendingAvailabilityAlert>> list() async {
     if (isGuest || accessToken.isEmpty) {
       throw const AvailabilityAlertException('Inicia sesión para consultar tus avisos.');
