@@ -286,7 +286,7 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
           // Sin valoraciones ni reseñas ficticias mientras no estén implementadas.
           if (reviewsSection != null) ...[
             const SizedBox(height: 24),
-            reviewsSection!,
+            reviewsSection,
           ],
         ],
       ),
