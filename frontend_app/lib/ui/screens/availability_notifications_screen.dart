@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import '../widgets/availability_alert_confirmation.dart';
 import '../../data/repositories/api_availability_alerts.dart';
@@ -17,8 +19,15 @@ class AvailabilityAlert {
 typedef AvailabilityAlertsLoader = Future<List<AvailabilityAlert>> Function();
 
 class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key, required this.onViewStation, this.loadAlerts, this.onViewReference, this.onDeleteAlert});
-  final ValueChanged<MapPlace> onViewStation;
+  const NotificationsScreen({
+    super.key,
+    required this.onViewStation,
+    this.loadAlerts,
+    this.onViewReference,
+    this.onDeleteAlert,
+  });
+
+  final FutureOr<void> Function(MapPlace) onViewStation;
   final Future<void> Function(PendingAvailabilityAlert)? onViewReference;
   final AvailabilityAlertsLoader? loadAlerts;
   final Future<void> Function(PendingAvailabilityAlert)? onDeleteAlert;
