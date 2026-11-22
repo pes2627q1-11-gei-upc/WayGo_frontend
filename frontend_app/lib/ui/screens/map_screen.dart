@@ -85,6 +85,31 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     }
   }
 
+  Future<void> _deleteAvailabilityAlert(PendingAvailabilityAlert alert) async {
+    final api = ApiAvailabilityAlerts(
+      baseUrl: _effectiveBaseUrl,
+      accessToken: widget.accessToken ?? '',
+      isGuest: widget.isGuest,
+    );
+    try {
+      await api.delete(alert.id);
+    } finally {
+      api.dispose();
+    }
+  }
+
+  Future<void> _deleteStationAlert(MapPlace place) async {
+    final alerts = await _loadAvailabilityAlerts();
+    for (final alert in alerts) {
+      final reference = alert.reference;
+      if (reference != null && reference.pointId == place.id &&
+          reference.kind == (place.kind == PlaceKind.bikeStation ? 'bike' : 'charging')) {
+        await _deleteAvailabilityAlert(reference);
+        return;
+      }
+    }
+  }
+
   bool _openingAlertStation = false;
 
   Future<void> _openAlertStation(PendingAvailabilityAlert alert) async {
@@ -498,6 +523,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
             MaterialPageRoute(builder: (_) => NotificationsScreen(
               loadAlerts: _loadAvailabilityAlerts,
               onViewReference: _openAlertStation,
+              onDeleteAlert: _deleteAvailabilityAlert,
               onViewStation: (station) {
                 // Reutiliza la ficha y la navegación del mapa.
                 Navigator.pop(context);
@@ -753,6 +779,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                 (alert.station?.kind ?? (alert.reference?.kind == 'bike'
                   ? PlaceKind.bikeStation : PlaceKind.charger)) == place.kind);
             },
+        deactivateAvailabilityAlert: () => _deleteStationAlert(place),
         createAvailabilityAlert: () async {
           if (_demoData) {
             throw const AvailabilityAlertException('Los datos de demostración no permiten crear avisos reales.');

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/availability_alert_confirmation.dart';
 import '../../data/repositories/api_availability_alerts.dart';
 import '../../domain/models/map_place.dart';
 import '../../domain/models/availability_alert.dart';
@@ -16,16 +17,36 @@ class AvailabilityAlert {
 typedef AvailabilityAlertsLoader = Future<List<AvailabilityAlert>> Function();
 
 class NotificationsScreen extends StatefulWidget {
-  const NotificationsScreen({super.key, required this.onViewStation, this.loadAlerts, this.onViewReference});
+  const NotificationsScreen({super.key, required this.onViewStation, this.loadAlerts, this.onViewReference, this.onDeleteAlert});
   final ValueChanged<MapPlace> onViewStation;
   final Future<void> Function(PendingAvailabilityAlert)? onViewReference;
   final AvailabilityAlertsLoader? loadAlerts;
+  final Future<void> Function(PendingAvailabilityAlert)? onDeleteAlert;
   @override
   State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
 class _NotificationsScreenState extends State<NotificationsScreen> {
   Future<List<AvailabilityAlert>>? _query;
+  final Set<int> _removedIds = {};
+  bool _confirmingRemoval = false;
+
+  Future<void> _removeAlert(PendingAvailabilityAlert alert) async {
+    if (_confirmingRemoval) return;
+    _confirmingRemoval = true;
+    try {
+      final removed = await confirmAvailabilityAlertRemoval(
+        context,
+        stationName: alert.pointName,
+        deactivateAlert: () => widget.onDeleteAlert!(alert),
+      );
+      if (mounted && removed == true) {
+        setState(() => _removedIds.add(alert.id));
+      }
+    } finally {
+      _confirmingRemoval = false;
+    }
+  }
   Future<List<AvailabilityAlert>>? _load() =>
       widget.loadAlerts == null ? null : Future.sync(widget.loadAlerts!);
   @override
@@ -61,7 +82,8 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             TextButton(onPressed: _retry, child: const Text('Reintentar')),
           ]);
         }
-        final alerts = snapshot.data ?? [];
+        final alerts = (snapshot.data ?? []).where((alert) =>
+          !_removedIds.contains(alert.reference?.id)).toList();
         if (alerts.isEmpty) return const Text('Todavía no tienes avisos de disponibilidad.');
         return Column(children: [
           for (final alert in alerts) Card(
@@ -81,6 +103,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       fontWeight: FontWeight.w700, color: Color(0xFF2B4E3E))),
                     if (alert.station?.address?.trim().isNotEmpty == true) Text(alert.station!.address!),
                   ])),
+                  if (alert.reference != null && widget.onDeleteAlert != null)
+                    IconButton(
+                      tooltip: 'Eliminar aviso',
+                      icon: const Icon(Icons.delete_outline, size: 20),
+                      onPressed: () => _removeAlert(alert.reference!),
+                    ),
                 ]),
                 const SizedBox(height: 16),
                 Text(alert.status == AvailabilityAlertStatus.waiting
