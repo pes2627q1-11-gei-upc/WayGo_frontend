@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'availability_notifications_screen.dart';
 
 import '../../domain/models/map_place.dart';
 import '../widgets/common/waygo_bottom_navigation_bar.dart';
@@ -7,7 +8,7 @@ import '../widgets/map_widgets.dart';
 const _forest = Color(0xFF2B4E3E);
 const _green = Color(0xFF6BA747);
 
-class PlaceDetailsScreen extends StatelessWidget {
+class PlaceDetailsScreen extends StatefulWidget {
   const PlaceDetailsScreen({
     super.key,
     required this.place,
@@ -15,9 +16,14 @@ class PlaceDetailsScreen extends StatelessWidget {
     required this.onDestinationSelected,
     this.demoData = false,
     this.reviewsSection,
+    this.createAvailabilityAlert,
+    this.deactivateAvailabilityAlert,
   });
 
   final MapPlace place;
+  final Future<bool> Function()? createAvailabilityAlert;
+  // El adaptador deberá completar solo tras una respuesta de éxito del servidor.
+  final Future<void> Function()? deactivateAvailabilityAlert;
   final VoidCallback onDirections;
   final ValueChanged<int> onDestinationSelected;
   final bool demoData;
@@ -25,7 +31,113 @@ class PlaceDetailsScreen extends StatelessWidget {
   final Widget? reviewsSection;
 
   @override
+  State<PlaceDetailsScreen> createState() => _PlaceDetailsScreenState();
+}
+
+class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
+  bool _alertActive = false;
+  bool _deactivationOpen = false;
+
+  @override
+  void didUpdateWidget(covariant PlaceDetailsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.place.id != widget.place.id ||
+        oldWidget.place.kind != widget.place.kind) {
+      _alertActive = false;
+    }
+  }
+
+  Future<void> _confirmDeactivation() async {
+    if (_deactivationOpen) return;
+    _deactivationOpen = true;
+    bool submitting = false;
+    String? error;
+    try {
+      final deactivated = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (dialogContext, updateDialog) => PopScope(
+            canPop: !submitting,
+            child: AlertDialog(
+              title: const Text('Desactivar aviso'),
+              content: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('¿Estás seguro de que quieres desactivar el aviso de disponibilidad?'),
+                  const SizedBox(height: 8),
+                  Text(widget.place.name),
+                  if (submitting) ...[
+                    const SizedBox(height: 16),
+                    const LinearProgressIndicator(),
+                  ],
+                  if (error != null) ...[
+                    const SizedBox(height: 16),
+                    Text(error!),
+                  ],
+                ],
+              ),
+              actions: [
+                TextButton(
+                  onPressed: submitting ? null : () => Navigator.pop(dialogContext, false),
+                  child: const Text('Cancelar'),
+                ),
+                TextButton(
+                  onPressed: submitting ? null : () async {
+                    final deactivate = widget.deactivateAvailabilityAlert;
+                    if (deactivate == null) {
+                      updateDialog(() {
+                        error = 'La desactivación estará disponible próximamente. Tu aviso sigue activo.';
+                      });
+                      return;
+                    }
+                    updateDialog(() { submitting = true; error = null; });
+                    try {
+                      await deactivate();
+                      if (dialogContext.mounted) Navigator.pop(dialogContext, true);
+                    } catch (_) {
+                      if (dialogContext.mounted) {
+                        updateDialog(() {
+                          submitting = false;
+                          error = 'No se pudo desactivar el aviso. Inténtalo de nuevo.';
+                        });
+                      }
+                    }
+                  },
+                  child: const Text('Aceptar'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      if (mounted && deactivated == true) {
+        setState(() => _alertActive = false);
+      }
+    } finally {
+      _deactivationOpen = false;
+    }
+  }
+
+  Future<bool> _createAlert() async {
+    final create = widget.createAvailabilityAlert;
+    if (create == null) {
+      throw StateError('Alta de avisos no configurada');
+    }
+    final created = await create();
+    // Tanto 201 como 200 confirman que existe un aviso en el servidor.
+    if (mounted) setState(() => _alertActive = true);
+    return created;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final place = widget.place;
+    final demoData = widget.demoData;
+    final reviewsSection = widget.reviewsSection;
+    final onDirections = widget.onDirections;
+    final onDestinationSelected = widget.onDestinationSelected;
     final bike = place.kind == PlaceKind.bikeStation;
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9F6),
@@ -145,6 +257,23 @@ class PlaceDetailsScreen extends StatelessWidget {
               minimumSize: const Size.fromHeight(48),
             ),
           ),
+          if (place.canRequestAvailability) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _alertActive ? _confirmDeactivation : () => showAvailabilityAlertEntry(
+                context, place,
+                createAlert: widget.createAvailabilityAlert == null ? null : _createAlert,
+              ),
+              icon: Icon(_alertActive ? Icons.notifications_active : Icons.notifications_none),
+              label: Text(_alertActive ? 'Aviso activo' : 'Avisar disponibilidad'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _forest,
+                disabledForegroundColor: _forest,
+                backgroundColor: _alertActive ? const Color(0xFFEAF4E8) : null,
+                minimumSize: const Size.fromHeight(48),
+              ),
+            ),
+          ],
           if (demoData)
             const Padding(
               padding: EdgeInsets.only(top: 12),
@@ -157,7 +286,7 @@ class PlaceDetailsScreen extends StatelessWidget {
           // Sin valoraciones ni reseñas ficticias mientras no estén implementadas.
           if (reviewsSection != null) ...[
             const SizedBox(height: 24),
-            reviewsSection!,
+            reviewsSection,
           ],
         ],
       ),

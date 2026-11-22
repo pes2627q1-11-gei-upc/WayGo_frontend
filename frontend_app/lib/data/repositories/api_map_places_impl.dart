@@ -243,6 +243,15 @@ class ApiMapPlacesImpl implements MapPlaces {
       position: LatLng(latitude, longitude),
       kind: kind,
       available: available,
+      bikeSystem: isCharger ? null : _string(properties['system']),
+      availableBikes: !isCharger && detail &&
+              properties['available_electric_bikes'] is int &&
+              properties['available_mechanical_bikes'] is int &&
+              (properties['available_electric_bikes'] as int) >= 0 &&
+              (properties['available_mechanical_bikes'] as int) >= 0
+          ? (properties['available_electric_bikes'] as int) +
+              (properties['available_mechanical_bikes'] as int)
+          : null,
       availabilityText: availabilityText,
       summary: summary,
       description: description,

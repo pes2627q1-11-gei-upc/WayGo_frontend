@@ -1,0 +1,175 @@
+import 'package:flutter/material.dart';
+import '../../data/repositories/api_availability_alerts.dart';
+import '../../domain/models/map_place.dart';
+
+enum AvailabilityAlertStatus { waiting, available }
+
+class AvailabilityAlert {
+  const AvailabilityAlert({required this.station, this.status = AvailabilityAlertStatus.waiting});
+  final MapPlace station;
+  final AvailabilityAlertStatus status;
+}
+typedef AvailabilityAlertsLoader = Future<List<AvailabilityAlert>> Function();
+
+class NotificationsScreen extends StatefulWidget {
+  const NotificationsScreen({super.key, required this.onViewStation, this.loadAlerts});
+  final ValueChanged<MapPlace> onViewStation;
+  // Pendiente: adaptador que consulte los avisos de la cuenta autenticada.
+  final AvailabilityAlertsLoader? loadAlerts;
+  @override
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
+}
+
+class _NotificationsScreenState extends State<NotificationsScreen> {
+  Future<List<AvailabilityAlert>>? _query;
+  Future<List<AvailabilityAlert>>? _load() =>
+      widget.loadAlerts == null ? null : Future.sync(widget.loadAlerts!);
+  @override
+  void initState() {
+    super.initState();
+    _query = _load();
+  }
+  void _retry() {
+    setState(() { _query = _load(); });
+  }
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: const Color(0xFFF7F9F6),
+    appBar: AppBar(title: const Text('Notificaciones'),
+      backgroundColor: const Color(0xFFF7F9F6), foregroundColor: const Color(0xFF2B4E3E)),
+    body: ListView(padding: const EdgeInsets.all(20), children: [
+      const Text('Avisos de disponibilidad', style: TextStyle(
+        fontSize: 18, fontWeight: FontWeight.w700, color: Color(0xFF2B4E3E))),
+      const SizedBox(height: 8),
+      const Text('Estaciones a las que te has suscrito'),
+      const SizedBox(height: 20),
+      if (_query == null)
+        const Text('La consulta de tus avisos estará disponible próximamente.')
+      else FutureBuilder<List<AvailabilityAlert>>(future: _query, builder: (context, snapshot) {
+        if (snapshot.connectionState != ConnectionState.done) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (snapshot.hasError) {
+          return Column(children: [
+            const Text('No se pudieron cargar los avisos.'),
+            TextButton(onPressed: _retry, child: const Text('Reintentar')),
+          ]);
+        }
+        final alerts = snapshot.data ?? [];
+        if (alerts.isEmpty) return const Text('Todavía no tienes avisos de disponibilidad.');
+        return Column(children: [
+          for (final alert in alerts) Card(
+            color: Colors.white,
+            margin: const EdgeInsets.only(bottom: 14),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20),
+              side: const BorderSide(color: Color(0xFFBCD8AA))),
+            child: Padding(padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const CircleAvatar(backgroundColor: Color(0xFFEAF4E8),
+                    child: Icon(Icons.pedal_bike, color: Color(0xFF2B4E3E))),
+                  const SizedBox(width: 12),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(alert.station.name, style: const TextStyle(
+                      fontWeight: FontWeight.w700, color: Color(0xFF2B4E3E))),
+                    if (alert.station.address?.trim().isNotEmpty == true) Text(alert.station.address!),
+                  ])),
+                ]),
+                const SizedBox(height: 16),
+                Text(alert.status == AvailabilityAlertStatus.waiting
+                  ? 'Aviso activo · Esperando bicicletas disponibles'
+                  : 'Ya hay bicicletas disponibles en esta estación'),
+                const Divider(height: 24),
+                Align(alignment: Alignment.centerRight, child: TextButton(
+                  onPressed: () => widget.onViewStation(alert.station),
+                  child: const Text('Ver estación ›'))),
+              ])),
+          ),
+        ]);
+      }),
+    ]),
+  );
+}
+
+/// Empieza el alta al pulsar la campana; solo confirma tras respuesta válida.
+Future<void> showAvailabilityAlertEntry(BuildContext context, MapPlace station,
+    {Future<bool> Function()? createAlert}) =>
+  showModalBottomSheet<void>(
+    context: context,
+    showDragHandle: true,
+    isDismissible: false,
+    enableDrag: false,
+    builder: (_) => _CreateAlertSheet(station: station, createAlert: createAlert),
+  );
+
+class _CreateAlertSheet extends StatefulWidget {
+  const _CreateAlertSheet({required this.station, this.createAlert});
+  final MapPlace station;
+  final Future<bool> Function()? createAlert;
+  @override
+  State<_CreateAlertSheet> createState() => _CreateAlertSheetState();
+}
+
+class _CreateAlertSheetState extends State<_CreateAlertSheet> {
+  bool _sending = false;
+  bool? _created;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _submit();
+  }
+
+  Future<void> _submit() async {
+    if (_sending) return;
+    setState(() { _sending = true; _error = null; });
+    try {
+      final create = widget.createAlert;
+      if (create == null) {
+        throw const AvailabilityAlertException('El alta de avisos no está configurada en esta pantalla.');
+      }
+      final created = await create();
+      if (mounted) setState(() { _created = created; });
+    } catch (error) {
+      if (mounted) {
+        setState(() {
+          _error = error is AvailabilityAlertException
+              ? error.message : 'No se pudo crear el aviso. Inténtalo de nuevo.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() { _sending = false; });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !_sending,
+    child: SafeArea(child: Padding(
+      padding: const EdgeInsets.all(24),
+      child: Column(mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Icon(_created == null ? Icons.notifications_none : Icons.check_circle_outline),
+        const SizedBox(height: 12),
+        Text('Avisar disponibilidad', style: Theme.of(context).textTheme.titleLarge),
+        const SizedBox(height: 8),
+        Text(widget.station.name),
+        const SizedBox(height: 16),
+        if (_sending) ...[
+          const LinearProgressIndicator(),
+          const SizedBox(height: 12),
+          const Text('Creando aviso…'),
+        ],
+        if (_created != null)
+          Text(_created! ? 'Aviso creado correctamente.' : 'Ya tienes un aviso activo para esta estación.'),
+        if (_error != null) Text(_error!),
+        if (!_sending) Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+          if (_error != null && widget.createAlert != null)
+            TextButton(onPressed: _submit, child: const Text('Reintentar')),
+          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cerrar')),
+        ]),
+      ]),
+    )),
+  );
+}

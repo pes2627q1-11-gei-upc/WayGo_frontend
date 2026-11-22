@@ -169,6 +169,30 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "7.0.1"
+  firebase_app_installations:
+    dependency: "direct main"
+    description:
+      name: firebase_app_installations
+      sha256: "124690dba5994b67823de0f54cad2033331d63a6f12d4df552d1406f6de2c5d8"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.2.5+7"
+  firebase_app_installations_platform_interface:
+    dependency: transitive
+    description:
+      name: firebase_app_installations_platform_interface
+      sha256: "7afc85bce96e2e73a035e2fb366961c4d00d2956867b60190d48f1d663eaaa21"
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.4+35"
+  firebase_app_installations_web:
+    dependency: transitive
+    description:
+      name: firebase_app_installations_web
+      sha256: d4de550f495b47cd0cf28a4b1555d022e32e11d34fedadb4ff51c6b622bad05e
+      url: "https://pub.dev"
+    source: hosted
+    version: "0.1.5+7"
   firebase_core:
     dependency: "direct main"
     description:
