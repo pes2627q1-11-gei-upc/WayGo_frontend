@@ -127,7 +127,8 @@ class ApiAvailabilityAlerts {
             row['active'] is! bool) {
           throw const FormatException('Aviso inválido');
         }
-        if (row['active'] == true) {
+        if (row['active'] == true &&
+            !AvailabilityAlertEvents.instance.wasDelivered(row['id'] as int)) {
           alerts.add(PendingAvailabilityAlert(
             id: row['id'] as int,
             pointId: row['point_id'] as String,
@@ -162,6 +163,9 @@ class ApiAvailabilityAlerts {
       if (fid.trim().isEmpty) {
         throw const AvailabilityAlertException('No se pudo identificar esta instalación.');
       }
+      // Se conserva antes del POST para poder limpiar también un registro
+      // aceptado por el servidor cuya respuesta se haya perdido.
+      await _sessions.rememberInstallation(fid);
       final registration = await _post('/api/auth/fcm-installation/', {'fid': fid});
       if (registration.statusCode != 201) _fail(registration);
       final response = await _post('/api/v1/stations/availability-alerts/', {

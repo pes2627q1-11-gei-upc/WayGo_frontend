@@ -7,6 +7,7 @@ import 'ui/widgets/system_bars.dart';
 import 'package:waygo/ui/screens/home_screen.dart';
 import 'data/repositories/session_store.dart';
 import 'firebase_options.dart';
+import 'domain/models/availability_alert.dart';
 import 'ui/screens/session_gate.dart';
 import 'ui/navigation/map_route_observer.dart';
 
@@ -21,9 +22,8 @@ Future<void> _listenForAvailabilityAlerts() async {
       );
     }
     FirebaseMessaging.onMessage.listen((message) {
-      final kind = message.data['kind'];
-      if (message.data['alert_id'] == null ||
-          (kind != 'bike' && kind != 'charging')) {
+      if (SessionStore.instance.session == null ||
+          !AvailabilityAlertEvents.instance.receive(message.data)) {
         return;
       }
       final notification = message.notification;
@@ -38,9 +38,23 @@ Future<void> _listenForAvailabilityAlerts() async {
           content: Text(text),
           duration: const Duration(seconds: 8),
           showCloseIcon: true,
+          action: SnackBarAction(label: 'Ver estación', onPressed: () {
+            if (SessionStore.instance.session != null) {
+              AvailabilityAlertEvents.instance.receive(message.data, open: true);
+            }
+          }),
         ),
       );
     });
+    FirebaseMessaging.onMessageOpenedApp.listen((message) {
+      if (SessionStore.instance.acceptsNotificationOpen) {
+        AvailabilityAlertEvents.instance.receive(message.data, open: true);
+      }
+    });
+    final initial = await FirebaseMessaging.instance.getInitialMessage();
+    if (initial != null && SessionStore.instance.acceptsNotificationOpen) {
+      AvailabilityAlertEvents.instance.receive(initial.data, open: true);
+    }
   } on FirebaseException catch (error) {
     debugPrint('No se pudieron activar los avisos en primer plano: ${error.code}');
   }
