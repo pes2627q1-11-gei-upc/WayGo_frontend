@@ -3,6 +3,7 @@ import 'availability_notifications_screen.dart';
 import '../widgets/availability_alert_confirmation.dart';
 
 import '../../domain/models/map_place.dart';
+import '../../domain/models/availability_alert.dart';
 import '../widgets/common/waygo_bottom_navigation_bar.dart';
 import '../widgets/map_widgets.dart';
 
@@ -37,7 +38,7 @@ class PlaceDetailsScreen extends StatefulWidget {
   State<PlaceDetailsScreen> createState() => _PlaceDetailsScreenState();
 }
 
-class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
+class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBindingObserver {
   bool _alertActive = false;
   bool _deactivationOpen = false;
   bool _checkingAlert = false;
@@ -48,6 +49,20 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> {
   void initState() {
     super.initState();
     _checkAlert();
+    WidgetsBinding.instance.addObserver(this);
+    AvailabilityAlertEvents.instance.addListener(_checkAlert);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    AvailabilityAlertEvents.instance.removeListener(_checkAlert);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkAlert();
   }
 
   Future<void> _checkAlert() async {

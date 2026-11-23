@@ -7,6 +7,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/repositories/api_map_places_impl.dart';
 import '../../data/repositories/api_availability_alerts.dart';
+import '../../data/repositories/session_store.dart';
 import '../../data/repositories/demo_map_places_impl.dart';
 import '../../data/repositories/geolocator_device_location_impl.dart';
 import '../../data/repositories/user_info_impl.dart';
@@ -110,16 +111,26 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     }
   }
 
+  void _openPendingAlert() {
+    if (!mounted || widget.isGuest || widget.accessToken?.isNotEmpty != true ||
+        _openingAlertStation) {
+      return;
+    }
+    final alert = AvailabilityAlertEvents.instance.takePending();
+    if (alert != null) _openAlertStation(alert);
+  }
+
   bool _openingAlertStation = false;
 
   Future<void> _openAlertStation(PendingAvailabilityAlert alert) async {
     if (_openingAlertStation) return;
     _openingAlertStation = true;
+    final session = SessionStore.instance.session;
     final api = ApiMapPlacesImpl(baseUrl: _effectiveBaseUrl);
     try {
       final station = await api.getById(alert.pointId,
         alert.kind == 'bike' ? PlaceKind.bikeStation : PlaceKind.charger);
-      if (!mounted) return;
+      if (!mounted || SessionStore.instance.session != session) return;
       if (station == null) throw StateError('Estación no disponible');
       await _showDetails(station);
     } catch (_) {
@@ -130,6 +141,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     } finally {
       api.dispose();
       _openingAlertStation = false;
+      if (mounted) _openPendingAlert();
     }
   }
 
@@ -170,6 +182,8 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     _bloc = MapBloc(_source);
     _bloc.addListener(_refresh);
     _loadActiveVehicle();
+    AvailabilityAlertEvents.instance.addListener(_openPendingAlert);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingAlert());
   }
 
   @override
@@ -236,6 +250,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
 
   @override
   void dispose() {
+    AvailabilityAlertEvents.instance.removeListener(_openPendingAlert);
     mapRouteObserver.unsubscribe(this);
     _viewportTimer?.cancel();
     _bloc.removeListener(_refresh);

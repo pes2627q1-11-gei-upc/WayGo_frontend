@@ -35,7 +35,7 @@ class NotificationsScreen extends StatefulWidget {
   State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
-class _NotificationsScreenState extends State<NotificationsScreen> {
+class _NotificationsScreenState extends State<NotificationsScreen> with WidgetsBindingObserver {
   Future<List<AvailabilityAlert>>? _query;
   final Set<int> _removedIds = {};
   bool _confirmingRemoval = false;
@@ -62,6 +62,18 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   void initState() {
     super.initState();
     _query = _load();
+    WidgetsBinding.instance.addObserver(this);
+    AvailabilityAlertEvents.instance.addListener(_retry);
+  }
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    AvailabilityAlertEvents.instance.removeListener(_retry);
+    super.dispose();
+  }
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _retry();
   }
   void _retry() {
     setState(() { _query = _load(); });

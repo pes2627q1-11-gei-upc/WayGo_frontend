@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:latlong2/latlong.dart';
@@ -16,6 +17,8 @@ const station = MapPlace(id: 'bicing_1', name: 'Estación 1',
   bikeSystem: 'Bicing', availableBikes: 0);
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   for (final outcome in ['éxito', 'error', 'pendiente']) {
     testWidgets('confirmación de desactivación $outcome', (tester) async {
       final pending = Completer<void>();

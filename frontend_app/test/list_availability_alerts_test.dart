@@ -9,6 +9,7 @@ import 'package:waygo/data/repositories/api_availability_alerts.dart';
 import 'package:waygo/data/repositories/session_store.dart';
 import 'package:waygo/ui/screens/place_details_screen.dart';
 import 'package:waygo/domain/models/map_place.dart';
+import 'package:waygo/domain/models/availability_alert.dart';
 import 'package:waygo/ui/screens/availability_notifications_screen.dart';
 
 const station = MapPlace(id: 'ambici_7', name: 'AMBici 7',
@@ -16,6 +17,53 @@ const station = MapPlace(id: 'ambici_7', name: 'AMBici 7',
   bikeSystem: 'AMBici', availableBikes: 0);
 
 void main() {
+  test('push valida datos y conserva la apertura hasta que exista el mapa', () {
+    final events = AvailabilityAlertEvents();
+    expect(events.receive({'alert_id': '1', 'point_id': '', 'kind': 'bike'}, open: true), isFalse);
+    expect(events.takePending(), isNull);
+    expect(events.receive({'alert_id': '42', 'point_id': 'ambici_7', 'kind': 'bike'}, open: true), isTrue);
+    expect(events.takePending()?.pointId, 'ambici_7');
+    expect(events.takePending(), isNull);
+    events.receive({'alert_id': '42', 'point_id': 'ambici_7', 'kind': 'bike'}, open: true);
+    events.clear();
+    expect(events.takePending(), isNull);
+    events.dispose();
+  });
+
+  testWidgets('push recarga el listado abierto y retira el aviso enviado', (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(MaterialApp(home: NotificationsScreen(
+      onViewStation: (_) {},
+      loadAlerts: () async => ++calls == 1
+        ? [const AvailabilityAlert(station: station)] : [],
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text(station.name), findsOneWidget);
+    AvailabilityAlertEvents.instance.receive({
+      'alert_id': '42', 'point_id': station.id, 'kind': 'bike',
+    });
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(find.text('Todavía no tienes avisos de disponibilidad.'), findsOneWidget);
+  });
+
+  testWidgets('push vuelve a consultar el aviso de la ficha abierta', (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(MaterialApp(home: PlaceDetailsScreen(
+      place: station, onDirections: () {}, onDestinationSelected: (_) {},
+      loadAvailabilityAlertActive: () async => ++calls == 1,
+    )));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Aviso activo'), 200);
+    AvailabilityAlertEvents.instance.receive({
+      'alert_id': '42', 'point_id': station.id, 'kind': 'bike',
+    });
+    await tester.pumpAndSettle();
+    expect(calls, 2);
+    expect(find.text('Aviso activo'), findsNothing);
+    expect(find.text('Avisar disponibilidad'), findsOneWidget);
+  });
+
   test('GET autenticado devuelve avisos pendientes sin pedir FID', () async {
     final api = ApiAvailabilityAlerts(baseUrl: Uri.parse('http://localhost'),
       accessToken: 'access', sessions: SessionStore(),
