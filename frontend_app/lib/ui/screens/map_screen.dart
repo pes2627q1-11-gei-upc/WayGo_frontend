@@ -26,6 +26,7 @@ import '../widgets/map_widgets.dart';
 import 'consultar_perfil.dart';
 import 'place_details_screen.dart';
 import 'availability_notifications_screen.dart';
+import 'favorites_screen.dart';
 import 'vehicles_screen.dart';
 import '../../data/repositories/api_vehicles_impl.dart';
 import '../../domain/models/vehicle.dart';
@@ -457,6 +458,23 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   }
 
   Future<void> _navigateFromMap(int index) async {
+    if (index == 2) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => FavoritesScreen(
+            baseUrl: _effectiveBaseUrl,
+            accessToken: widget.accessToken,
+            isGuest: widget.isGuest,
+            onDestinationSelected: (destination) {
+              Navigator.pop(context);
+              _navigateFromMap(destination);
+            },
+          ),
+        ),
+      );
+      return;
+    }
     if (index == 1) {
       await Navigator.push(
         context,
@@ -792,7 +810,9 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         deactivateAvailabilityAlert: () => _deleteStationAlert(place),
         createAvailabilityAlert: () async {
           if (_demoData) {
-            throw const AvailabilityAlertException('Los datos de demostración no permiten crear avisos reales.');
+            throw const AvailabilityAlertException(
+              'Los datos de demostración no permiten crear avisos reales.',
+            );
           }
           final api = ApiAvailabilityAlerts(
             baseUrl: _effectiveBaseUrl,
@@ -805,16 +825,11 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
             api.dispose();
           }
         },
+        isGuest: widget.isGuest,
+        baseUrl: _effectiveBaseUrl,
+        accessToken: widget.accessToken,
         onDirections: () => _openDirections(place),
         onDestinationSelected: (index) {
-          if (index == 2) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Preferidos estará disponible próximamente.'),
-              ),
-            );
-            return;
-          }
           final mapRoute = ModalRoute.of(context);
           Navigator.popUntil(context, (route) => route == mapRoute);
           _navigateFromMap(index);
