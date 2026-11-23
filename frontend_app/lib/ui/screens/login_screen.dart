@@ -6,6 +6,7 @@ import '../controllers/login_bloc.dart';
 import 'home_screen.dart';
 import 'map_screen.dart';
 import 'register_screen.dart';
+import 'password_reset_screen.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, this.backendBaseUrl, this.initialEmail});
@@ -30,7 +31,8 @@ class _LoginScreenState extends State<LoginScreen> {
     if (widget.initialEmail != null && widget.initialEmail!.isNotEmpty) {
       _identifierController.text = widget.initialEmail!;
     }
-    final Uri baseUrl = widget.backendBaseUrl ??
+    final Uri baseUrl =
+        widget.backendBaseUrl ??
         Uri.parse(
           !kIsWeb && defaultTargetPlatform == TargetPlatform.android
               ? 'http://10.0.2.2:8080'
@@ -81,7 +83,8 @@ class _LoginScreenState extends State<LoginScreen> {
     final identifier = _identifierController.text.trim();
     final password = _passwordController.text;
 
-    final Uri baseUrl = widget.backendBaseUrl ??
+    final Uri baseUrl =
+        widget.backendBaseUrl ??
         Uri.parse(
           !kIsWeb && defaultTargetPlatform == TargetPlatform.android
               ? 'http://10.0.2.2:8080'
@@ -117,9 +120,7 @@ class _LoginScreenState extends State<LoginScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-            _loginBloc.errorMessage ?? 'Error al iniciar sesión.',
-          ),
+          content: Text(_loginBloc.errorMessage ?? 'Error al iniciar sesión.'),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -158,9 +159,7 @@ class _LoginScreenState extends State<LoginScreen> {
         Container(
           decoration: BoxDecoration(
             color: inputBg,
-            borderRadius: const BorderRadius.vertical(
-              top: Radius.circular(8),
-            ),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(8)),
             border: Border(
               bottom: BorderSide(
                 color: hasError ? Colors.red : accentGreen,
@@ -239,7 +238,8 @@ class _LoginScreenState extends State<LoginScreen> {
             if (Navigator.canPop(context)) {
               Navigator.pop(context);
             } else {
-              final Uri baseUrl = widget.backendBaseUrl ??
+              final Uri baseUrl =
+                  widget.backendBaseUrl ??
                   Uri.parse(
                     !kIsWeb && defaultTargetPlatform == TargetPlatform.android
                         ? 'http://10.0.2.2:8080'
@@ -248,9 +248,7 @@ class _LoginScreenState extends State<LoginScreen> {
               Navigator.pushReplacement(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => HomeScreen(
-                    backendBaseUrl: baseUrl,
-                  ),
+                  builder: (context) => HomeScreen(backendBaseUrl: baseUrl),
                 ),
               );
             }
@@ -300,7 +298,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             color: grayText,
                           ),
                         ),
-const SizedBox(height: 36),
+                        const SizedBox(height: 36),
 
                         // Identifier field (Email or Username)
                         _buildField(
@@ -333,7 +331,10 @@ const SizedBox(height: 36),
                               child: Checkbox(
                                 value: _showPassword,
                                 activeColor: primaryGreen,
-                                side: const BorderSide(color: grayText, width: 1.5),
+                                side: const BorderSide(
+                                  color: grayText,
+                                  width: 1.5,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(4),
                                 ),
@@ -365,12 +366,52 @@ const SizedBox(height: 36),
 
                         const SizedBox(height: 28),
 
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton(
+                            onPressed: _loginBloc.isLoading
+                                ? null
+                                : () {
+                                    final envUrl = const String.fromEnvironment(
+                                      'WAYGO_API_BASE_URL',
+                                    );
+                                    final baseUrl =
+                                        widget.backendBaseUrl ??
+                                        Uri.parse(
+                                          envUrl.isNotEmpty
+                                              ? envUrl
+                                              : !kIsWeb &&
+                                                    defaultTargetPlatform ==
+                                                        TargetPlatform.android
+                                              ? 'http://10.0.2.2:8080'
+                                              : 'http://localhost:8080',
+                                        );
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => PasswordResetScreen(
+                                          baseUrl: baseUrl,
+                                          initialEmail:
+                                              _identifierController.text
+                                                  .contains('@')
+                                              ? _identifierController.text
+                                                    .trim()
+                                              : null,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                            child: const Text('¿Has olvidado tu contraseña?'),
+                          ),
+                        ),
                         // Continuar button
                         SizedBox(
                           width: double.infinity,
                           height: 54,
                           child: ElevatedButton(
-                            onPressed: _loginBloc.isLoading ? null : _handleLogin,
+                            onPressed: _loginBloc.isLoading
+                                ? null
+                                : _handleLogin,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: Colors.black,
                               elevation: 0,

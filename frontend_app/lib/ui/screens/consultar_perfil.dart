@@ -10,6 +10,7 @@ import 'home_screen.dart';
 import 'map_screen.dart';
 import 'vehicles_screen.dart';
 import 'favorites_screen.dart';
+import 'password_reset_screen.dart';
 
 class ConsultarPerfil extends StatefulWidget {
   const ConsultarPerfil({
@@ -388,7 +389,23 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                         height: 72,
                         child: OutlinedButton(
                           onPressed: () {
-                            // Configurar seguridad
+                            if (widget.isGuest) return;
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => PasswordResetScreen(
+                                  baseUrl:
+                                      widget.backendBaseUrl ??
+                                      Uri.parse(
+                                        const String.fromEnvironment(
+                                          'WAYGO_API_BASE_URL',
+                                          defaultValue: 'http://localhost:8080',
+                                        ),
+                                      ),
+                                  initialEmail: profileBloc.profile?.email,
+                                ),
+                              ),
+                            );
                           },
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(horizontal: 16),
