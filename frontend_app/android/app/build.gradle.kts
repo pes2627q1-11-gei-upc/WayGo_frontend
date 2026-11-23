@@ -7,6 +7,13 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Se configura al disponer de un dominio HTTPS; .invalid no corresponde a un servidor real.
+val passwordResetHost = providers.gradleProperty("WAYGO_PASSWORD_RESET_HOST")
+    .orElse("unconfigured.invalid").get()
+require(passwordResetHost.matches(Regex("[A-Za-z0-9.-]+")) && passwordResetHost.contains('.')) {
+    "WAYGO_PASSWORD_RESET_HOST debe contener solo el dominio, sin https://, puerto ni ruta."
+}
+
 android {
     namespace = "com.example.waygo"
     compileSdk = 37
@@ -20,6 +27,7 @@ android {
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.example.waygo"
+        manifestPlaceholders["passwordResetHost"] = passwordResetHost
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = maxOf(24, flutter.minSdkVersion)

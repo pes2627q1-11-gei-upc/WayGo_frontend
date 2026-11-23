@@ -3,13 +3,17 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import 'ui/widgets/system_bars.dart';
+
 import 'package:waygo/ui/screens/home_screen.dart';
+
 import 'data/repositories/session_store.dart';
 import 'firebase_options.dart';
 import 'domain/models/availability_alert.dart';
 import 'ui/screens/session_gate.dart';
 import 'ui/navigation/map_route_observer.dart';
+import 'ui/navigation/password_reset_route.dart';
 
 final _navigator = GlobalKey<NavigatorState>();
 final _messenger = GlobalKey<ScaffoldMessengerState>();
@@ -28,21 +32,27 @@ Future<void> _listenForAvailabilityAlerts() async {
       }
       final notification = message.notification;
       if (notification == null) return;
-      final text = [notification.title, notification.body]
-          .whereType<String>()
-          .where((part) => part.trim().isNotEmpty)
-          .join('\n');
+      final text = [
+        notification.title,
+        notification.body,
+      ].whereType<String>().where((part) => part.trim().isNotEmpty).join('\n');
       if (text.isEmpty) return;
       _messenger.currentState?.showSnackBar(
         SnackBar(
           content: Text(text),
           duration: const Duration(seconds: 8),
           showCloseIcon: true,
-          action: SnackBarAction(label: 'Ver estación', onPressed: () {
-            if (SessionStore.instance.session != null) {
-              AvailabilityAlertEvents.instance.receive(message.data, open: true);
-            }
-          }),
+          action: SnackBarAction(
+            label: 'Ver estación',
+            onPressed: () {
+              if (SessionStore.instance.session != null) {
+                AvailabilityAlertEvents.instance.receive(
+                  message.data,
+                  open: true,
+                );
+              }
+            },
+          ),
         ),
       );
     });
@@ -56,7 +66,9 @@ Future<void> _listenForAvailabilityAlerts() async {
       AvailabilityAlertEvents.instance.receive(initial.data, open: true);
     }
   } on FirebaseException catch (error) {
-    debugPrint('No se pudieron activar los avisos en primer plano: ${error.code}');
+    debugPrint(
+      'No se pudieron activar los avisos en primer plano: ${error.code}',
+    );
   }
 }
 
@@ -74,7 +86,9 @@ void main() {
 
   SessionStore.instance.addListener(() {
     _navigator.currentState?.pushAndRemoveUntil(
-      MaterialPageRoute(builder: (_) => HomeScreen(backendBaseUrl: Uri.parse(backendBaseUrl))),
+      MaterialPageRoute(
+        builder: (_) => HomeScreen(backendBaseUrl: Uri.parse(backendBaseUrl)),
+      ),
       (_) => false,
     );
   });
@@ -97,6 +111,18 @@ class MyApp extends StatelessWidget {
       navigatorKey: _navigator,
       scaffoldMessengerKey: _messenger,
       navigatorObservers: [mapRouteObserver],
+      onGenerateRoute: (settings) => settings.name == '/'
+          ? MaterialPageRoute<void>(
+              builder: (_) => SessionGate(baseUrl: backendBaseUrl),
+            )
+          : passwordResetRoute(settings.name, backendBaseUrl),
+      onGenerateInitialRoutes: (name) => [
+        passwordResetRoute(name, backendBaseUrl) ??
+            MaterialPageRoute<void>(
+              settings: const RouteSettings(name: '/'),
+              builder: (_) => SessionGate(baseUrl: backendBaseUrl),
+            ),
+      ],
       title: 'WayGo',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.light(),
@@ -110,7 +136,6 @@ class MyApp extends StatelessWidget {
         }
         return SystemBars(child: screens);
       },
-      home: SessionGate(baseUrl: backendBaseUrl),
     );
   }
 }
