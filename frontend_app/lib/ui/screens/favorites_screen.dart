@@ -82,16 +82,30 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
   }
 
   Future<void> _remove(MapPlace place) async {
-    if (!await _bloc.setFavorite(place, false) || !mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: const Text('Favorito eliminado.'),
-        action: SnackBarAction(
-          label: 'Deshacer',
-          onPressed: () => _bloc.setFavorite(place, true),
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('¿Eliminar de favoritos?'),
+        content: Text(
+          place.kind == PlaceKind.charger
+              ? 'Este punto de carga dejará de aparecer en tus favoritos.'
+              : 'Esta estación dejará de aparecer en tus favoritos.',
         ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
       ),
     );
+    // Solo se envía la petición cuando el usuario confirma.
+    if (confirmed != true || !mounted) return;
+    await _bloc.setFavorite(place, false);
   }
 
   void _details(MapPlace place) => Navigator.push(
