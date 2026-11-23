@@ -12,6 +12,7 @@ import '../widgets/vehicles/add_vehicle_sheet.dart';
 import '../widgets/vehicles/vehicle_card.dart';
 import 'consultar_perfil.dart';
 import 'map_screen.dart';
+import 'favorites_screen.dart';
 
 class VehiclesScreen extends StatefulWidget {
   const VehiclesScreen({
@@ -115,7 +116,20 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
   void _navigate(int index) {
     if (_bloc.busy || index == 1) return;
     if (index == 2) {
-      _message('Preferidos estará disponible próximamente.');
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => FavoritesScreen(
+            baseUrl: widget.baseUrl,
+            accessToken: widget.accessToken,
+            isGuest: widget.isGuest,
+            onDestinationSelected: (destination) {
+              Navigator.pop(context);
+              _navigate(destination);
+            },
+          ),
+        ),
+      );
       return;
     }
     if (index == 0) {

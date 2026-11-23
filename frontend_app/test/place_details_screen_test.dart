@@ -5,6 +5,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:waygo/domain/models/map_place.dart';
 import 'package:waygo/ui/screens/place_details_screen.dart';
+import 'package:waygo/data/repositories/demo_favorites_impl.dart';
+import 'package:waygo/ui/controllers/favorites_bloc.dart';
 
 void main() {
   for (final dark in [false, true]) {
@@ -54,8 +56,10 @@ void main() {
   }
 
   testWidgets(
-    'muestra datos reales de estación y mantiene el corazón pendiente',
+    'muestra datos de estación y permite guardar un favorito de demostración',
     (tester) async {
+      final favorites = FavoritesBloc(DemoFavoritesImpl(initial: []));
+      addTearDown(favorites.dispose);
       var directions = 0;
       int? destination;
       await tester.pumpWidget(
@@ -76,11 +80,13 @@ void main() {
                 }),
               ],
             ),
+            favoritesBloc: favorites,
             onDirections: () => directions++,
             onDestinationSelected: (index) => destination = index,
           ),
         ),
       );
+      await tester.pumpAndSettle();
       expect(find.text('8'), findsOneWidget);
       expect(find.text('0'), findsOneWidget);
       expect(find.text('Reseñas'), findsNothing);
@@ -88,10 +94,10 @@ void main() {
       await tester.tap(find.byIcon(Icons.favorite_border).first);
       await tester.pump();
       expect(
-        find.text('Preferidos estará disponible próximamente.'),
+        find.text('Guardado en favoritos.'),
         findsOneWidget,
       );
-      expect(find.byIcon(Icons.favorite), findsNothing);
+      expect(find.byIcon(Icons.favorite), findsOneWidget);
       await tester.tap(find.text('Cómo llegar'));
       expect(directions, 1);
       await tester.tap(find.text('Perfil'));

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'availability_notifications_screen.dart';
 import '../widgets/availability_alert_confirmation.dart';
 
@@ -6,6 +7,8 @@ import '../../domain/models/map_place.dart';
 import '../../domain/models/availability_alert.dart';
 import '../widgets/common/waygo_bottom_navigation_bar.dart';
 import '../widgets/map_widgets.dart';
+import '../controllers/favorites_bloc.dart';
+import '../widgets/favorites/favorite_place_button.dart';
 
 const _forest = Color(0xFF2B4E3E);
 const _green = Color(0xFF6BA747);
@@ -21,9 +24,17 @@ class PlaceDetailsScreen extends StatefulWidget {
     this.createAvailabilityAlert,
     this.loadAvailabilityAlertActive,
     this.deactivateAvailabilityAlert,
+    this.favoritesBloc,
+    this.baseUrl,
+    this.accessToken,
+    this.isGuest = false,
   });
 
   final MapPlace place;
+  final FavoritesBloc? favoritesBloc;
+  final Uri? baseUrl;
+  final String? accessToken;
+  final bool isGuest;
   final Future<bool> Function()? createAvailabilityAlert;
   final Future<bool> Function()? loadAvailabilityAlertActive;
   // El adaptador deberá completar solo tras una respuesta de éxito del servidor.
@@ -144,14 +155,13 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Añadir a preferidos (próximamente)',
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Preferidos estará disponible próximamente.'),
-              ),
-            ),
-            icon: const Icon(Icons.favorite_border),
+          FavoritePlaceButton(
+            place: place,
+            bloc: widget.favoritesBloc,
+            baseUrl: widget.baseUrl,
+            accessToken: widget.accessToken,
+            demoData: widget.demoData && widget.favoritesBloc == null,
+            isGuest: widget.isGuest,
           ),
           const SizedBox(width: 8),
         ],
