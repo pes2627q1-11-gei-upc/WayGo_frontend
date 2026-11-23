@@ -74,7 +74,7 @@ void main() {
     expect(bloc.places, hasLength(2));
     bloc.dispose();
   });
-  testWidgets('lista vacía después de quitar y permite deshacer', (
+  testWidgets('solo elimina tras confirmar y no muestra deshacer', (
     tester,
   ) async {
     final store = DemoFavoritesImpl(initial: [favoriteDemoPlaces.first]);
@@ -87,10 +87,41 @@ void main() {
     expect(find.text('1 ubicación guardada'), findsOneWidget);
     await tester.tap(find.byTooltip('Quitar de favoritos'));
     await tester.pumpAndSettle();
-    expect(find.text('Todavía no tienes favoritos'), findsOneWidget);
-    await tester.tap(find.text('Deshacer'));
+    expect(find.text('¿Eliminar de favoritos?'), findsOneWidget);
+    expect(await store.list(), hasLength(1));
+    await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
     expect(find.text(favoriteDemoPlaces.first.name), findsOneWidget);
+    expect(await store.list(), hasLength(1));
+    await tester.tap(find.byTooltip('Quitar de favoritos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Eliminar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Todavía no tienes favoritos'), findsOneWidget);
+    expect(await store.list(), isEmpty);
+    expect(find.text('Deshacer'), findsNothing);
+  });
+  testWidgets('un fallo al eliminar conserva el favorito y muestra el error', (
+    tester,
+  ) async {
+    final source = ControlledFavorites()..fail = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: FavoritesScreen(source: source, onDestinationSelected: (_) {}),
+      ),
+    );
+    await tester.pumpAndSettle();
+    source.fail = true;
+    await tester.tap(find.byTooltip('Quitar de favoritos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Eliminar'));
+    await tester.pumpAndSettle();
+    expect(find.text(favoriteDemoPlaces.first.name), findsOneWidget);
+    expect(
+      find.text('No se pudo quitar el favorito. Inténtalo de nuevo.'),
+      findsOneWidget,
+    );
+    expect(await source.store.list(), hasLength(1));
   });
   testWidgets(
     'el corazón de detalles sincroniza la lista y conserva la navegación',
@@ -111,7 +142,7 @@ void main() {
       expect(find.byType(PlaceDetailsScreen), findsOneWidget);
       await tester.tap(find.byTooltip('Quitar de favoritos'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Preferidos'));
+      await tester.tap(find.text('Favoritos').last);
       await tester.pumpAndSettle();
       expect(find.byType(PlaceDetailsScreen), findsNothing);
       expect(find.text('Todavía no tienes favoritos'), findsOneWidget);
