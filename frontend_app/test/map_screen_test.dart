@@ -58,6 +58,129 @@ class _ActiveVehicles implements Vehicles {
 }
 
 void main() {
+  testWidgets('filtra los marcadores por tipo sin volver a consultar', (
+    tester,
+  ) async {
+    var requests = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          isGuest: true,
+          mapPlaces: _Response(() async {
+            requests++;
+            return const [
+              MapPlace(
+                id: 'charger',
+                name: 'Cargador de prueba',
+                position: LatLng(41.3937, 2.1770),
+                kind: PlaceKind.charger,
+                currentType: 'DC',
+                speedCategory: 'Fast',
+                available: true,
+              ),
+              MapPlace(
+                id: 'mixed',
+                name: 'Punto mixto ultrarrápido',
+                position: LatLng(41.3947, 2.1760),
+                kind: PlaceKind.charger,
+                currentType: 'AC/DC',
+                speedCategory: 'Super-fast',
+                available: false,
+              ),
+              MapPlace(
+                id: 'ac',
+                name: 'Punto AC rápido',
+                position: LatLng(41.3947, 2.1780),
+                kind: PlaceKind.charger,
+                currentType: 'AC',
+                speedCategory: 'Fast',
+              ),
+              MapPlace(
+                id: 'semi',
+                name: 'Punto DC semirrápido',
+                position: LatLng(41.3927, 2.1770),
+                kind: PlaceKind.charger,
+                currentType: 'DC',
+                speedCategory: 'Semi-fast',
+              ),
+              MapPlace(
+                id: 'bike',
+                name: 'Estación de prueba',
+                position: LatLng(41.3957, 2.1770),
+                kind: PlaceKind.bikeStation,
+                hasAvailableBikes: true,
+              ),
+              MapPlace(
+                id: 'empty-bike',
+                name: 'Estación operativa sin bicis',
+                position: LatLng(41.3967, 2.1770),
+                kind: PlaceKind.bikeStation,
+                available: true,
+              ),
+            ];
+          }),
+          deviceLocation: _Location(() async => const LatLng(41.3947, 2.1770)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final chargerMarker = find.byKey(const ValueKey('marker-charger'));
+    final bikeMarker = find.byKey(const ValueKey('marker-bike'));
+    expect(chargerMarker, findsOneWidget);
+    expect(bikeMarker, findsOneWidget);
+
+    for (final label in ['Cargadores', 'Bicicletas']) {
+      final chip = find.widgetWithText(FilterChip, label);
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilterChip>(chip).selected, isTrue);
+      expect(chargerMarker, label == 'Cargadores' ? findsOneWidget : findsNothing);
+      expect(bikeMarker, label == 'Bicicletas' ? findsOneWidget : findsNothing);
+
+      await tester.tap(chip);
+      await tester.pumpAndSettle();
+      expect(tester.widget<FilterChip>(chip).selected, isFalse);
+      expect(chargerMarker, findsOneWidget);
+      expect(bikeMarker, findsOneWidget);
+    }
+
+    final fastChip = find.widgetWithText(FilterChip, 'DC Rápido');
+    await tester.ensureVisible(fastChip);
+    await tester.tap(fastChip);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilterChip>(fastChip).selected, isTrue);
+    expect(chargerMarker, findsOneWidget);
+    expect(find.byKey(const ValueKey('marker-mixed')), findsOneWidget);
+    expect(find.byKey(const ValueKey('marker-ac')), findsNothing);
+    expect(find.byKey(const ValueKey('marker-semi')), findsNothing);
+    expect(bikeMarker, findsNothing);
+
+    await tester.tap(fastChip);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilterChip>(fastChip).selected, isFalse);
+    expect(find.byKey(const ValueKey('marker-ac')), findsOneWidget);
+    expect(find.byKey(const ValueKey('marker-semi')), findsOneWidget);
+    expect(bikeMarker, findsOneWidget);
+
+    final availableChip = find.widgetWithText(FilterChip, 'Disponibles');
+    final emptyBikeMarker = find.byKey(const ValueKey('marker-empty-bike'));
+    await tester.ensureVisible(availableChip);
+    await tester.tap(availableChip);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilterChip>(availableChip).selected, isTrue);
+    expect(chargerMarker, findsOneWidget);
+    expect(bikeMarker, findsOneWidget);
+    expect(emptyBikeMarker, findsNothing);
+    expect(find.byKey(const ValueKey('marker-mixed')), findsNothing);
+
+    await tester.tap(availableChip);
+    await tester.pumpAndSettle();
+    expect(tester.widget<FilterChip>(availableChip).selected, isFalse);
+    expect(emptyBikeMarker, findsOneWidget);
+    expect(requests, 1);
+  });
+
   testWidgets('recarga los avisos al volver de la ficha', (tester) async {
     const station = MapPlace(id: 'bicing_1', name: 'Bicing 1',
       position: LatLng(41.4, 2.1), kind: PlaceKind.bikeStation);

@@ -69,6 +69,14 @@ class VehicleSpecs {
   final double? maxDcPowerKw;
   final double? batteryCapacityKwh;
 
+  bool get supportsAc {
+    return (maxAcPowerKw ?? 0) > 0;
+  }
+
+  bool get supportsDc {
+    return (maxDcPowerKw ?? 0) > 0;
+  }
+
   factory VehicleSpecs.fromJson(Map<String, dynamic> json) => VehicleSpecs(
     chargerTypes: List<String>.from(json['charger_types'] as List? ?? []),
     // Django puede serializar los decimales como cadenas.

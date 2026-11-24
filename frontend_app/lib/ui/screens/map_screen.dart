@@ -22,6 +22,7 @@ import '../../domain/usecases/update_user_profile.dart';
 import '../controllers/map_bloc.dart';
 import '../widgets/common/waygo_bottom_navigation_bar.dart';
 import '../widgets/common/vehicle_brand_logo.dart';
+import '../widgets/map_filters_sheet.dart';
 import '../widgets/map_widgets.dart';
 import 'consultar_perfil.dart';
 import 'place_details_screen.dart';
@@ -70,7 +71,6 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   bool _hasMapGesture = false;
   MapViewport _viewport = const MapViewport(2.12, 41.38, 2.20, 41.42);
   Timer? _viewportTimer;
-  Vehicle? _activeVehicle;
   int _vehicleRequest = 0;
 
   Future<List<AvailabilityAlert>> _loadAvailabilityAlerts() async {
@@ -234,7 +234,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         }
       }
       if (mounted && request == _vehicleRequest) {
-        setState(() => _activeVehicle = selected);
+        _bloc.setActiveVehicle(selected);
       }
     } catch (_) {
       // Un fallo de vehículos no impide utilizar el mapa.
@@ -348,7 +348,9 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                           child: Padding(
                             padding: const EdgeInsets.all(12),
                             child: Text(
-                              'No hay estaciones ni puntos de carga en esta zona.',
+                              mapEmptyMessage(
+                                'No hay estaciones ni puntos de carga en esta zona.',
+                              ),
                               textAlign: TextAlign.center,
                             ),
                           ),
@@ -520,8 +522,8 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     child: Row(
       children: [
         VehicleBrandLogo(
-          imageUrl: _activeVehicle?.imageUrl,
-          brand: _activeVehicle?.brand,
+          imageUrl: _bloc.activeVehicle?.imageUrl,
+          brand: _bloc.activeVehicle?.brand,
           size: 40,
         ),
         const SizedBox(width: 10),
@@ -534,7 +536,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                 style: TextStyle(fontSize: 11, color: Colors.black54),
               ),
               Text(
-                _activeVehicle?.name ??
+                _bloc.activeVehicle?.name ??
                     (widget.isGuest
                         ? 'Modo invitado'
                         : 'Sin vehículo seleccionado'),
@@ -594,12 +596,17 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         ),
         const SizedBox(width: 8),
         IconButton.filledTonal(
-          tooltip: 'Filtros (pendiente)',
-          onPressed: () {},
+          tooltip: 'Filtros del mapa',
+          onPressed: openFilters,
           icon: const Icon(Icons.tune),
           style: IconButton.styleFrom(
             minimumSize: const Size(48, 48),
-            backgroundColor: Colors.white,
+            backgroundColor:
+                _bloc.selectedCurrentType != null ||
+                    _bloc.selectedSpeedCategory != null ||
+                    _bloc.useActiveVehicle
+                ? _brightGreen.withValues(alpha: 0.15)
+                : Colors.white,
             foregroundColor: _darkGreen,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
@@ -611,29 +618,82 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     ),
   );
 
+  void openFilters() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (context) {
+        return MapFiltersSheet(bloc: _bloc);
+      },
+    );
+  }
+
   Widget _quickFilters() => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
     child: Row(
       children: [
-        _filterChip('Cargadores', Icons.electric_bolt),
-        _filterChip('Bicicletas', Icons.pedal_bike),
-        _filterChip('Disponibles', Icons.check_circle_outline),
-        _filterChip('DC Rápido', Icons.bolt),
+        kindFilterChip('Cargadores', Icons.electric_bolt, PlaceKind.charger),
+        kindFilterChip('Bicicletas', Icons.pedal_bike, PlaceKind.bikeStation),
+        quickFilterChip(
+          'Disponibles',
+          Icons.check_circle_outline,
+          selected: _bloc.availableOnly,
+          onTap: _bloc.toggleAvailable,
+        ),
+        quickFilterChip(
+          'DC Rápido',
+          Icons.bolt,
+          selected: _bloc.fastDcOnly,
+          onTap: _bloc.toggleFastDc,
+        ),
       ],
     ),
   );
 
-  Widget _filterChip(String label, IconData icon) => Padding(
-    padding: const EdgeInsets.only(right: 7),
-    child: ActionChip(
-      avatar: Icon(icon, size: 16, color: _darkGreen),
-      label: Text(label, style: const TextStyle(fontSize: 11)),
-      onPressed: () {}, // El filtrado llegará cuando existan datos reales.
-      backgroundColor: Colors.white,
-      side: const BorderSide(color: Color(0xFFE0E6DF)),
-    ),
-  );
+  Widget kindFilterChip(String label, IconData icon, PlaceKind kind) {
+    return quickFilterChip(
+      label,
+      icon,
+      selected: _bloc.isKindSelected(kind),
+      onTap: () {
+        _bloc.toggleKind(kind);
+      },
+    );
+  }
+
+  Widget quickFilterChip(
+    String label,
+    IconData icon, {
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 7),
+      child: FilterChip(
+        avatar: Icon(icon, size: 16, color: _darkGreen),
+        label: Text(label, style: const TextStyle(fontSize: 11)),
+        selected: selected,
+        onSelected: (value) {
+          onTap();
+        },
+        backgroundColor: Colors.white,
+        selectedColor: _brightGreen.withValues(alpha: 0.15),
+        showCheckmark: false,
+        side: const BorderSide(color: Color(0xFFE0E6DF)),
+      ),
+    );
+  }
+
+  String mapEmptyMessage(String unfilteredMessage) {
+    if (_bloc.loadedPlaces.isNotEmpty) {
+      return 'No hay resultados con estos filtros.';
+    }
+    return unfilteredMessage;
+  }
 
   Widget _mapFeedback() {
     final loading = _bloc.mapState == MapLoadState.loading;
@@ -658,7 +718,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                   ? 'Cargando puntos del mapa…'
                   : failed
                   ? 'No se pudieron cargar las ubicaciones.'
-                  : 'No hay ubicaciones disponibles.',
+                  : mapEmptyMessage('No hay ubicaciones disponibles.'),
               textAlign: TextAlign.center,
             ),
             if (failed) ...[
