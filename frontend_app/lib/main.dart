@@ -14,6 +14,7 @@ import 'domain/models/availability_alert.dart';
 import 'ui/screens/session_gate.dart';
 import 'ui/navigation/map_route_observer.dart';
 import 'ui/navigation/password_reset_route.dart';
+import 'ui/navigation/place_link.dart';
 
 final _navigator = GlobalKey<NavigatorState>();
 final _messenger = GlobalKey<ScaffoldMessengerState>();
@@ -76,6 +77,7 @@ void main() {
   WidgetsFlutterBinding.ensureInitialized();
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+    WidgetsBinding.instance.addObserver(placeLinks);
   }
   final defaultUrl = !kIsWeb && defaultTargetPlatform == TargetPlatform.android
       ? 'http://10.0.2.2:8080'
@@ -116,13 +118,18 @@ class MyApp extends StatelessWidget {
               builder: (_) => SessionGate(baseUrl: backendBaseUrl),
             )
           : passwordResetRoute(settings.name, backendBaseUrl),
-      onGenerateInitialRoutes: (name) => [
-        passwordResetRoute(name, backendBaseUrl) ??
-            MaterialPageRoute<void>(
-              settings: const RouteSettings(name: '/'),
-              builder: (_) => SessionGate(baseUrl: backendBaseUrl),
-            ),
-      ],
+      onGenerateInitialRoutes: (name) {
+        final reset = passwordResetRoute(name, backendBaseUrl);
+        if (reset != null) return [reset];
+        final uri = Uri.tryParse(name);
+        if (uri != null) placeLinks.receive(uri);
+        return [
+          MaterialPageRoute<void>(
+            settings: const RouteSettings(name: '/'),
+            builder: (_) => SessionGate(baseUrl: backendBaseUrl),
+          ),
+        ];
+      },
       title: 'WayGo',
       debugShowCheckedModeBanner: false,
       theme: ThemeData.light(),
