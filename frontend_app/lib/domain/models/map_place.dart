@@ -13,6 +13,8 @@ class MapPlace {
     this.speedCategory,
     this.available,
     this.hasAvailableBikes = false,
+    this.bikeSystem,
+    this.availableBikes,
     this.availabilityText,
     this.summary,
     this.description,
@@ -29,6 +31,14 @@ class MapPlace {
   final String? speedCategory;
   final bool? available;
   final bool hasAvailableBikes;
+  final String? bikeSystem;
+  // Null si no se conoce el recuento completo del detalle.
+  final int? availableBikes;
+
+  bool get canRequestAvailability =>
+      kind == PlaceKind.bikeStation &&
+      const ['bicing', 'ambici'].contains(bikeSystem?.toLowerCase()) &&
+      availableBikes == 0;
   final String? availabilityText;
   final String? summary;
   final String? description;

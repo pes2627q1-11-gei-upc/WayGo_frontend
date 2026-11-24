@@ -50,8 +50,8 @@ dependencies:
   patrol: ^3.0.0
 
   # --- NUEVAS HERRAMIENTAS PARA CD Y NOTIFICACIONES ---
-  firebase_core: ^2.24.0
-  firebase_messaging: ^14.7.10
+  firebase_core: ^5.1.0
+  firebase_messaging: ^17.1.0
 
 
 dev_dependencies:

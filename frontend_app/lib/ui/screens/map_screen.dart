@@ -6,6 +6,8 @@ import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/repositories/api_map_places_impl.dart';
+import '../../data/repositories/api_availability_alerts.dart';
+import '../../data/repositories/session_store.dart';
 import '../../data/repositories/demo_map_places_impl.dart';
 import '../../data/repositories/geolocator_device_location_impl.dart';
 import '../../data/repositories/user_info_impl.dart';
@@ -14,6 +16,7 @@ import '../../domain/adapters/map_places.dart';
 import '../../domain/adapters/vehicles.dart';
 import '../navigation/map_route_observer.dart';
 import '../../domain/models/map_place.dart';
+import '../../domain/models/availability_alert.dart';
 import '../../domain/usecases/get_user_profile.dart';
 import '../../domain/usecases/update_user_profile.dart';
 import '../controllers/map_bloc.dart';
@@ -23,6 +26,8 @@ import '../widgets/map_filters_sheet.dart';
 import '../widgets/map_widgets.dart';
 import 'consultar_perfil.dart';
 import 'place_details_screen.dart';
+import 'availability_notifications_screen.dart';
+import 'favorites_screen.dart';
 import 'vehicles_screen.dart';
 import '../../data/repositories/api_vehicles_impl.dart';
 import '../../domain/models/vehicle.dart';
@@ -39,6 +44,7 @@ class MapScreen extends StatefulWidget {
     this.mapPlaces,
     this.deviceLocation,
     this.vehiclesSource,
+    this.availabilityAlertsLoader,
     this.isGuest = false,
   });
 
@@ -48,6 +54,7 @@ class MapScreen extends StatefulWidget {
   final MapPlaces? mapPlaces;
   final DeviceLocation? deviceLocation;
   final Vehicles? vehiclesSource;
+  final AvailabilityAlertsLoader? availabilityAlertsLoader;
   final bool isGuest;
 
   @override
@@ -65,6 +72,79 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   MapViewport _viewport = const MapViewport(2.12, 41.38, 2.20, 41.42);
   Timer? _viewportTimer;
   int _vehicleRequest = 0;
+
+  Future<List<AvailabilityAlert>> _loadAvailabilityAlerts() async {
+    final custom = widget.availabilityAlertsLoader;
+    if (custom != null) return custom();
+    final api = ApiAvailabilityAlerts(
+      baseUrl: _effectiveBaseUrl, accessToken: widget.accessToken ?? '',
+      isGuest: widget.isGuest,
+    );
+    try {
+      return (await api.list()).map(AvailabilityAlert.pending).toList();
+    } finally {
+      api.dispose();
+    }
+  }
+
+  Future<void> _deleteAvailabilityAlert(PendingAvailabilityAlert alert) async {
+    final api = ApiAvailabilityAlerts(
+      baseUrl: _effectiveBaseUrl,
+      accessToken: widget.accessToken ?? '',
+      isGuest: widget.isGuest,
+    );
+    try {
+      await api.delete(alert.id);
+    } finally {
+      api.dispose();
+    }
+  }
+
+  Future<void> _deleteStationAlert(MapPlace place) async {
+    final alerts = await _loadAvailabilityAlerts();
+    for (final alert in alerts) {
+      final reference = alert.reference;
+      if (reference != null && reference.pointId == place.id &&
+          reference.kind == (place.kind == PlaceKind.bikeStation ? 'bike' : 'charging')) {
+        await _deleteAvailabilityAlert(reference);
+        return;
+      }
+    }
+  }
+
+  void _openPendingAlert() {
+    if (!mounted || widget.isGuest || widget.accessToken?.isNotEmpty != true ||
+        _openingAlertStation) {
+      return;
+    }
+    final alert = AvailabilityAlertEvents.instance.takePending();
+    if (alert != null) _openAlertStation(alert);
+  }
+
+  bool _openingAlertStation = false;
+
+  Future<void> _openAlertStation(PendingAvailabilityAlert alert) async {
+    if (_openingAlertStation) return;
+    _openingAlertStation = true;
+    final session = SessionStore.instance.session;
+    final api = ApiMapPlacesImpl(baseUrl: _effectiveBaseUrl);
+    try {
+      final station = await api.getById(alert.pointId,
+        alert.kind == 'bike' ? PlaceKind.bikeStation : PlaceKind.charger);
+      if (!mounted || SessionStore.instance.session != session) return;
+      if (station == null) throw StateError('Estación no disponible');
+      await _showDetails(station);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo abrir la estación. Inténtalo de nuevo.')));
+      }
+    } finally {
+      api.dispose();
+      _openingAlertStation = false;
+      if (mounted) _openPendingAlert();
+    }
+  }
 
   bool get _demoData => _source is DemoMapPlacesImpl;
 
@@ -103,6 +183,8 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     _bloc = MapBloc(_source);
     _bloc.addListener(_refresh);
     _loadActiveVehicle();
+    AvailabilityAlertEvents.instance.addListener(_openPendingAlert);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingAlert());
   }
 
   @override
@@ -169,6 +251,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
 
   @override
   void dispose() {
+    AvailabilityAlertEvents.instance.removeListener(_openPendingAlert);
     mapRouteObserver.unsubscribe(this);
     _viewportTimer?.cancel();
     _bloc.removeListener(_refresh);
@@ -377,6 +460,23 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   }
 
   Future<void> _navigateFromMap(int index) async {
+    if (index == 2) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => FavoritesScreen(
+            baseUrl: _effectiveBaseUrl,
+            accessToken: widget.accessToken,
+            isGuest: widget.isGuest,
+            onDestinationSelected: (destination) {
+              Navigator.pop(context);
+              _navigateFromMap(destination);
+            },
+          ),
+        ),
+      );
+      return;
+    }
     if (index == 1) {
       await Navigator.push(
         context,
@@ -450,9 +550,17 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
           ),
         ),
         IconButton(
-          tooltip: 'Notificaciones (pendiente)',
+          tooltip: 'Notificaciones',
           icon: const Icon(Icons.notifications_none, color: _darkGreen),
-          onPressed: () {},
+          onPressed: () => Navigator.push<void>(
+            context,
+            MaterialPageRoute(builder: (_) => NotificationsScreen(
+              loadAlerts: _loadAvailabilityAlerts,
+              onViewReference: _openAlertStation,
+              onDeleteAlert: _deleteAvailabilityAlert,
+              onViewStation: _showDetails,
+            )),
+          ),
         ),
       ],
     ),
@@ -744,23 +852,46 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     child: Text(text, style: const TextStyle(fontSize: 10, color: _darkGreen)),
   );
 
-  void _showDetails(MapPlace place) => Navigator.push<void>(
+  Future<void> _showDetails(MapPlace place) => Navigator.push<void>(
     context,
     MaterialPageRoute(
       builder: (_) => PlaceDetailsScreen(
         place: place,
         demoData: _demoData,
+        loadAvailabilityAlertActive: widget.isGuest || _demoData ||
+            (widget.accessToken?.isNotEmpty != true && widget.availabilityAlertsLoader == null)
+          ? null : () async {
+              final alerts = await _loadAvailabilityAlerts();
+              return alerts.any((alert) =>
+                (alert.station?.id ?? alert.reference?.pointId) == place.id &&
+                (alert.station?.kind ?? (alert.reference?.kind == 'bike'
+                  ? PlaceKind.bikeStation : PlaceKind.charger)) == place.kind);
+            },
+        deactivateAvailabilityAlert: () => _deleteStationAlert(place),
+        createAvailabilityAlert: () async {
+          if (_demoData) {
+            throw const AvailabilityAlertException(
+              'Los datos de demostración no permiten crear avisos reales.',
+            );
+          }
+          final api = ApiAvailabilityAlerts(
+            baseUrl: _effectiveBaseUrl,
+            accessToken: widget.accessToken ?? '',
+            isGuest: widget.isGuest,
+          );
+          try {
+            return await api.create(place);
+          } finally {
+            api.dispose();
+          }
+        },
+        isGuest: widget.isGuest,
+        baseUrl: _effectiveBaseUrl,
+        accessToken: widget.accessToken,
         onDirections: () => _openDirections(place),
         onDestinationSelected: (index) {
-          if (index == 2) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Preferidos estará disponible próximamente.'),
-              ),
-            );
-            return;
-          }
-          Navigator.pop(context);
+          final mapRoute = ModalRoute.of(context);
+          Navigator.popUntil(context, (route) => route == mapRoute);
           _navigateFromMap(index);
         },
       ),

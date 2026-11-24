@@ -14,6 +14,7 @@ import 'package:waygo/domain/models/map_place.dart';
 import 'package:waygo/ui/screens/map_screen.dart';
 import 'package:waygo/ui/screens/place_details_screen.dart';
 import 'package:waygo/ui/screens/vehicles_screen.dart';
+import 'package:waygo/ui/screens/availability_notifications_screen.dart';
 
 class _Response implements MapPlaces {
   _Response(this.result);
@@ -178,6 +179,60 @@ void main() {
     expect(tester.widget<FilterChip>(availableChip).selected, isFalse);
     expect(emptyBikeMarker, findsOneWidget);
     expect(requests, 1);
+  testWidgets('recarga los avisos al volver de la ficha', (tester) async {
+    const station = MapPlace(id: 'bicing_1', name: 'Bicing 1',
+      position: LatLng(41.4, 2.1), kind: PlaceKind.bikeStation);
+    var hasAlert = true;
+    await tester.pumpWidget(MaterialApp(home: MapScreen(
+      vehiclesSource: _ActiveVehicles(),
+      mapPlaces: _Response(() async => []),
+      availabilityAlertsLoader: () async =>
+        hasAlert ? [const AvailabilityAlert(station: station)] : [],
+      deviceLocation: _Location(() async => const LatLng(41.4, 2.1)),
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Notificaciones'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver estación ›'));
+    await tester.pumpAndSettle();
+    hasAlert = false; // Simula la retirada del aviso mientras se consulta la ficha.
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Notificaciones'), findsOneWidget);
+    expect(find.text('Todavía no tienes avisos de disponibilidad.'), findsOneWidget);
+  });
+
+  testWidgets('campana, volver al mapa y ficha del aviso correcta', (tester) async {
+    const station = MapPlace(id: 'ambici-42', name: 'AMBici 42',
+      position: LatLng(41.4, 2.1), kind: PlaceKind.bikeStation);
+    await tester.pumpWidget(MaterialApp(home: MapScreen(
+      vehiclesSource: _ActiveVehicles(),
+      mapPlaces: _Response(() async => []),
+      availabilityAlertsLoader: () async => [const AvailabilityAlert(station: station)],
+      deviceLocation: _Location(() async => const LatLng(41.4, 2.1)),
+    )));
+    await tester.pumpAndSettle();
+    final map = tester.state(find.byType(MapScreen));
+    await tester.tap(find.byTooltip('Notificaciones'));
+    await tester.pumpAndSettle();
+    expect(find.text('Avisos de disponibilidad'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(tester.state(find.byType(MapScreen)), same(map));
+    await tester.tap(find.byTooltip('Notificaciones'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ver estación ›'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<PlaceDetailsScreen>(find.byType(PlaceDetailsScreen)).place.id, station.id);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Avisos de disponibilidad'), findsOneWidget);
+    await tester.tap(find.text('Ver estación ›'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mapa'));
+    await tester.pumpAndSettle();
+    expect(find.text('Avisos de disponibilidad'), findsNothing);
+    expect(tester.state(find.byType(MapScreen)), same(map));
   });
 
   for (final throughProfile in [false, true]) {

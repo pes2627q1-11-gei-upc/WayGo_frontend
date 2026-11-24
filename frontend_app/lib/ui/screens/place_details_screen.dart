@@ -1,13 +1,19 @@
 import 'package:flutter/material.dart';
 
+import 'availability_notifications_screen.dart';
+import '../widgets/availability_alert_confirmation.dart';
+
 import '../../domain/models/map_place.dart';
+import '../../domain/models/availability_alert.dart';
 import '../widgets/common/waygo_bottom_navigation_bar.dart';
 import '../widgets/map_widgets.dart';
+import '../controllers/favorites_bloc.dart';
+import '../widgets/favorites/favorite_place_button.dart';
 
 const _forest = Color(0xFF2B4E3E);
 const _green = Color(0xFF6BA747);
 
-class PlaceDetailsScreen extends StatelessWidget {
+class PlaceDetailsScreen extends StatefulWidget {
   const PlaceDetailsScreen({
     super.key,
     required this.place,
@@ -15,9 +21,24 @@ class PlaceDetailsScreen extends StatelessWidget {
     required this.onDestinationSelected,
     this.demoData = false,
     this.reviewsSection,
+    this.createAvailabilityAlert,
+    this.loadAvailabilityAlertActive,
+    this.deactivateAvailabilityAlert,
+    this.favoritesBloc,
+    this.baseUrl,
+    this.accessToken,
+    this.isGuest = false,
   });
 
   final MapPlace place;
+  final FavoritesBloc? favoritesBloc;
+  final Uri? baseUrl;
+  final String? accessToken;
+  final bool isGuest;
+  final Future<bool> Function()? createAvailabilityAlert;
+  final Future<bool> Function()? loadAvailabilityAlertActive;
+  // El adaptador deberá completar solo tras una respuesta de éxito del servidor.
+  final Future<void> Function()? deactivateAvailabilityAlert;
   final VoidCallback onDirections;
   final ValueChanged<int> onDestinationSelected;
   final bool demoData;
@@ -25,7 +46,104 @@ class PlaceDetailsScreen extends StatelessWidget {
   final Widget? reviewsSection;
 
   @override
+  State<PlaceDetailsScreen> createState() => _PlaceDetailsScreenState();
+}
+
+class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBindingObserver {
+  bool _alertActive = false;
+  bool _deactivationOpen = false;
+  bool _checkingAlert = false;
+  bool _alertCheckFailed = false;
+  int _alertRequest = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkAlert();
+    WidgetsBinding.instance.addObserver(this);
+    AvailabilityAlertEvents.instance.addListener(_checkAlert);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    AvailabilityAlertEvents.instance.removeListener(_checkAlert);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkAlert();
+  }
+
+  Future<void> _checkAlert() async {
+    final request = ++_alertRequest;
+    final load = widget.loadAvailabilityAlertActive;
+    if (load == null) return;
+    setState(() { _checkingAlert = true; _alertCheckFailed = false; });
+    try {
+      final active = await load();
+      if (mounted && request == _alertRequest) {
+        setState(() => _alertActive = active);
+      }
+    } catch (_) {
+      if (mounted && request == _alertRequest) {
+        setState(() => _alertCheckFailed = true);
+      }
+    } finally {
+      if (mounted && request == _alertRequest) {
+        setState(() => _checkingAlert = false);
+      }
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant PlaceDetailsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.place.id != widget.place.id ||
+        oldWidget.place.kind != widget.place.kind) {
+      _alertActive = false;
+      _checkingAlert = false;
+      _alertCheckFailed = false;
+      _checkAlert();
+    }
+  }
+
+  Future<void> _confirmDeactivation() async {
+    if (_deactivationOpen) return;
+    _deactivationOpen = true;
+    try {
+      final deactivated = await confirmAvailabilityAlertRemoval(
+        context,
+        stationName: widget.place.name,
+        deactivateAlert: widget.deactivateAvailabilityAlert,
+      );
+      if (mounted && deactivated == true) {
+        setState(() => _alertActive = false);
+      }
+    } finally {
+      _deactivationOpen = false;
+    }
+  }
+
+  Future<bool> _createAlert() async {
+    final create = widget.createAvailabilityAlert;
+    if (create == null) {
+      throw StateError('Alta de avisos no configurada');
+    }
+    final created = await create();
+    // Tanto 201 como 200 confirman que existe un aviso en el servidor.
+    if (mounted) setState(() => _alertActive = true);
+    return created;
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final place = widget.place;
+    final demoData = widget.demoData;
+    final reviewsSection = widget.reviewsSection;
+    final onDirections = widget.onDirections;
+    final onDestinationSelected = widget.onDestinationSelected;
     final bike = place.kind == PlaceKind.bikeStation;
     return Scaffold(
       backgroundColor: const Color(0xFFF7F9F6),
@@ -37,14 +155,13 @@ class PlaceDetailsScreen extends StatelessWidget {
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
         actions: [
-          IconButton(
-            tooltip: 'Añadir a preferidos (próximamente)',
-            onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Preferidos estará disponible próximamente.'),
-              ),
-            ),
-            icon: const Icon(Icons.favorite_border),
+          FavoritePlaceButton(
+            place: place,
+            bloc: widget.favoritesBloc,
+            baseUrl: widget.baseUrl,
+            accessToken: widget.accessToken,
+            demoData: widget.demoData && widget.favoritesBloc == null,
+            isGuest: widget.isGuest,
           ),
           const SizedBox(width: 8),
         ],
@@ -145,6 +262,24 @@ class PlaceDetailsScreen extends StatelessWidget {
               minimumSize: const Size.fromHeight(48),
             ),
           ),
+          if (place.canRequestAvailability || _alertActive) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              onPressed: _checkingAlert ? null : _alertCheckFailed ? _checkAlert : _alertActive ? _confirmDeactivation : () => showAvailabilityAlertEntry(
+                context, place,
+                createAlert: widget.createAvailabilityAlert == null ? null : _createAlert,
+              ),
+              icon: Icon(_alertActive ? Icons.notifications_active : Icons.notifications_none),
+              label: Text(_checkingAlert ? 'Consultando aviso…' : _alertCheckFailed
+                ? 'Reintentar consulta del aviso' : _alertActive ? 'Aviso activo' : 'Avisar disponibilidad'),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: _forest,
+                disabledForegroundColor: _forest,
+                backgroundColor: _alertActive ? const Color(0xFFEAF4E8) : null,
+                minimumSize: const Size.fromHeight(48),
+              ),
+            ),
+          ],
           if (demoData)
             const Padding(
               padding: EdgeInsets.only(top: 12),
@@ -157,7 +292,7 @@ class PlaceDetailsScreen extends StatelessWidget {
           // Sin valoraciones ni reseñas ficticias mientras no estén implementadas.
           if (reviewsSection != null) ...[
             const SizedBox(height: 24),
-            reviewsSection!,
+            reviewsSection,
           ],
         ],
       ),

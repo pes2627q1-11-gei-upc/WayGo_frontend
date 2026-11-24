@@ -1,7 +1,17 @@
 plugins {
     id("com.android.application")
+    // START: FlutterFire Configuration
+    id("com.google.gms.google-services")
+    // END: FlutterFire Configuration
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Se configura al disponer de un dominio HTTPS; .invalid no corresponde a un servidor real.
+val passwordResetHost = providers.gradleProperty("WAYGO_PASSWORD_RESET_HOST")
+    .orElse("unconfigured.invalid").get()
+require(passwordResetHost.matches(Regex("[A-Za-z0-9.-]+")) && passwordResetHost.contains('.')) {
+    "WAYGO_PASSWORD_RESET_HOST debe contener solo el dominio, sin https://, puerto ni ruta."
 }
 
 android {
@@ -17,9 +27,10 @@ android {
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.example.waygo"
+        manifestPlaceholders["passwordResetHost"] = passwordResetHost
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        minSdk = maxOf(24, flutter.minSdkVersion)
         targetSdk = flutter.targetSdkVersion
         // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
         // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
