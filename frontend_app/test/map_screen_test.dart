@@ -179,6 +179,8 @@ void main() {
     expect(tester.widget<FilterChip>(availableChip).selected, isFalse);
     expect(emptyBikeMarker, findsOneWidget);
     expect(requests, 1);
+  });
+
   testWidgets('recarga los avisos al volver de la ficha', (tester) async {
     const station = MapPlace(id: 'bicing_1', name: 'Bicing 1',
       position: LatLng(41.4, 2.1), kind: PlaceKind.bikeStation);
