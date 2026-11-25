@@ -15,7 +15,7 @@ class MapPlaceMarker extends StatelessWidget {
     required this.onClusterTap,
   });
 
-  static const clusterRadius = 28.0;
+  static const clusterRadius = 64.0;
 
   final List<MapPlace> places;
   final MapPlace? selectedPlace;
@@ -95,28 +95,54 @@ class MapPlaceMarker extends StatelessWidget {
     final bounds = LatLngBounds.fromPoints([
       for (final place in places) place.position,
     ]);
+    final bikeCount = places.where(
+      (place) => place.kind == PlaceKind.bikeStation,
+    ).length;
+    final chargerCount = places.length - bikeCount;
+    final label = [
+      if (bikeCount > 0)
+        bikeCount == 1
+            ? '1 estación de bicicletas'
+            : '$bikeCount estaciones de bicicletas',
+      if (chargerCount > 0)
+        chargerCount == 1 ? '1 cargador' : '$chargerCount cargadores',
+    ].join(' · ');
     return Marker(
       point: bounds.center,
-      width: 48,
-      height: 48,
+      width: 54,
+      height: 54,
       child: Tooltip(
-        message: '${places.length} puntos de movilidad',
+        message: label,
         child: Material(
           color: mapDarkGreen,
           elevation: 4,
-          shape: const CircleBorder(),
+          shape: mapMarkerShape,
           child: InkWell(
-            customBorder: const CircleBorder(),
+            customBorder: mapMarkerShape,
             onTap: () => onClusterTap(places, bounds),
-            child: Center(
-              child: Text(
-                '${places.length}',
-                style: const TextStyle(color: Colors.white),
-              ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                if (bikeCount > 0) clusterCount(Icons.pedal_bike, bikeCount),
+                if (chargerCount > 0)
+                  clusterCount(Icons.electric_bolt, chargerCount),
+              ],
             ),
           ),
         ),
       ),
     );
   }
+
+  Widget clusterCount(IconData icon, int count) => Row(
+    mainAxisAlignment: MainAxisAlignment.center,
+    children: [
+      Icon(icon, size: 17, color: Colors.white),
+      const SizedBox(width: 4),
+      Text(
+        '$count',
+        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+      ),
+    ],
+  );
 }

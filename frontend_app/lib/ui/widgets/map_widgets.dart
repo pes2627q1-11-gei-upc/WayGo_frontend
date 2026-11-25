@@ -4,6 +4,9 @@ import '../../domain/models/map_place.dart';
 
 const mapDarkGreen = Color(0xFF174C3A);
 const mapBrightGreen = Color(0xFF47AC3A);
+const mapMarkerShape = RoundedRectangleBorder(
+  borderRadius: BorderRadius.all(Radius.circular(9)),
+);
 
 // Un campo ausente se muestra como tal, sin completar información ficticia.
 String mapText(String? value, String fallback) =>
@@ -34,10 +37,10 @@ class MapMarker extends StatelessWidget {
       child: Material(
         color: background,
         elevation: 4,
-        shape: const CircleBorder(),
+        shape: mapMarkerShape,
         child: InkWell(
           key: ValueKey('marker-${place.id}'),
-          customBorder: const CircleBorder(),
+          customBorder: mapMarkerShape,
           onTap: onTap,
           child: Stack(
             alignment: Alignment.center,
