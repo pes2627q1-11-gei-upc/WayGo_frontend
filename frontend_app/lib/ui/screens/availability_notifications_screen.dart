@@ -105,7 +105,30 @@ class _NotificationsScreenState extends State<NotificationsScreen> with WidgetsB
         }
         final alerts = (snapshot.data ?? []).where((alert) =>
           !_removedIds.contains(alert.reference?.id)).toList();
-        if (alerts.isEmpty) return const Text('Todavía no tienes avisos de disponibilidad.');
+        if (alerts.isEmpty) {
+          return const Padding(
+            padding: EdgeInsets.symmetric(vertical: 64),
+            child: Column(
+              children: [
+                Icon(
+                  Icons.notifications_none,
+                  size: 60,
+                  color: Color(0xFF6BA747),
+                ),
+                SizedBox(height: 16),
+                Text(
+                  'Todavía no tienes avisos activos',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Color(0xFF2B4E3E),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 18,
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
         return Column(children: [
           for (final alert in alerts) Card(
             color: Colors.white,

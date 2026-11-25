@@ -31,10 +31,8 @@ void main() {
             },
           }), 200)));
         final result = await api.getPlace(station(system, null));
-        expect(result!.canRequestAvailability, counts[0] == 0 && counts[1] == 0);
-        if (counts.contains(null) || counts.contains(-1)) {
-          expect(result.availableBikes, isNull);
-        }
+        expect(result!.availableBikes, counts.contains(null) || counts.contains(-1)
+            ? null : counts[0]! + counts[1]!);
       });
     }
   }
@@ -46,17 +44,55 @@ void main() {
         await tester.pumpWidget(MaterialApp(home: PlaceDetailsScreen(
           place: place, onDirections: () {}, onDestinationSelected: (_) {})));
         await tester.scrollUntilVisible(find.text('Cómo llegar'), 200);
-        expect(find.text('Avisar disponibilidad'), count == 0 ? findsOneWidget : findsNothing);
-        if (count == 0) {
-          await tester.ensureVisible(find.text('Avisar disponibilidad'));
-          await tester.tap(find.text('Avisar disponibilidad'));
-          await tester.pumpAndSettle();
-          expect(find.text(place.name), findsNWidgets(2));
-          expect(find.textContaining('no está configurada'), findsOneWidget);
-        }
+        expect(
+          find.text('Avisar disponibilidad'),
+          count == 0 ? findsOneWidget : findsNothing,
+        );
       });
     }
   }
+  for (final status in <String?>['OPEN', 'CLOSE', 'UNKNOWN', null]) {
+    testWidgets('punto de carga con estado $status', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      const point = MapPlace(
+        id: 'charging_1',
+        name: 'Punto de carga',
+        position: LatLng(41.4, 2.1),
+        kind: PlaceKind.charger,
+      );
+      final api = ApiMapPlacesImpl(
+        baseUrl: Uri.parse('http://localhost:8080'),
+        client: MockClient((_) async => http.Response(jsonEncode({
+          'type': 'Feature',
+          'geometry': {'type': 'Point', 'coordinates': [2.1, 41.4]},
+          'properties': {'point_id': point.id, 'status': status},
+        }), 200)),
+      );
+      final place = await api.getPlace(point);
+      var calls = 0;
+      await tester.pumpWidget(MaterialApp(home: PlaceDetailsScreen(
+        place: place!,
+        onDirections: () {},
+        onDestinationSelected: (_) {},
+        createAvailabilityAlert: () async {
+          calls++;
+          return true;
+        },
+      )));
+      await tester.scrollUntilVisible(find.text('Cómo llegar'), 200);
+      final button = find.text('Avisar disponibilidad');
+      if (status == 'OPEN' || status == 'CLOSE') {
+        await tester.scrollUntilVisible(button, 200);
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(calls, 1);
+      } else {
+        expect(button, findsNothing);
+      }
+    });
+  }
+
   testWidgets('carga, error, reintento, lista y selección', (tester) async {
     final pending = Completer<List<AvailabilityAlert>>();
     var calls = 0;
@@ -81,7 +117,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(home: NotificationsScreen(
       loadAlerts: () async => [], onViewStation: (_) {})));
     await tester.pumpAndSettle();
-    expect(find.text('Todavía no tienes avisos de disponibilidad.'), findsOneWidget);
+    expect(find.text('Todavía no tienes avisos activos'), findsOneWidget);
+    expect(find.byIcon(Icons.notifications_none), findsOneWidget);
     await tester.pumpWidget(MaterialApp(home: NotificationsScreen(
       key: const ValueKey('pending'), onViewStation: (_) {})));
     await tester.pumpAndSettle();

@@ -155,9 +155,13 @@ class ApiAvailabilityAlerts {
       throw const AvailabilityAlertException('Inicia sesión con una cuenta para crear avisos.');
     }
     if (!station.canRequestAvailability) {
-      throw const AvailabilityAlertException(
-        'Solo puedes pedir un aviso cuando la estación confirma que no hay bicicletas.');
+      throw AvailabilityAlertException(
+        station.kind == PlaceKind.bikeStation
+            ? 'Solo puedes activar un aviso si la estación confirma que tiene 0 bicicletas.'
+            : 'Este punto de carga no informa de su estado.',
+      );
     }
+    final kind = station.kind == PlaceKind.bikeStation ? 'bike' : 'charging';
     try {
       final fid = await _installationId().timeout(const Duration(seconds: 20));
       if (fid.trim().isEmpty) {
@@ -169,13 +173,13 @@ class ApiAvailabilityAlerts {
       final registration = await _post('/api/auth/fcm-installation/', {'fid': fid});
       if (registration.statusCode != 201) _fail(registration);
       final response = await _post('/api/v1/stations/availability-alerts/', {
-        'kind': 'bike', 'point_id': station.id,
+        'kind': kind, 'point_id': station.id,
       });
       if (response.statusCode != 200 && response.statusCode != 201) _fail(response);
       final result = jsonDecode(response.body);
       if (result is! Map<String, dynamic> ||
           result['id'] == null || result['point_id'] != station.id ||
-          result['kind'] != 'bike' || result['active'] is! bool) {
+          result['kind'] != kind || result['active'] is! bool) {
         throw const AvailabilityAlertException('El servidor devolvió un aviso no válido.');
       }
       return response.statusCode == 201;

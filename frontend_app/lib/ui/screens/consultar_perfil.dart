@@ -165,9 +165,10 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                               ),
                             ),
                             child: IconButton(
+                              tooltip: 'Notificaciones',
                               onPressed: () {},
                               icon: const Icon(
-                                Icons.notifications_none,
+                                Icons.campaign_outlined,
                                 color: primaryGreen,
                                 size: 28,
                               ),
