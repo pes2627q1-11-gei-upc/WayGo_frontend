@@ -7,6 +7,7 @@ import '../../domain/models/map_place.dart';
 import '../../domain/models/availability_alert.dart';
 import '../widgets/common/waygo_bottom_navigation_bar.dart';
 import '../widgets/map_widgets.dart';
+import '../widgets/share_place_button.dart';
 import '../controllers/favorites_bloc.dart';
 import '../widgets/favorites/favorite_place_button.dart';
 
@@ -155,6 +156,7 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
         actions: [
+          SharePlaceButton(place: place, demoData: demoData),
           FavoritePlaceButton(
             place: place,
             bloc: widget.favoritesBloc,

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/models/map_place.dart';
+import 'share_place_button.dart';
 
 const mapDarkGreen = Color(0xFF174C3A);
 const mapBrightGreen = Color(0xFF47AC3A);
@@ -183,6 +184,7 @@ class MapPlaceCard extends StatelessWidget {
                 ),
               ),
             ),
+            SharePlaceButton(place: place, demoData: demoData, color: Colors.white),
           ],
         ),
       ],

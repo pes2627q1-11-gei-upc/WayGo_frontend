@@ -15,6 +15,7 @@ import '../../domain/adapters/device_location.dart';
 import '../../domain/adapters/map_places.dart';
 import '../../domain/adapters/vehicles.dart';
 import '../navigation/map_route_observer.dart';
+import '../navigation/place_link.dart';
 import '../../domain/models/map_place.dart';
 import '../../domain/models/availability_alert.dart';
 import '../../domain/usecases/get_user_profile.dart';
@@ -72,6 +73,38 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   MapViewport _viewport = const MapViewport(2.12, 41.38, 2.20, 41.42);
   Timer? _viewportTimer;
   int _vehicleRequest = 0;
+  int _placeLinkRequest = 0;
+
+  bool _receivePlaceLink(PlaceLink link) {
+    final route = ModalRoute.of(context);
+    if (!mounted || route?.isActive != true) return false;
+    unawaited(_openPlaceLink(link, route!));
+    return true;
+  }
+
+  Future<void> _openPlaceLink(PlaceLink link, ModalRoute<dynamic> mapRoute) async {
+    final request = ++_placeLinkRequest;
+    final api = ApiMapPlacesImpl(baseUrl: _effectiveBaseUrl);
+    String? error;
+    try {
+      final place = await api.getById(link.id, link.type.kind);
+      if (!mounted || request != _placeLinkRequest || !mapRoute.isActive) return;
+      final resolved = place == null ? null : PlaceLink.fromPlace(place);
+      if (place != null && resolved?.type == link.type && resolved?.id == link.id) {
+        Navigator.of(context).popUntil((route) => route == mapRoute);
+        unawaited(_showDetails(place));
+      } else {
+        error = 'El lugar del enlace ya no está disponible.';
+      }
+    } catch (_) {
+      error = 'No se pudo cargar el lugar del enlace. Inténtalo de nuevo.';
+    } finally {
+      api.dispose();
+    }
+    if (error != null && mounted && request == _placeLinkRequest && mapRoute.isActive) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
 
   Future<List<AvailabilityAlert>> _loadAvailabilityAlerts() async {
     final custom = widget.availabilityAlertsLoader;
@@ -184,6 +217,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     _bloc.addListener(_refresh);
     _loadActiveVehicle();
     AvailabilityAlertEvents.instance.addListener(_openPendingAlert);
+    placeLinks.attach(_receivePlaceLink);
     WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingAlert());
   }
 
@@ -251,6 +285,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
 
   @override
   void dispose() {
+    placeLinks.detach(_receivePlaceLink);
     AvailabilityAlertEvents.instance.removeListener(_openPendingAlert);
     mapRouteObserver.unsubscribe(this);
     _viewportTimer?.cancel();
