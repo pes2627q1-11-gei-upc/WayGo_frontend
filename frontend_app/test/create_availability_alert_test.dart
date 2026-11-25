@@ -98,26 +98,59 @@ void main() {
     });
   }
 
-  for (final code in [200, 201]) {
-    test('registra FID antes de alta y acepta $code', () async {
-      final paths = <String>[];
-      final client = MockClient((request) async {
-        paths.add(request.url.path);
-        expect(request.headers['Authorization'], 'Bearer access');
-        if (paths.length == 1) {
-          expect(jsonDecode(request.body), {'fid': 'real-fid'});
-          return http.Response('', 201);
-        }
-        expect(jsonDecode(request.body), {'kind': 'bike', 'point_id': station.id});
-        return http.Response(jsonEncode({
-          'id': 42, 'kind': 'bike', 'point_id': station.id, 'active': true,
-        }), code);
+  const chargingPoint = MapPlace(
+    id: 'charging_1',
+    name: 'Punto de carga',
+    position: LatLng(41.4, 2.1),
+    kind: PlaceKind.charger,
+    available: true,
+  );
+  for (final (place, kind) in [
+    (station, 'bike'),
+    (chargingPoint, 'charging'),
+  ]) {
+    for (final code in [200, 201]) {
+      test('registra FID antes de alta de tipo $kind y acepta $code', () async {
+        final paths = <String>[];
+        final client = MockClient((request) async {
+          paths.add(request.url.path);
+          expect(request.headers['Authorization'], 'Bearer access');
+          if (paths.length == 1) {
+            expect(jsonDecode(request.body), {'fid': 'real-fid'});
+            return http.Response('', 201);
+          }
+          expect(jsonDecode(request.body), {'kind': kind, 'point_id': place.id});
+          return http.Response(jsonEncode({
+            'id': 42, 'kind': kind, 'point_id': place.id, 'active': true,
+          }), code);
+        });
+        final api = ApiAvailabilityAlerts(baseUrl: Uri.parse('http://localhost:8080'),
+          accessToken: 'access', client: client, sessions: SessionStore(),
+          installationId: () async => 'real-fid');
+        expect(await api.create(place), code == 201);
+        expect(paths, ['/api/auth/fcm-installation/', '/api/v1/stations/availability-alerts/']);
       });
-      final api = ApiAvailabilityAlerts(baseUrl: Uri.parse('http://localhost:8080'),
-        accessToken: 'access', client: client, sessions: SessionStore(),
-        installationId: () async => 'real-fid');
-      expect(await api.create(station), code == 201);
-      expect(paths, ['/api/auth/fcm-installation/', '/api/v1/stations/availability-alerts/']);
+    }
+  }
+  for (final count in <int?>[3, null]) {
+    test('rechaza el alta de bicis con disponibilidad $count', () async {
+      final place = MapPlace(
+        id: station.id,
+        name: station.name,
+        position: station.position,
+        kind: PlaceKind.bikeStation,
+        availableBikes: count,
+      );
+      final api = ApiAvailabilityAlerts(
+        baseUrl: Uri.parse('http://localhost'),
+        accessToken: 'access',
+        installationId: () async => fail('No debe registrar ninguna instalación'),
+      );
+      addTearDown(api.dispose);
+      await expectLater(
+        api.create(place),
+        throwsA(isA<AvailabilityAlertException>()),
+      );
     });
   }
   for (final failureAt in [1, 2]) {

@@ -201,7 +201,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Notificaciones'), findsOneWidget);
-    expect(find.text('Todavía no tienes avisos de disponibilidad.'), findsOneWidget);
+    expect(find.text('Todavía no tienes avisos activos'), findsOneWidget);
   });
 
   testWidgets('campana, volver al mapa y ficha del aviso correcta', (tester) async {

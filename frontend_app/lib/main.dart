@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
@@ -17,7 +19,127 @@ import 'ui/navigation/password_reset_route.dart';
 import 'ui/navigation/place_link.dart';
 
 final _navigator = GlobalKey<NavigatorState>();
-final _messenger = GlobalKey<ScaffoldMessengerState>();
+OverlayEntry? _availabilityBanner;
+Timer? _availabilityBannerTimer;
+
+void _dismissAvailabilityBanner() {
+  _availabilityBannerTimer?.cancel();
+  _availabilityBannerTimer = null;
+  _availabilityBanner?.remove();
+  _availabilityBanner?.dispose();
+  _availabilityBanner = null;
+}
+
+void _showAvailabilityBanner({
+  String? title,
+  String? body,
+  required VoidCallback onViewStation,
+}) {
+  final overlay = _navigator.currentState?.overlay;
+  if (overlay == null || (title == null && body == null)) return;
+
+  _dismissAvailabilityBanner();
+  final banner = OverlayEntry(
+    builder: (context) => Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: SafeArea(
+        bottom: false,
+        minimum: const EdgeInsets.symmetric(horizontal: 16),
+        child: Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Material(
+                color: const Color(0xFFF7F9F6),
+                elevation: 6,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  side: const BorderSide(color: Color(0xFFBCD8AA)),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 8, 8, 8),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const CircleAvatar(
+                            backgroundColor: Color(0xFFEAF4E8),
+                            foregroundColor: Color(0xFF2B4E3E),
+                            child: Icon(Icons.notifications_active_outlined),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Semantics(
+                              liveRegion: true,
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (title != null)
+                                      Text(
+                                        title,
+                                        style: const TextStyle(
+                                          color: Color(0xFF2B4E3E),
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    if (body != null) Text(body),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Cerrar aviso',
+                            color: const Color(0xFF2B4E3E),
+                            onPressed: _dismissAvailabilityBanner,
+                            icon: const Icon(Icons.close),
+                          ),
+                        ],
+                      ),
+                      Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFF2B4E3E),
+                          ),
+                          onPressed: () {
+                            _dismissAvailabilityBanner();
+                            onViewStation();
+                          },
+                          child: const Text('Ver estación'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  overlay.insert(banner);
+  _availabilityBanner = banner;
+  _availabilityBannerTimer = Timer(
+    const Duration(seconds: 8),
+    _dismissAvailabilityBanner,
+  );
+}
+
+String? _notificationText(String? value) {
+  final text = value?.trim();
+  return text == null || text.isEmpty ? null : text;
+}
 
 Future<void> _listenForAvailabilityAlerts() async {
   try {
@@ -33,28 +155,14 @@ Future<void> _listenForAvailabilityAlerts() async {
       }
       final notification = message.notification;
       if (notification == null) return;
-      final text = [
-        notification.title,
-        notification.body,
-      ].whereType<String>().where((part) => part.trim().isNotEmpty).join('\n');
-      if (text.isEmpty) return;
-      _messenger.currentState?.showSnackBar(
-        SnackBar(
-          content: Text(text),
-          duration: const Duration(seconds: 8),
-          showCloseIcon: true,
-          action: SnackBarAction(
-            label: 'Ver estación',
-            onPressed: () {
-              if (SessionStore.instance.session != null) {
-                AvailabilityAlertEvents.instance.receive(
-                  message.data,
-                  open: true,
-                );
-              }
-            },
-          ),
-        ),
+      _showAvailabilityBanner(
+        title: _notificationText(notification.title),
+        body: _notificationText(notification.body),
+        onViewStation: () {
+          if (SessionStore.instance.session != null) {
+            AvailabilityAlertEvents.instance.receive(message.data, open: true);
+          }
+        },
       );
     });
     FirebaseMessaging.onMessageOpenedApp.listen((message) {
@@ -87,6 +195,7 @@ void main() {
   final backendBaseUrl = envUrl.isNotEmpty ? envUrl : defaultUrl;
 
   SessionStore.instance.addListener(() {
+    _dismissAvailabilityBanner();
     _navigator.currentState?.pushAndRemoveUntil(
       MaterialPageRoute(
         builder: (_) => HomeScreen(backendBaseUrl: Uri.parse(backendBaseUrl)),
@@ -111,7 +220,6 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: _navigator,
-      scaffoldMessengerKey: _messenger,
       navigatorObservers: [mapRouteObserver],
       onGenerateRoute: (settings) => settings.name == '/'
           ? MaterialPageRoute<void>(
