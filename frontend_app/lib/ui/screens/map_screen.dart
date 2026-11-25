@@ -23,6 +23,7 @@ import '../controllers/map_bloc.dart';
 import '../widgets/common/waygo_bottom_navigation_bar.dart';
 import '../widgets/common/vehicle_brand_logo.dart';
 import '../widgets/map_filters_sheet.dart';
+import '../widgets/map_place_marker.dart';
 import '../widgets/map_widgets.dart';
 import 'consultar_perfil.dart';
 import 'place_details_screen.dart';
@@ -62,6 +63,8 @@ class MapScreen extends StatefulWidget {
 }
 
 class _MapScreenState extends State<MapScreen> with RouteAware {
+  static const maxMapZoom = 18.0;
+
   late final MapBloc _bloc;
   late final MapPlaces _source;
   late final DeviceLocation _locationSource;
@@ -153,6 +156,11 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   void _onPositionChanged(MapCamera camera, bool hasGesture) {
     if (!hasGesture) return;
     _hasMapGesture = true;
+    updateViewport(camera);
+    _viewportTimer = Timer(const Duration(milliseconds: 650), _reload);
+  }
+
+  void updateViewport(MapCamera camera) {
     final bounds = camera.visibleBounds;
     _viewport = MapViewport(
       bounds.southWest.longitude,
@@ -161,7 +169,6 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       bounds.northEast.latitude,
     );
     _viewportTimer?.cancel();
-    _viewportTimer = Timer(const Duration(milliseconds: 650), _reload);
   }
 
   @override
@@ -272,14 +279,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       if (initial && _hasMapGesture) return;
       _bloc.clearSelection();
       _mapController.move(location, 15);
-      final bounds = _mapController.camera.visibleBounds;
-      _viewport = MapViewport(
-        bounds.southWest.longitude,
-        bounds.southWest.latitude,
-        bounds.northEast.longitude,
-        bounds.northEast.latitude,
-      );
-      _viewportTimer?.cancel();
+      updateViewport(_mapController.camera);
       _reload();
     } catch (error) {
       if (!mounted) return;
@@ -289,13 +289,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
       if (initial && !_hasMapGesture) {
-        final bounds = _mapController.camera.visibleBounds;
-        _viewport = MapViewport(
-          bounds.southWest.longitude,
-          bounds.southWest.latitude,
-          bounds.northEast.longitude,
-          bounds.northEast.latitude,
-        );
+        updateViewport(_mapController.camera);
         _reload();
       }
     } finally {
@@ -793,7 +787,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       initialCenter: const LatLng(41.3947, 2.1770),
       initialZoom: 13,
       minZoom: 11,
-      maxZoom: 18,
+      maxZoom: maxMapZoom,
       onTap: (_, _) => _bloc.clearSelection(),
       onPositionChanged: _onPositionChanged,
       onMapReady: () => _locate(initial: true),
@@ -803,45 +797,56 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
         userAgentPackageName: 'com.example.waygo',
       ),
-      MarkerLayer(
-        markers: [
-          for (final place in _bloc.places)
-            Marker(
-              point: place.position,
-              width: 52,
-              height: 52,
-              child: MapMarker(
-                place: place,
-                selected:
-                    _bloc.selectedPlace?.id == place.id &&
-                    _bloc.selectedPlace?.kind == place.kind,
-                onTap: () => _bloc.selectPlace(place),
-              ),
-            ),
-          if (_currentLocation case final location?)
-            Marker(
-              point: location,
-              width: 28,
-              height: 28,
-              child: Tooltip(
-                message: 'Mi ubicación',
-                child: Container(
-                  key: const ValueKey('current-location-marker'),
-                  decoration: BoxDecoration(
-                    color: Colors.blue,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 3),
-                    boxShadow: const [
-                      BoxShadow(color: Colors.black26, blurRadius: 6),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
+      MapPlaceMarker(
+        places: _bloc.places,
+        selectedPlace: _bloc.selectedPlace,
+        currentLocation: _currentLocation,
+        onPlaceTap: _bloc.selectPlace,
+        onClusterTap: openCluster,
       ),
     ],
   );
+
+  Future<void> openCluster(List<MapPlace> places, LatLngBounds bounds) async {
+    final camera = _mapController.camera;
+    if (camera.zoom < maxMapZoom) {
+      _hasMapGesture = true;
+      _mapController.fitCamera(
+        CameraFit.bounds(
+          bounds: bounds,
+          padding: const EdgeInsets.all(56),
+          minZoom: camera.clampZoom(camera.zoom + 1),
+          maxZoom: maxMapZoom,
+        ),
+      );
+      updateViewport(_mapController.camera);
+      _reload();
+      return;
+    }
+
+    final selected = await showModalBottomSheet<MapPlace>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: ListView.builder(
+          shrinkWrap: true,
+          itemCount: places.length,
+          itemBuilder: (context, index) {
+            final place = places[index];
+            return ListTile(
+              leading: Icon(
+                place.kind == PlaceKind.bikeStation
+                    ? Icons.pedal_bike
+                    : Icons.electric_bolt,
+              ),
+              title: Text(place.name),
+              onTap: () => Navigator.pop(context, place),
+            );
+          },
+        ),
+      ),
+    );
+    if (mounted && selected != null) await _bloc.selectPlace(selected);
+  }
 
   Widget _mapLabel(String text) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),

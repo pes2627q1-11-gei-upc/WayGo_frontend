@@ -58,6 +58,55 @@ class _ActiveVehicles implements Vehicles {
 }
 
 void main() {
+  testWidgets('agrupa puntos cercanos y recarga el área al tocar el grupo', (
+    tester,
+  ) async {
+    var requests = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          isGuest: true,
+          mapPlaces: _Response(() async {
+            requests++;
+            return const [
+              MapPlace(
+                id: 'nearby-bike',
+                name: 'Estación cercana',
+                position: LatLng(41.3947, 2.17675),
+                kind: PlaceKind.bikeStation,
+              ),
+              MapPlace(
+                id: 'nearby-charger',
+                name: 'Cargador cercano',
+                position: LatLng(41.3947, 2.17725),
+                kind: PlaceKind.charger,
+              ),
+            ];
+          }),
+          deviceLocation: _Location(() async => const LatLng(41.3947, 2.1770)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final group = find.byTooltip('2 puntos de movilidad');
+    final bike = find.byKey(const ValueKey('marker-nearby-bike'));
+    final charger = find.byKey(const ValueKey('marker-nearby-charger'));
+    expect(group, findsOneWidget);
+    expect(bike, findsNothing);
+    expect(charger, findsNothing);
+
+    await tester.tap(group);
+    await tester.pumpAndSettle();
+
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    expect(map.mapController!.camera.zoom, greaterThan(15));
+    expect(group, findsNothing);
+    expect(bike, findsOneWidget);
+    expect(charger, findsOneWidget);
+    expect(requests, 2);
+  });
+
   testWidgets('filtra los marcadores por tipo sin volver a consultar', (
     tester,
   ) async {
