@@ -16,6 +16,8 @@ class MapPlaceMarker extends StatelessWidget {
   });
 
   static const clusterRadius = 64.0;
+  static const clusterDetailZoom = 13.0;
+  static const overviewCellSize = 64.0;
   static const markerSize = 52.0;
 
   final List<MapPlace> places;
@@ -49,8 +51,10 @@ class MapPlaceMarker extends StatelessWidget {
               ),
             ),
           ),
-        if (camera.zoom >= (camera.maxZoom ?? double.infinity))
-          ...individualMarkers(camera)
+        if (camera.zoom < clusterDetailZoom)
+          ...overviewMarkers(camera)
+        else if (camera.zoom >= (camera.maxZoom ?? double.infinity))
+          for (final place in places) placeMarker(place)
         else
           for (final group in groupVisiblePlaces(camera))
             if (group.length == 1)
@@ -83,50 +87,8 @@ class MapPlaceMarker extends StatelessWidget {
     return groups.values.toList();
   }
 
-  Iterable<Marker> individualMarkers(MapCamera camera) sync* {
-    const spacing = markerSize + 4;
-    const inset = markerSize / 2;
-    final viewport = Offset.zero & camera.nonRotatedSize;
-    final slots = [
-      for (var y = inset; y <= viewport.height - inset; y += spacing)
-        for (var x = inset; x <= viewport.width - inset; x += spacing)
-          Offset(x, y),
-    ];
-    final occupied = <Offset>[];
-
-    bool isFree(Offset position) => occupied.every(
-      (other) => (position - other).distanceSquared >= spacing * spacing,
-    );
-
-    for (final place in places) {
-      final position = camera.latLngToScreenOffset(place.position);
-      if (!viewport.contains(position)) continue;
-
-      var displayPosition = position;
-      if (!isFree(position)) {
-        // Mueve el marcador al hueco más cercano dentro de la pantalla.
-        var bestDistance = double.infinity;
-        for (final slot in slots) {
-          final distance = (position - slot).distanceSquared;
-          if (distance < bestDistance && isFree(slot)) {
-            displayPosition = slot;
-            bestDistance = distance;
-          }
-        }
-      }
-      occupied.add(displayPosition);
-
-      yield placeMarker(
-        place,
-        position: displayPosition == position
-            ? place.position
-            : camera.screenOffsetToLatLng(displayPosition),
-      );
-    }
-  }
-
-  Marker placeMarker(MapPlace place, {LatLng? position}) => Marker(
-    point: position ?? place.position,
+  Marker placeMarker(MapPlace place) => Marker(
+    point: place.position,
     width: markerSize,
     height: markerSize,
     child: MapMarker(
@@ -137,13 +99,59 @@ class MapPlaceMarker extends StatelessWidget {
     ),
   );
 
+  LatLngBounds groupBounds(List<MapPlace> places) => LatLngBounds.fromPoints([
+    for (final place in places) place.position,
+  ]);
+
+  Iterable<Marker> overviewMarkers(MapCamera camera) sync* {
+    const gridZoom = clusterDetailZoom - 1;
+    final cells = <(int, int)>{};
+
+    // La cuadrícula pertenece al mapa, así que no cambia al mover la cámara.
+    for (final place in places) {
+      final pixel = camera.projectAtZoom(place.position, gridZoom);
+      final x = (pixel.dx / overviewCellSize).floor();
+      final y = (pixel.dy / overviewCellSize).floor();
+      if (!cells.add((x, y))) continue;
+
+      final center = camera.unprojectAtZoom(
+        Offset((x + 0.5) * overviewCellSize, (y + 0.5) * overviewCellSize),
+        gridZoom,
+      );
+      yield overviewMarker(center, ValueKey((x, y)));
+    }
+  }
+
+  Marker overviewMarker(LatLng center, Key key) => Marker(
+    key: key,
+    point: center,
+    width: 44,
+    height: 44,
+    child: Tooltip(
+      message: 'Acercar a esta zona',
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: () => onClusterTap(LatLngBounds(center, center)),
+          child: const Center(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: mapDarkGreen,
+                shape: BoxShape.circle,
+              ),
+              child: SizedBox.square(dimension: 10),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
   Marker clusterMarker(List<MapPlace> places) {
     const shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.all(Radius.circular(9)),
     );
-    final bounds = LatLngBounds.fromPoints([
-      for (final place in places) place.position,
-    ]);
     final bikeCount = places.where(
       (place) => place.kind == PlaceKind.bikeStation,
     ).length;
@@ -157,7 +165,7 @@ class MapPlaceMarker extends StatelessWidget {
         chargerCount == 1 ? '1 cargador' : '$chargerCount cargadores',
     ].join(' · ');
     return Marker(
-      point: bounds.center,
+      point: places.first.position,
       width: 54,
       height: 54,
       child: Tooltip(
@@ -168,14 +176,20 @@ class MapPlaceMarker extends StatelessWidget {
           shape: shape,
           child: InkWell(
             customBorder: shape,
-            onTap: () => onClusterTap(bounds),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (bikeCount > 0) clusterCount(Icons.pedal_bike, bikeCount),
-                if (chargerCount > 0)
-                  clusterCount(Icons.electric_bolt, chargerCount),
-              ],
+            onTap: () => onClusterTap(groupBounds(places)),
+            child: Padding(
+              padding: const EdgeInsets.all(4),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (bikeCount > 0) clusterCount(Icons.pedal_bike, bikeCount),
+                    if (chargerCount > 0)
+                      clusterCount(Icons.electric_bolt, chargerCount),
+                  ],
+                ),
+              ),
             ),
           ),
         ),
@@ -184,7 +198,7 @@ class MapPlaceMarker extends StatelessWidget {
   }
 
   Widget clusterCount(IconData icon, int count) => Row(
-    mainAxisAlignment: MainAxisAlignment.center,
+    mainAxisSize: MainAxisSize.min,
     children: [
       Icon(icon, size: 17, color: Colors.white),
       const SizedBox(width: 4),

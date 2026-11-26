@@ -824,14 +824,18 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     if (camera.zoom >= maxMapZoom) return;
 
     _hasMapGesture = true;
-    _mapController.fitCamera(
-      CameraFit.bounds(
-        bounds: bounds,
-        padding: const EdgeInsets.all(56),
-        minZoom: camera.clampZoom(camera.zoom + 1),
-        maxZoom: maxMapZoom,
-      ),
-    );
+    if (camera.zoom < MapPlaceMarker.clusterDetailZoom) {
+      _mapController.move(bounds.center, MapPlaceMarker.clusterDetailZoom);
+    } else {
+      _mapController.fitCamera(
+        CameraFit.bounds(
+          bounds: bounds,
+          padding: const EdgeInsets.all(56),
+          minZoom: camera.clampZoom(camera.zoom + 1),
+          maxZoom: maxMapZoom,
+        ),
+      );
+    }
     updateViewport(_mapController.camera);
     _reload();
   }
