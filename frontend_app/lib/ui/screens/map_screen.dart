@@ -178,6 +178,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       bounds.northEast.longitude,
       bounds.northEast.latitude,
     );
+    _bloc.viewport = _viewport;
     _viewportTimer?.cancel();
   }
 
@@ -603,14 +604,11 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         const SizedBox(width: 8),
         IconButton.filledTonal(
           tooltip: 'Filtros del mapa',
-          onPressed: openFilters,
+          onPressed: _bloc.supportsFilters ? openFilters : null,
           icon: const Icon(Icons.tune),
           style: IconButton.styleFrom(
             minimumSize: const Size(48, 48),
-            backgroundColor:
-                _bloc.selectedCurrentType != null ||
-                    _bloc.selectedSpeedCategory != null ||
-                    _bloc.useActiveVehicle
+            backgroundColor: _bloc.hasAdvancedFilters
                 ? _brightGreen.withValues(alpha: 0.15)
                 : Colors.white,
             foregroundColor: _darkGreen,
@@ -654,7 +652,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
           'DC Rápido',
           Icons.bolt,
           selected: _bloc.fastDcOnly,
-          onTap: _bloc.toggleFastDc,
+          onTap: _bloc.canUseFastDc ? _bloc.toggleFastDc : null,
         ),
       ],
     ),
@@ -665,9 +663,11 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       label,
       icon,
       selected: _bloc.isKindSelected(kind),
-      onTap: () {
-        _bloc.toggleKind(kind);
-      },
+      onTap: _bloc.useActiveVehicle && kind == PlaceKind.bikeStation
+          ? null
+          : () {
+              _bloc.toggleKind(kind);
+            },
     );
   }
 
@@ -675,7 +675,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     String label,
     IconData icon, {
     required bool selected,
-    required VoidCallback onTap,
+    required VoidCallback? onTap,
   }) {
     return Padding(
       padding: const EdgeInsets.only(right: 7),
@@ -683,9 +683,11 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         avatar: Icon(icon, size: 16, color: _darkGreen),
         label: Text(label, style: const TextStyle(fontSize: 11)),
         selected: selected,
-        onSelected: (value) {
-          onTap();
-        },
+        onSelected: _bloc.supportsFilters && onTap != null
+            ? (value) {
+                onTap();
+              }
+            : null,
         backgroundColor: Colors.white,
         selectedColor: _brightGreen.withValues(alpha: 0.15),
         showCheckmark: false,
@@ -695,7 +697,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   }
 
   String mapEmptyMessage(String unfilteredMessage) {
-    if (_bloc.loadedPlaces.isNotEmpty) {
+    if (_bloc.filters.isActive) {
       return 'No hay resultados con estos filtros.';
     }
     return unfilteredMessage;

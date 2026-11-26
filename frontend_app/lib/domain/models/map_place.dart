@@ -9,10 +9,7 @@ class MapPlace {
     this.address,
     required this.position,
     required this.kind,
-    this.currentType,
-    this.speedCategory,
     this.available,
-    this.hasAvailableBikes = false,
     this.bikeSystem,
     this.availableBikes,
     this.availabilityText,
@@ -27,10 +24,7 @@ class MapPlace {
   final String? address;
   final LatLng position;
   final PlaceKind kind;
-  final String? currentType;
-  final String? speedCategory;
   final bool? available;
-  final bool hasAvailableBikes;
   final String? bikeSystem;
   // Null si no se conoce el recuento completo del detalle.
   final int? availableBikes;
@@ -44,19 +38,6 @@ class MapPlace {
   final String? description;
   final List<String> details;
   final List<PlaceInfoSection> infoSections;
-
-  bool get hasAvailability {
-    if (kind == PlaceKind.charger) {
-      return available == true;
-    }
-    return hasAvailableBikes;
-  }
-
-  bool get isFastDc {
-    final hasDc = currentType == 'DC' || currentType == 'AC/DC';
-    final isFast = speedCategory == 'Fast' || speedCategory == 'Super-fast';
-    return kind == PlaceKind.charger && hasDc && isFast;
-  }
 }
 
 Uri googleMapsDirectionsUri(MapPlace place) =>
