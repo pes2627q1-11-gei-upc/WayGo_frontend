@@ -16,16 +16,17 @@ class MapPlaceMarker extends StatelessWidget {
   });
 
   static const clusterRadius = 64.0;
+  static const markerSize = 52.0;
 
   final List<MapPlace> places;
   final MapPlace? selectedPlace;
   final LatLng? currentLocation;
   final ValueChanged<MapPlace> onPlaceTap;
-  final void Function(List<MapPlace> places, LatLngBounds bounds) onClusterTap;
+  final ValueChanged<LatLngBounds> onClusterTap;
 
   @override
   Widget build(BuildContext context) {
-    final groups = groupVisiblePlaces(MapCamera.of(context));
+    final camera = MapCamera.of(context);
     return MarkerLayer(
       markers: [
         if (currentLocation case final location?)
@@ -48,11 +49,14 @@ class MapPlaceMarker extends StatelessWidget {
               ),
             ),
           ),
-        for (final group in groups)
-          if (group.length == 1)
-            placeMarker(group.single)
-          else
-            clusterMarker(group),
+        if (camera.zoom >= (camera.maxZoom ?? double.infinity))
+          ...individualMarkers(camera)
+        else
+          for (final group in groupVisiblePlaces(camera))
+            if (group.length == 1)
+              placeMarker(group.single)
+            else
+              clusterMarker(group),
       ],
     );
   }
@@ -79,10 +83,52 @@ class MapPlaceMarker extends StatelessWidget {
     return groups.values.toList();
   }
 
-  Marker placeMarker(MapPlace place) => Marker(
-    point: place.position,
-    width: 52,
-    height: 52,
+  Iterable<Marker> individualMarkers(MapCamera camera) sync* {
+    const spacing = markerSize + 4;
+    const inset = markerSize / 2;
+    final viewport = Offset.zero & camera.nonRotatedSize;
+    final slots = [
+      for (var y = inset; y <= viewport.height - inset; y += spacing)
+        for (var x = inset; x <= viewport.width - inset; x += spacing)
+          Offset(x, y),
+    ];
+    final occupied = <Offset>[];
+
+    bool isFree(Offset position) => occupied.every(
+      (other) => (position - other).distanceSquared >= spacing * spacing,
+    );
+
+    for (final place in places) {
+      final position = camera.latLngToScreenOffset(place.position);
+      if (!viewport.contains(position)) continue;
+
+      var displayPosition = position;
+      if (!isFree(position)) {
+        // Mueve el marcador al hueco más cercano dentro de la pantalla.
+        var bestDistance = double.infinity;
+        for (final slot in slots) {
+          final distance = (position - slot).distanceSquared;
+          if (distance < bestDistance && isFree(slot)) {
+            displayPosition = slot;
+            bestDistance = distance;
+          }
+        }
+      }
+      occupied.add(displayPosition);
+
+      yield placeMarker(
+        place,
+        position: displayPosition == position
+            ? place.position
+            : camera.screenOffsetToLatLng(displayPosition),
+      );
+    }
+  }
+
+  Marker placeMarker(MapPlace place, {LatLng? position}) => Marker(
+    point: position ?? place.position,
+    width: markerSize,
+    height: markerSize,
     child: MapMarker(
       place: place,
       selected:
@@ -92,6 +138,9 @@ class MapPlaceMarker extends StatelessWidget {
   );
 
   Marker clusterMarker(List<MapPlace> places) {
+    const shape = RoundedRectangleBorder(
+      borderRadius: BorderRadius.all(Radius.circular(9)),
+    );
     final bounds = LatLngBounds.fromPoints([
       for (final place in places) place.position,
     ]);
@@ -116,10 +165,10 @@ class MapPlaceMarker extends StatelessWidget {
         child: Material(
           color: mapDarkGreen,
           elevation: 4,
-          shape: mapMarkerShape,
+          shape: shape,
           child: InkWell(
-            customBorder: mapMarkerShape,
-            onTap: () => onClusterTap(places, bounds),
+            customBorder: shape,
+            onTap: () => onClusterTap(bounds),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
