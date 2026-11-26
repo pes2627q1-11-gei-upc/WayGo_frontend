@@ -505,12 +505,14 @@ class MapFiltersSheetState extends State<MapFiltersSheet> {
               hasChanges = true;
             },
             validator: (value) {
-              if (!enabled || value == null || value.trim().isEmpty)
+              if (!enabled || value == null || value.trim().isEmpty) {
                 return null;
+              }
               final number = readNumber(value, wholeNumbers);
               if (number == null || !number.isFinite || number < 0) {
-                if (wholeNumbers)
+                if (wholeNumbers) {
                   return 'Introduce un entero mayor o igual que 0.';
+                }
                 return 'Introduce un número mayor o igual que 0.';
               }
               return null;
