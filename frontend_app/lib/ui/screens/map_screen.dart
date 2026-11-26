@@ -24,6 +24,7 @@ import '../controllers/map_bloc.dart';
 import '../widgets/common/waygo_bottom_navigation_bar.dart';
 import '../widgets/common/vehicle_brand_logo.dart';
 import '../widgets/map_filters_sheet.dart';
+import '../widgets/map_place_marker.dart';
 import '../widgets/map_widgets.dart';
 import 'consultar_perfil.dart';
 import 'place_details_screen.dart';
@@ -63,6 +64,8 @@ class MapScreen extends StatefulWidget {
 }
 
 class _MapScreenState extends State<MapScreen> with RouteAware {
+  static const maxMapZoom = 18.0;
+
   late final MapBloc _bloc;
   late final MapPlaces _source;
   late final DeviceLocation _locationSource;
@@ -110,7 +113,8 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     final custom = widget.availabilityAlertsLoader;
     if (custom != null) return custom();
     final api = ApiAvailabilityAlerts(
-      baseUrl: _effectiveBaseUrl, accessToken: widget.accessToken ?? '',
+      baseUrl: _effectiveBaseUrl,
+      accessToken: widget.accessToken ?? '',
       isGuest: widget.isGuest,
     );
     try {
@@ -137,8 +141,10 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     final alerts = await _loadAvailabilityAlerts();
     for (final alert in alerts) {
       final reference = alert.reference;
-      if (reference != null && reference.pointId == place.id &&
-          reference.kind == (place.kind == PlaceKind.bikeStation ? 'bike' : 'charging')) {
+      if (reference != null &&
+          reference.pointId == place.id &&
+          reference.kind ==
+              (place.kind == PlaceKind.bikeStation ? 'bike' : 'charging')) {
         await _deleteAvailabilityAlert(reference);
         return;
       }
@@ -146,7 +152,9 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   }
 
   void _openPendingAlert() {
-    if (!mounted || widget.isGuest || widget.accessToken?.isNotEmpty != true ||
+    if (!mounted ||
+        widget.isGuest ||
+        widget.accessToken?.isNotEmpty != true ||
         _openingAlertStation) {
       return;
     }
@@ -162,15 +170,20 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     final session = SessionStore.instance.session;
     final api = ApiMapPlacesImpl(baseUrl: _effectiveBaseUrl);
     try {
-      final station = await api.getById(alert.pointId,
-        alert.kind == 'bike' ? PlaceKind.bikeStation : PlaceKind.charger);
+      final station = await api.getById(
+        alert.pointId,
+        alert.kind == 'bike' ? PlaceKind.bikeStation : PlaceKind.charger,
+      );
       if (!mounted || SessionStore.instance.session != session) return;
       if (station == null) throw StateError('Estación no disponible');
       await _showDetails(station);
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No se pudo abrir la estación. Inténtalo de nuevo.')));
+          const SnackBar(
+            content: Text('No se pudo abrir la estación. Inténtalo de nuevo.'),
+          ),
+        );
       }
     } finally {
       api.dispose();
@@ -186,6 +199,11 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   void _onPositionChanged(MapCamera camera, bool hasGesture) {
     if (!hasGesture) return;
     _hasMapGesture = true;
+    updateViewport(camera);
+    _viewportTimer = Timer(const Duration(milliseconds: 650), _reload);
+  }
+
+  void updateViewport(MapCamera camera) {
     final bounds = camera.visibleBounds;
     _viewport = MapViewport(
       bounds.southWest.longitude,
@@ -194,7 +212,6 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       bounds.northEast.latitude,
     );
     _viewportTimer?.cancel();
-    _viewportTimer = Timer(const Duration(milliseconds: 650), _reload);
   }
 
   @override
@@ -307,14 +324,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       if (initial && _hasMapGesture) return;
       _bloc.clearSelection();
       _mapController.move(location, 15);
-      final bounds = _mapController.camera.visibleBounds;
-      _viewport = MapViewport(
-        bounds.southWest.longitude,
-        bounds.southWest.latitude,
-        bounds.northEast.longitude,
-        bounds.northEast.latitude,
-      );
-      _viewportTimer?.cancel();
+      updateViewport(_mapController.camera);
       _reload();
     } catch (error) {
       if (!mounted) return;
@@ -324,13 +334,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
       if (initial && !_hasMapGesture) {
-        final bounds = _mapController.camera.visibleBounds;
-        _viewport = MapViewport(
-          bounds.southWest.longitude,
-          bounds.southWest.latitude,
-          bounds.northEast.longitude,
-          bounds.northEast.latitude,
-        );
+        updateViewport(_mapController.camera);
         _reload();
       }
     } finally {
@@ -589,12 +593,14 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
           icon: const Icon(Icons.notifications_none, color: _darkGreen),
           onPressed: () => Navigator.push<void>(
             context,
-            MaterialPageRoute(builder: (_) => NotificationsScreen(
-              loadAlerts: _loadAvailabilityAlerts,
-              onViewReference: _openAlertStation,
-              onDeleteAlert: _deleteAvailabilityAlert,
-              onViewStation: _showDetails,
-            )),
+            MaterialPageRoute(
+              builder: (_) => NotificationsScreen(
+                loadAlerts: _loadAvailabilityAlerts,
+                onViewReference: _openAlertStation,
+                onDeleteAlert: _deleteAvailabilityAlert,
+                onViewStation: _showDetails,
+              ),
+            ),
           ),
         ),
       ],
@@ -828,7 +834,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       initialCenter: const LatLng(41.3947, 2.1770),
       initialZoom: 13,
       minZoom: 11,
-      maxZoom: 18,
+      maxZoom: maxMapZoom,
       onTap: (_, _) => _bloc.clearSelection(),
       onPositionChanged: _onPositionChanged,
       onMapReady: () => _locate(initial: true),
@@ -838,45 +844,36 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
         userAgentPackageName: 'com.example.waygo',
       ),
-      MarkerLayer(
-        markers: [
-          for (final place in _bloc.places)
-            Marker(
-              point: place.position,
-              width: 52,
-              height: 52,
-              child: MapMarker(
-                place: place,
-                selected:
-                    _bloc.selectedPlace?.id == place.id &&
-                    _bloc.selectedPlace?.kind == place.kind,
-                onTap: () => _bloc.selectPlace(place),
-              ),
-            ),
-          if (_currentLocation case final location?)
-            Marker(
-              point: location,
-              width: 28,
-              height: 28,
-              child: Tooltip(
-                message: 'Mi ubicación',
-                child: Container(
-                  key: const ValueKey('current-location-marker'),
-                  decoration: BoxDecoration(
-                    color: Colors.blue,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 3),
-                    boxShadow: const [
-                      BoxShadow(color: Colors.black26, blurRadius: 6),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
+      MapPlaceMarker(
+        places: _bloc.places,
+        selectedPlace: _bloc.selectedPlace,
+        currentLocation: _currentLocation,
+        onPlaceTap: _bloc.selectPlace,
+        onClusterTap: openCluster,
       ),
     ],
   );
+
+  void openCluster(LatLngBounds bounds) {
+    final camera = _mapController.camera;
+    if (camera.zoom >= maxMapZoom) return;
+
+    _hasMapGesture = true;
+    if (camera.zoom < MapPlaceMarker.clusterDetailZoom) {
+      _mapController.move(bounds.center, MapPlaceMarker.clusterDetailZoom);
+    } else {
+      _mapController.fitCamera(
+        CameraFit.bounds(
+          bounds: bounds,
+          padding: const EdgeInsets.all(56),
+          minZoom: camera.clampZoom(camera.zoom + 1),
+          maxZoom: maxMapZoom,
+        ),
+      );
+    }
+    updateViewport(_mapController.camera);
+    _reload();
+  }
 
   Widget _mapLabel(String text) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
@@ -893,15 +890,25 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       builder: (_) => PlaceDetailsScreen(
         place: place,
         demoData: _demoData,
-        loadAvailabilityAlertActive: widget.isGuest || _demoData ||
-            (widget.accessToken?.isNotEmpty != true && widget.availabilityAlertsLoader == null)
-          ? null : () async {
-              final alerts = await _loadAvailabilityAlerts();
-              return alerts.any((alert) =>
-                (alert.station?.id ?? alert.reference?.pointId) == place.id &&
-                (alert.station?.kind ?? (alert.reference?.kind == 'bike'
-                  ? PlaceKind.bikeStation : PlaceKind.charger)) == place.kind);
-            },
+        loadAvailabilityAlertActive:
+            widget.isGuest ||
+                _demoData ||
+                (widget.accessToken?.isNotEmpty != true &&
+                    widget.availabilityAlertsLoader == null)
+            ? null
+            : () async {
+                final alerts = await _loadAvailabilityAlerts();
+                return alerts.any(
+                  (alert) =>
+                      (alert.station?.id ?? alert.reference?.pointId) ==
+                          place.id &&
+                      (alert.station?.kind ??
+                              (alert.reference?.kind == 'bike'
+                                  ? PlaceKind.bikeStation
+                                  : PlaceKind.charger)) ==
+                          place.kind,
+                );
+              },
         deactivateAvailabilityAlert: () => _deleteStationAlert(place),
         createAvailabilityAlert: () async {
           if (_demoData) {

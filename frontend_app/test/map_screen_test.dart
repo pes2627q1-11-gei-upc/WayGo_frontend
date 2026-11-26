@@ -58,6 +58,72 @@ class _ActiveVehicles implements Vehicles {
 }
 
 void main() {
+  testWidgets('agrupa más puntos con un contador por tipo y permite acercarse', (
+    tester,
+  ) async {
+    var requests = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          isGuest: true,
+          mapPlaces: _Response(() async {
+            requests++;
+            return const [
+              MapPlace(
+                id: 'nearby-bike',
+                name: 'Estación cercana',
+                position: LatLng(41.3947, 2.1760),
+                kind: PlaceKind.bikeStation,
+              ),
+              MapPlace(
+                id: 'second-bike',
+                name: 'Segunda estación cercana',
+                position: LatLng(41.3947, 2.1780),
+                kind: PlaceKind.bikeStation,
+              ),
+              MapPlace(
+                id: 'nearby-charger',
+                name: 'Cargador cercano',
+                position: LatLng(41.3947, 2.1770),
+                kind: PlaceKind.charger,
+              ),
+            ];
+          }),
+          deviceLocation: _Location(() async => const LatLng(41.3947, 2.1770)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final group = find.byTooltip('2 estaciones de bicicletas · 1 cargador');
+    final bike = find.byKey(const ValueKey('marker-nearby-bike'));
+    final secondBike = find.byKey(const ValueKey('marker-second-bike'));
+    final charger = find.byKey(const ValueKey('marker-nearby-charger'));
+    expect(group, findsOneWidget);
+    expect(
+      find.descendant(of: group, matching: find.byIcon(Icons.pedal_bike)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: group, matching: find.byIcon(Icons.electric_bolt)),
+      findsOneWidget,
+    );
+    expect(bike, findsNothing);
+    expect(secondBike, findsNothing);
+    expect(charger, findsNothing);
+
+    await tester.tap(group);
+    await tester.pumpAndSettle();
+
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    expect(map.mapController!.camera.zoom, greaterThan(15));
+    expect(group, findsNothing);
+    expect(bike, findsOneWidget);
+    expect(secondBike, findsOneWidget);
+    expect(charger, findsOneWidget);
+    expect(requests, 2);
+  });
+
   testWidgets('filtra los marcadores por tipo sin volver a consultar', (
     tester,
   ) async {
@@ -72,7 +138,7 @@ void main() {
               MapPlace(
                 id: 'charger',
                 name: 'Cargador de prueba',
-                position: LatLng(41.3937, 2.1770),
+                position: LatLng(41.3917, 2.1770),
                 kind: PlaceKind.charger,
                 currentType: 'DC',
                 speedCategory: 'Fast',
@@ -81,7 +147,7 @@ void main() {
               MapPlace(
                 id: 'mixed',
                 name: 'Punto mixto ultrarrápido',
-                position: LatLng(41.3947, 2.1760),
+                position: LatLng(41.3947, 2.1735),
                 kind: PlaceKind.charger,
                 currentType: 'AC/DC',
                 speedCategory: 'Super-fast',
@@ -90,7 +156,7 @@ void main() {
               MapPlace(
                 id: 'ac',
                 name: 'Punto AC rápido',
-                position: LatLng(41.3947, 2.1780),
+                position: LatLng(41.3947, 2.1805),
                 kind: PlaceKind.charger,
                 currentType: 'AC',
                 speedCategory: 'Fast',
@@ -98,7 +164,7 @@ void main() {
               MapPlace(
                 id: 'semi',
                 name: 'Punto DC semirrápido',
-                position: LatLng(41.3927, 2.1770),
+                position: LatLng(41.3895, 2.1770),
                 kind: PlaceKind.charger,
                 currentType: 'DC',
                 speedCategory: 'Semi-fast',
@@ -113,7 +179,7 @@ void main() {
               MapPlace(
                 id: 'empty-bike',
                 name: 'Estación operativa sin bicis',
-                position: LatLng(41.3967, 2.1770),
+                position: LatLng(41.3980, 2.1770),
                 kind: PlaceKind.bikeStation,
                 available: true,
               ),
