@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 
 import '../../domain/adapters/map_places.dart';
+import '../../domain/models/map_filters.dart';
 import '../../domain/models/map_place.dart';
 import '../../domain/models/vehicle.dart';
 
@@ -16,51 +19,66 @@ class MapBloc extends ChangeNotifier {
   final Set<PlaceKind> selectedKinds = {};
   bool fastDcOnly = false;
   bool availableOnly = false;
-  String? selectedCurrentType;
-  String? selectedSpeedCategory;
+  ChargingMapFilters chargingFilters = const ChargingMapFilters();
+  BikeMapFilters bikeFilters = const BikeMapFilters();
   Vehicle? activeVehicle;
   bool useActiveVehicle = false;
-  List<MapPlace> loadedPlaces = const [];
   List<MapPlace> places = const [];
   MapLoadState mapState = MapLoadState.loading;
   MapPlace? selectedPlace;
   MapPlace? selectedDetails;
   PlaceDetailsState detailsState = PlaceDetailsState.idle;
 
-  int _mapRequest = 0;
-  int _detailsRequest = 0;
-  bool _disposed = false;
-  bool _hasLoaded = false;
+  int mapRequest = 0;
+  int detailsRequest = 0;
+  bool disposed = false;
+  bool hasLoaded = false;
+  MapViewport? viewport;
+
+  bool get supportsFilters {
+    return mapPlaces is FilteredMapPlaces;
+  }
+
+  bool get hasAdvancedFilters {
+    return chargingFilters.isActive || bikeFilters.isActive || useActiveVehicle;
+  }
+
+  bool get canUseFastDc {
+    return !useActiveVehicle || activeVehicle?.specs.supportsDc == true;
+  }
+
+  MapFilters get filters {
+    return MapFilters(
+      kinds: Set.unmodifiable(selectedKinds),
+      fastDcOnly: fastDcOnly,
+      availableOnly: availableOnly,
+      charging: chargingFilters,
+      bikes: bikeFilters,
+      vehicle: useActiveVehicle ? activeVehicle?.specs : null,
+    );
+  }
 
   bool isKindSelected(PlaceKind kind) {
     return selectedKinds.contains(kind);
   }
 
   void toggleKind(PlaceKind kind) {
+    if (useActiveVehicle && kind == PlaceKind.bikeStation) return;
     if (!selectedKinds.remove(kind)) {
       selectedKinds.add(kind);
     }
-    applyFilters();
+    reloadFilters();
   }
 
   void toggleFastDc() {
+    if (!canUseFastDc) return;
     fastDcOnly = !fastDcOnly;
-    applyFilters();
+    reloadFilters();
   }
 
   void toggleAvailable() {
     availableOnly = !availableOnly;
-    applyFilters();
-  }
-
-  void setCurrentType(String? currentType) {
-    selectedCurrentType = currentType;
-    applyFilters();
-  }
-
-  void setSpeedCategory(String? speedCategory) {
-    selectedSpeedCategory = speedCategory;
-    applyFilters();
+    reloadFilters();
   }
 
   bool get canUseActiveVehicle {
@@ -69,122 +87,105 @@ class MapBloc extends ChangeNotifier {
   }
 
   void setActiveVehicle(Vehicle? vehicle) {
+    final wasFilteringByVehicle = useActiveVehicle;
     activeVehicle = vehicle;
     if (!canUseActiveVehicle) {
       useActiveVehicle = false;
     }
-    applyFilters();
+    if (!canUseFastDc) fastDcOnly = false;
+    if (wasFilteringByVehicle) {
+      reloadFilters();
+    } else {
+      notifyIfActive();
+    }
   }
 
-  void setUseActiveVehicle(bool selected) {
-    useActiveVehicle = selected && canUseActiveVehicle;
-    applyFilters();
+  void setAdvancedFilters({
+    required ChargingMapFilters charging,
+    required BikeMapFilters bikes,
+    required bool withActiveVehicle,
+  }) {
+    chargingFilters = charging;
+    useActiveVehicle = withActiveVehicle && canUseActiveVehicle;
+    bikeFilters = useActiveVehicle ? const BikeMapFilters() : bikes;
+    if (useActiveVehicle) selectedKinds.remove(PlaceKind.bikeStation);
+    if (!canUseFastDc) fastDcOnly = false;
+    reloadFilters();
   }
 
-  bool matchesActiveVehicle(MapPlace place) {
-    if (!useActiveVehicle) return true;
-
-    final specs = activeVehicle?.specs;
-    if (specs == null || place.kind != PlaceKind.charger) return false;
-
-    final hasAc = place.currentType == 'AC' || place.currentType == 'AC/DC';
-    final hasDc = place.currentType == 'DC' || place.currentType == 'AC/DC';
-    return (hasAc && specs.supportsAc) || (hasDc && specs.supportsDc);
+  Future<List<MapConnector>> getChargerTypes() async {
+    final source = mapPlaces;
+    if (source is FilteredMapPlaces) {
+      return source.getChargerTypes();
+    }
+    return [];
   }
 
-  void applyFilters() {
-    updateVisiblePlaces();
-
-    final selected = selectedPlace;
-    if (selected != null && !matchesFilters(selected)) {
-      clearSelection();
+  void reloadFilters() {
+    final currentViewport = viewport;
+    if (currentViewport == null) {
+      notifyIfActive();
       return;
     }
-    _notify();
+    // Los marcadores anteriores pertenecen a otra selección de filtros.
+    places = const [];
+    hasLoaded = false;
+    ++detailsRequest;
+    selectedPlace = null;
+    selectedDetails = null;
+    detailsState = PlaceDetailsState.idle;
+    unawaited(loadPlaces(currentViewport));
   }
 
   void clearFilters() {
+    if (!filters.isActive) return;
     selectedKinds.clear();
     fastDcOnly = false;
     availableOnly = false;
-    selectedCurrentType = null;
-    selectedSpeedCategory = null;
+    chargingFilters = const ChargingMapFilters();
+    bikeFilters = const BikeMapFilters();
     useActiveVehicle = false;
-    applyFilters();
-  }
-
-  bool matchesFilters(MapPlace place) {
-    final matchesKind =
-        selectedKinds.isEmpty || selectedKinds.contains(place.kind);
-    final matchesFastDc = !fastDcOnly || place.isFastDc;
-    final matchesAvailability = !availableOnly || place.hasAvailability;
-    final matchesCurrent =
-        selectedCurrentType == null || place.currentType == selectedCurrentType;
-    final matchesSpeed =
-        selectedSpeedCategory == null ||
-        place.speedCategory == selectedSpeedCategory;
-    return matchesKind &&
-        matchesFastDc &&
-        matchesAvailability &&
-        matchesCurrent &&
-        matchesSpeed &&
-        matchesActiveVehicle(place);
-  }
-
-  void updateVisiblePlaces() {
-    final List<MapPlace> visiblePlaces = [];
-
-    for (final place in loadedPlaces) {
-      if (matchesFilters(place)) {
-        visiblePlaces.add(place);
-      }
-    }
-
-    places = visiblePlaces;
-
-    if (mapState == MapLoadState.loading || mapState == MapLoadState.error) {
-      return;
-    }
-
-    if (places.isEmpty) {
-      mapState = MapLoadState.empty;
-    } else {
-      mapState = MapLoadState.ready;
-    }
+    reloadFilters();
   }
 
   Future<void> loadPlaces(MapViewport viewport) async {
-    final request = ++_mapRequest;
+    this.viewport = viewport;
+    final request = ++mapRequest;
     // Conservamos los puntos y la ficha durante las actualizaciones del mapa.
-    if (!_hasLoaded) {
+    if (!hasLoaded) {
       mapState = MapLoadState.loading;
-      _notify();
+      notifyIfActive();
     }
 
     try {
-      final result = await mapPlaces.getPlaces(viewport);
-      if (_disposed || request != _mapRequest) return;
-      loadedPlaces = List.unmodifiable(result);
-      mapState = MapLoadState.ready;
-      updateVisiblePlaces();
+      final source = mapPlaces;
+      final List<MapPlace> result;
+      if (source is FilteredMapPlaces) {
+        result = await source.getPlaces(viewport, filters: filters);
+      } else {
+        result = await source.getPlaces(viewport);
+      }
+      if (disposed || request != mapRequest) return;
+      places = List.unmodifiable(result);
+      mapState = places.isEmpty ? MapLoadState.empty : MapLoadState.ready;
     } catch (_) {
-      if (_disposed || request != _mapRequest) return;
+      if (disposed || request != mapRequest) return;
       mapState = MapLoadState.error;
     }
-    _hasLoaded = true;
-    _notify();
+    hasLoaded = true;
+    notifyIfActive();
   }
 
   Future<void> selectPlace(MapPlace place) async {
-    final request = ++_detailsRequest;
+    final request = ++detailsRequest;
     selectedPlace = place;
     selectedDetails = null;
     detailsState = PlaceDetailsState.loading;
-    _notify();
+    notifyIfActive();
 
     try {
       final result = await mapPlaces.getPlace(place);
-      if (_disposed || request != _detailsRequest) return;
+      if (disposed || request != detailsRequest) return;
       // Nunca mostramos la ficha de otro marcador por una respuesta tardía.
       if (result == null ||
           result.id != place.id ||
@@ -195,10 +196,10 @@ class MapBloc extends ChangeNotifier {
         detailsState = PlaceDetailsState.ready;
       }
     } catch (_) {
-      if (_disposed || request != _detailsRequest) return;
+      if (disposed || request != detailsRequest) return;
       detailsState = PlaceDetailsState.error;
     }
-    _notify();
+    notifyIfActive();
   }
 
   Future<void> retryDetails() async {
@@ -207,20 +208,20 @@ class MapBloc extends ChangeNotifier {
   }
 
   void clearSelection() {
-    ++_detailsRequest;
+    ++detailsRequest;
     selectedPlace = null;
     selectedDetails = null;
     detailsState = PlaceDetailsState.idle;
-    _notify();
+    notifyIfActive();
   }
 
-  void _notify() {
-    if (!_disposed) notifyListeners();
+  void notifyIfActive() {
+    if (!disposed) notifyListeners();
   }
 
   @override
   void dispose() {
-    _disposed = true;
+    disposed = true;
     super.dispose();
   }
 }

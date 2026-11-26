@@ -4,10 +4,11 @@ import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
 import '../../domain/adapters/map_places.dart';
+import '../../domain/models/map_filters.dart';
 import '../../domain/models/map_place.dart';
 
 // Traduce el GeoJSON del backend a los datos que usa la pantalla.
-class ApiMapPlacesImpl implements MapPlaces {
+class ApiMapPlacesImpl implements FilteredMapPlaces {
   ApiMapPlacesImpl({required this.baseUrl, http.Client? client})
     : _client = client ?? http.Client(),
       _ownsClient = client == null;
@@ -16,28 +17,240 @@ class ApiMapPlacesImpl implements MapPlaces {
   final http.Client _client;
   final bool _ownsClient;
   static const _timeout = Duration(seconds: 12);
+  static const currentValues = {
+    MapCurrentType.ac: 'AC',
+    MapCurrentType.dc: 'DC',
+    MapCurrentType.mixed: 'AC/DC',
+  };
+  static const speedValues = {
+    MapChargeSpeed.semiFast: 'Semi-fast',
+    MapChargeSpeed.fast: 'Fast',
+    MapChargeSpeed.superFast: 'Super-fast',
+  };
+  static const pointStatusValues = {
+    MapPointStatus.open: 'OPEN',
+    MapPointStatus.closed: 'CLOSE',
+    MapPointStatus.unknown: 'UNKNOWN',
+  };
+  static const chargerStatusValues = {
+    MapChargerStatus.available: 'AVAILABLE',
+    MapChargerStatus.occupied: 'OCCUPIED',
+    MapChargerStatus.reserved: 'RESERVED',
+    MapChargerStatus.outOfOrder: 'OUT_OF_ORDER',
+    MapChargerStatus.unknown: 'UNKNOWN',
+  };
+  static const bikeSystemValues = {
+    MapBikeSystem.bicing: 'Bicing',
+    MapBikeSystem.ambici: 'AMBici',
+  };
 
   void dispose() {
     if (_ownsClient) _client.close();
   }
 
   @override
-  Future<List<MapPlace>> getPlaces(MapViewport viewport) async {
-    final responses = await Future.wait([
-      _getCollection('charging-points', PlaceKind.charger, viewport),
-      _getCollection('bike-stations', PlaceKind.bikeStation, viewport),
-    ]);
-    return [for (final group in responses) ...group];
+  Future<List<MapConnector>> getChargerTypes() async {
+    final uri = baseUrl.resolve('/api/v1/stations/charger-types/');
+    final response = await _client
+        .get(uri, headers: const {'Accept': 'application/json'})
+        .timeout(_timeout);
+    if (response.statusCode != 200) {
+      throw Exception('No se pudo cargar el catálogo de conectores.');
+    }
+
+    final rows = jsonDecode(response.body);
+    if (rows is! List) {
+      throw const FormatException('El catálogo de conectores no es válido.');
+    }
+    final connectors = <MapConnector>[];
+    for (final row in rows) {
+      if (row is! Map<String, dynamic>) {
+        throw const FormatException('El conector no es válido.');
+      }
+      final id = _string(row['charger_id']);
+      final name = _string(row['name']);
+      if (id == null || name == null) {
+        throw const FormatException(
+          'Falta el identificador o nombre del conector.',
+        );
+      }
+      connectors.add(MapConnector(id, name));
+    }
+    connectors.sort((first, second) {
+      return first.name.toLowerCase().compareTo(second.name.toLowerCase());
+    });
+    return connectors;
+  }
+
+  @override
+  Future<List<MapPlace>> getPlaces(
+    MapViewport viewport, {
+    MapFilters filters = const MapFilters(),
+  }) async {
+    final requests = <Future<List<MapPlace>>>[];
+    final allKinds = filters.kinds.isEmpty;
+    final includeChargers =
+        allKinds || filters.kinds.contains(PlaceKind.charger);
+    final includeBikes =
+        allKinds || filters.kinds.contains(PlaceKind.bikeStation);
+    final hasChargingFilters = filters.hasChargingFilters;
+    final hasBikeFilters = filters.bikes.isActive;
+
+    if (includeChargers && (!hasBikeFilters || hasChargingFilters)) {
+      final parameters = chargingParameters(filters);
+      if (parameters != null) {
+        requests.add(
+          _getCollection(
+            'charging-points',
+            PlaceKind.charger,
+            viewport,
+            parameters,
+          ),
+        );
+      }
+    }
+    if (includeBikes && (!hasChargingFilters || hasBikeFilters)) {
+      for (final parameters in bikeParameters(filters)) {
+        requests.add(
+          _getCollection(
+            'bike-stations',
+            PlaceKind.bikeStation,
+            viewport,
+            parameters,
+          ),
+        );
+      }
+    }
+    final responses = await Future.wait(requests);
+    final placesById = <String, MapPlace>{};
+    for (final group in responses) {
+      for (final place in group) {
+        final key = '${place.kind.name}:${place.id}';
+        placesById[key] = place;
+      }
+    }
+    return placesById.values.toList();
+  }
+
+  Map<String, Object>? chargingParameters(MapFilters filters) {
+    final charging = filters.charging;
+    final currents = MapCurrentType.values.toSet();
+    final speeds = MapChargeSpeed.values.toSet();
+    var chargerStatuses = charging.chargerStatuses;
+    final vehicle = filters.vehicle;
+
+    if (charging.currents.isNotEmpty) {
+      currents.retainAll(charging.currents);
+    }
+    if (charging.speeds.isNotEmpty) {
+      speeds.retainAll(charging.speeds);
+    }
+    if (filters.fastDcOnly) {
+      currents.retainAll({MapCurrentType.dc, MapCurrentType.mixed});
+      speeds.retainAll({MapChargeSpeed.fast, MapChargeSpeed.superFast});
+    }
+    if (vehicle != null) {
+      final vehicleCurrents = <MapCurrentType>{};
+      if (vehicle.supportsAc) {
+        vehicleCurrents.add(MapCurrentType.ac);
+      }
+      if (vehicle.supportsDc) {
+        vehicleCurrents.add(MapCurrentType.dc);
+      }
+      if (vehicleCurrents.isNotEmpty) {
+        vehicleCurrents.add(MapCurrentType.mixed);
+      }
+      currents.retainAll(vehicleCurrents);
+    }
+    if (currents.isEmpty || speeds.isEmpty) return null;
+    if (filters.availableOnly) {
+      if (chargerStatuses.isNotEmpty &&
+          !chargerStatuses.contains(MapChargerStatus.available)) {
+        return null;
+      }
+      chargerStatuses = {MapChargerStatus.available};
+    }
+
+    final parameters = <String, Object>{};
+    if (charging.currents.isNotEmpty ||
+        currents.length != currentValues.length) {
+      parameters['current_type'] = [
+        for (final value in currents) currentValues[value]!,
+      ];
+    }
+    if (charging.speeds.isNotEmpty || speeds.length != speedValues.length) {
+      parameters['speed_category'] = [
+        for (final value in speeds) speedValues[value]!,
+      ];
+    }
+    if (charging.pointStatuses.isNotEmpty) {
+      parameters['status'] = [
+        for (final value in charging.pointStatuses) pointStatusValues[value]!,
+      ];
+    }
+    if (charging.connectorIds.isNotEmpty) {
+      parameters['charger_type'] = charging.connectorIds.toList();
+    }
+    if (chargerStatuses.isNotEmpty) {
+      parameters['charger_status'] = [
+        for (final value in chargerStatuses) chargerStatusValues[value]!,
+      ];
+    }
+    if (charging.minPower != null) {
+      parameters['min_power'] = charging.minPower.toString();
+    }
+    if (charging.maxPrice != null) {
+      parameters['max_price'] = charging.maxPrice.toString();
+    }
+    return parameters;
+  }
+
+  List<Map<String, Object>> bikeParameters(MapFilters filters) {
+    final bikes = filters.bikes;
+    if (filters.availableOnly && bikes.operational == false) return [];
+
+    final parameters = <String, Object>{};
+    if (bikes.systems.isNotEmpty) {
+      parameters['system'] = [
+        for (final value in bikes.systems) bikeSystemValues[value]!,
+      ];
+    }
+    if (filters.availableOnly) {
+      parameters['operational'] = 'true';
+    } else if (bikes.operational != null) {
+      parameters['operational'] = bikes.operational.toString();
+    }
+    if (bikes.minElectricBikes != null) {
+      parameters['min_electric_bikes'] = bikes.minElectricBikes.toString();
+    }
+    if (bikes.minMechanicalBikes != null) {
+      parameters['min_mechanical_bikes'] = bikes.minMechanicalBikes.toString();
+    }
+    if (bikes.minSlots != null) {
+      parameters['min_slots'] = bikes.minSlots.toString();
+    }
+    if (!filters.availableOnly ||
+        (bikes.minElectricBikes ?? 0) > 0 ||
+        (bikes.minMechanicalBikes ?? 0) > 0) {
+      return [parameters];
+    }
+    // Las dos consultas hacen OR entre eléctricas y mecánicas. Ambas
+    // conservan el resto de criterios seleccionados.
+    return [
+      {...parameters, 'min_electric_bikes': '1'},
+      {...parameters, 'min_mechanical_bikes': '1'},
+    ];
   }
 
   Future<List<MapPlace>> _getCollection(
     String path,
     PlaceKind kind,
     MapViewport viewport,
+    Map<String, Object> parameters,
   ) async {
     final uri = baseUrl
         .resolve('/api/v1/stations/$path/')
-        .replace(queryParameters: {'in_bbox': viewport.bbox});
+        .replace(queryParameters: {'in_bbox': viewport.bbox, ...parameters});
     final response = await _client
         .get(uri, headers: const {'Accept': 'application/json'})
         .timeout(_timeout);
@@ -112,7 +325,6 @@ class ApiMapPlacesImpl implements MapPlaces {
     final speed = _string(properties['speed_category']);
     final status = properties['status'];
     final operational = properties['operational'];
-    final hasAvailableBikes = properties['has_available_bikes'] == true;
     final available = isCharger
         ? (status == 'OPEN'
               ? true
@@ -245,10 +457,7 @@ class ApiMapPlacesImpl implements MapPlaces {
       address: _string(properties['address']),
       position: LatLng(latitude, longitude),
       kind: kind,
-      currentType: current,
-      speedCategory: speed,
       available: available,
-      hasAvailableBikes: hasAvailableBikes,
       bikeSystem: isCharger ? null : _string(properties['system']),
       availableBikes: !isCharger && detail &&
               properties['available_electric_bikes'] is int &&
