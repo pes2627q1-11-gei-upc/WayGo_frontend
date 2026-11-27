@@ -65,7 +65,7 @@ void main() {
     final store = SessionStore(client: MockClient((_) async => http.Response('{}', 503)));
     await store.save(pair(jwt(-1)));
     await expectLater(store.restore(url), throwsException);
-    expect(store.session?.refresh, 'refresh');
+    expect(store.session, isNull);
     final retry = SessionStore(client: MockClient((_) async =>
       http.Response(jsonEncode({'access': jwt(3600)}), 200)));
     expect(await retry.restore(url), isNotNull);
@@ -86,6 +86,52 @@ void main() {
     await rejected;
     await logout;
     expect(await SessionStore().restore(url), isNull);
+  });
+
+  test('logout elimina solo esta instalación antes de invalidar la sesión', () async {
+    final requests = <String>[];
+    var unregistered = false;
+    final store = SessionStore(
+      unregisterNotifications: () async { unregistered = true; },
+      client: MockClient((request) async {
+        requests.add(request.url.path);
+        if (request.method == 'DELETE') {
+          expect(request.headers['Authorization'], startsWith('Bearer '));
+          expect(jsonDecode(request.body), {'fid': 'this-device'});
+          return http.Response('', 204);
+        }
+        expect(unregistered, isTrue);
+        return http.Response('', 204);
+      }),
+    );
+    await store.save(pair(jwt(3600)));
+    await store.rememberInstallation('this-device');
+    await store.logout(url, 'refresh', null);
+    expect(requests, ['/api/auth/fcm-installation/', '/api/auth/logout/']);
+    expect(store.session, isNull);
+    expect(store.acceptsNotificationOpen, isFalse);
+    expect(await const FlutterSecureStorage().read(key: 'waygo.notifications.fid'), isNull);
+  });
+
+  test('logout corta Firebase y cierra sesión aunque falle la eliminación remota', () async {
+    var unregistered = false;
+    var revoked = false;
+    final store = SessionStore(
+      unregisterNotifications: () async { unregistered = true; },
+      client: MockClient((request) async {
+        if (request.method == 'DELETE') throw http.ClientException('offline');
+        revoked = true;
+        return http.Response('', 204);
+      }),
+    );
+    await store.save(pair(jwt(3600)));
+    await store.rememberInstallation('this-device');
+    await store.logout(url, 'refresh', null);
+    expect(unregistered, isTrue);
+    expect(revoked, isTrue);
+    expect(store.session, isNull);
+    // Se conserva para reintentar la limpieza; nunca se borra el de otro móvil.
+    expect(await const FlutterSecureStorage().read(key: 'waygo.notifications.fid'), 'this-device');
   });
 
   test('unrelated authorization error does not refresh or clear', () async {

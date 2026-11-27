@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import '../../data/repositories/session_store.dart';
 import '../../domain/models/auth_session.dart';
 import 'home_screen.dart';
@@ -26,18 +26,7 @@ class _SessionGateState extends State<SessionGate> {
         return const Scaffold(body: Center(child: CircularProgressIndicator()));
       }
       if (snapshot.hasError) {
-        return Scaffold(body: Center(child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('No se pudo recuperar la sesión. Comprueba la conexión.'),
-            TextButton(
-              onPressed: () => setState(() {
-                _restoration = SessionStore.instance.restore(widget.baseUrl);
-              }),
-              child: const Text('Reintentar'),
-            ),
-          ],
-        )));
+        return HomeScreen(backendBaseUrl: widget.baseUrl);
       }
       final session = snapshot.data;
       return session == null

@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 import '../../domain/adapters/auth_login.dart';
 import '../../domain/usecases/get_user_profile.dart';
@@ -8,6 +8,9 @@ import '../widgets/common/waygo_bottom_navigation_bar.dart';
 import 'editar_perfil.dart';
 import 'home_screen.dart';
 import 'map_screen.dart';
+import 'vehicles_screen.dart';
+import 'favorites_screen.dart';
+import 'password_reset_screen.dart';
 
 class ConsultarPerfil extends StatefulWidget {
   const ConsultarPerfil({
@@ -162,9 +165,10 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                               ),
                             ),
                             child: IconButton(
+                              tooltip: 'Notificaciones',
                               onPressed: () {},
                               icon: const Icon(
-                                Icons.notifications_none,
+                                Icons.campaign_outlined,
                                 color: primaryGreen,
                                 size: 28,
                               ),
@@ -386,7 +390,23 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                         height: 72,
                         child: OutlinedButton(
                           onPressed: () {
-                            // Configurar seguridad
+                            if (widget.isGuest) return;
+                            Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => PasswordResetScreen(
+                                  baseUrl:
+                                      widget.backendBaseUrl ??
+                                      Uri.parse(
+                                        const String.fromEnvironment(
+                                          'WAYGO_API_BASE_URL',
+                                          defaultValue: 'http://localhost:8080',
+                                        ),
+                                      ),
+                                  initialEmail: profileBloc.profile?.email,
+                                ),
+                              ),
+                            );
                           },
                           style: OutlinedButton.styleFrom(
                             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -640,30 +660,72 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
       ),
       bottomNavigationBar: WayGoBottomNavigationBar(
         selectedIndex: 3,
-        onDestinationSelected: (index) {
-          if (index == 0) {
-            final effectiveBaseUrl =
-                widget.backendBaseUrl ??
-                Uri.parse(
-                  const String.fromEnvironment(
-                    'WAYGO_API_BASE_URL',
-                    defaultValue: 'http://localhost:8080',
-                  ),
-                );
-            Navigator.pushReplacement(
-              context,
-              MaterialPageRoute(
-                builder: (context) => MapScreen(
-                  accessToken: widget.accessToken,
-                  refreshToken: widget.refreshToken,
-                  baseUrl: effectiveBaseUrl,
-                  isGuest: widget.isGuest,
-                ),
-              ),
-            );
-          }
-        },
+        onDestinationSelected: _navigateFromProfile,
       ),
     );
+  }
+
+  void _navigateFromProfile(int index) {
+    if (index == 2) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => FavoritesScreen(
+            baseUrl:
+                widget.backendBaseUrl ?? Uri.parse('http://localhost:8080'),
+            accessToken: widget.accessToken,
+            isGuest: widget.isGuest,
+            onDestinationSelected: (destination) {
+              Navigator.pop(context);
+              _navigateFromProfile(destination);
+            },
+          ),
+        ),
+      );
+      return;
+    }
+
+    if (index == 1) {
+      final baseUrl =
+          widget.backendBaseUrl ??
+          Uri.parse(
+            const String.fromEnvironment(
+              'WAYGO_API_BASE_URL',
+              defaultValue: 'http://localhost:8080',
+            ),
+          );
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => VehiclesScreen(
+            baseUrl: baseUrl,
+            accessToken: widget.accessToken,
+            refreshToken: widget.refreshToken,
+            isGuest: widget.isGuest,
+          ),
+        ),
+      );
+    }
+    if (index == 0) {
+      final effectiveBaseUrl =
+          widget.backendBaseUrl ??
+          Uri.parse(
+            const String.fromEnvironment(
+              'WAYGO_API_BASE_URL',
+              defaultValue: 'http://localhost:8080',
+            ),
+          );
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (context) => MapScreen(
+            accessToken: widget.accessToken,
+            refreshToken: widget.refreshToken,
+            baseUrl: effectiveBaseUrl,
+            isGuest: widget.isGuest,
+          ),
+        ),
+      );
+    }
   }
 }

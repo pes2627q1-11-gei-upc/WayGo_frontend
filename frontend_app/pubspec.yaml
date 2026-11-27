@@ -30,7 +30,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  material_ui: ^1.11.0
+  flutter_svg: ^2.2.0
   google_sign_in: ^6.2.1 # O la versión estable más reciente
   flutter_secure_storage: ^11.2.0
   http: ^1.2.0           # Para realizar la petición POST a tu backend
@@ -50,8 +50,8 @@ dependencies:
   patrol: ^3.0.0
 
   # --- NUEVAS HERRAMIENTAS PARA CD Y NOTIFICACIONES ---
-  firebase_core: ^2.24.0
-  firebase_messaging: ^14.7.10
+  firebase_core: ^5.1.0
+  firebase_messaging: ^17.1.0
 
 
 dev_dependencies:

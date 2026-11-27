@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:waygo/domain/adapters/auth_login.dart';
 import 'package:waygo/domain/adapters/user_info_adp.dart';

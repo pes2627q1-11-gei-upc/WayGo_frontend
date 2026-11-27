@@ -1,4 +1,4 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 
 /// Barra común: cada pantalla indica su pestaña y decide adónde navegar.
 class WayGoBottomNavigationBar extends StatelessWidget {
@@ -8,7 +8,7 @@ class WayGoBottomNavigationBar extends StatelessWidget {
     required this.onDestinationSelected,
   });
 
-  // Orden de las pestañas: mapa, vehículos, preferidos y perfil.
+  // Orden de las pestañas: mapa, vehículos, favoritos y perfil.
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
 
@@ -28,7 +28,7 @@ class WayGoBottomNavigationBar extends StatelessWidget {
         ),
         NavigationDestination(
           icon: Icon(Icons.favorite_border),
-          label: 'Preferidos',
+          label: 'Favoritos',
         ),
         NavigationDestination(
           icon: Icon(Icons.person_outline),

@@ -1,4 +1,7 @@
 import 'dart:convert';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import '../../domain/models/availability_alert.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
@@ -7,18 +10,51 @@ import '../../domain/models/auth_session.dart';
 class SessionRejected implements Exception {}
 
 class SessionStore extends ChangeNotifier {
-  SessionStore({FlutterSecureStorage? storage, http.Client? client})
+  SessionStore({FlutterSecureStorage? storage, http.Client? client,
+    Future<void> Function()? unregisterNotifications})
       : _storage = storage ?? const FlutterSecureStorage(),
-        _client = client ?? http.Client();
+        _client = client ?? http.Client(),
+        _unregisterNotifications = unregisterNotifications ?? _unregisterFirebase;
   static final instance = SessionStore();
   final FlutterSecureStorage _storage;
   final http.Client _client;
   static const _key = 'waygo.auth.session';
+  static const _fidKey = 'waygo.notifications.fid';
+  final Future<void> Function() _unregisterNotifications;
+
+  static Future<void> _unregisterFirebase() async {
+    if (Firebase.apps.isNotEmpty) {
+      await FirebaseMessaging.instance.unregister().timeout(const Duration(seconds: 15));
+    }
+  }
+
+  Future<void> rememberInstallation(String fid) => _storage.write(key: _fidKey, value: fid);
+
+  Future<void> _removeInstallation(Uri baseUrl, String? token) async {
+    try {
+      final fid = await _storage.read(key: _fidKey);
+      if (fid != null && token?.isNotEmpty == true) {
+        final response = await _client.delete(baseUrl.resolve('/api/auth/fcm-installation/'),
+          headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
+          body: jsonEncode({'fid': fid}),
+        ).timeout(const Duration(seconds: 15));
+        if (response.statusCode == 204) await _storage.delete(key: _fidKey);
+      }
+    } catch (error) {
+      debugPrint('No se pudo desvincular la instalación del servidor: $error');
+    } finally {
+      // También corta la recepción si no hay red o la instalación es anterior
+      // a la persistencia del FID. No impide cerrar la sesión local.
+      try { await _unregisterNotifications(); }
+      catch (error) { debugPrint('No se pudo desregistrar Firebase: $error'); }
+    }
+  }
   AuthSession? session;
   int _generation = 0;
   Future<void> _writes = Future.value();
   Future<String>? _refreshing;
   bool _ended = false;
+  bool get acceptsNotificationOpen => !_ended;
   bool _loggingOut = false;
   Map<String, dynamic>? _rotatedDuringLogout;
 
@@ -35,6 +71,7 @@ class SessionStore extends ChangeNotifier {
       throw const FormatException('Sesión incompleta');
     }
     _generation++;
+    AvailabilityAlertEvents.instance.clear();
     _ended = false;
     session = value;
     await _write(jsonEncode(value.toJson()));
@@ -43,6 +80,7 @@ class SessionStore extends ChangeNotifier {
   Future<void> clear({bool rejected = false}) async {
     _generation++;
     _ended = true;
+    AvailabilityAlertEvents.instance.clear();
     session = null;
     _refreshing = null;
     await _write(null);
@@ -76,7 +114,13 @@ class SessionStore extends ChangeNotifier {
     try {
       await access(baseUrl);
       return session;
-    } on SessionRejected { return null; }
+    } on SessionRejected {
+      return null;
+    } catch (_) {
+      // A pending session must not authenticate requests until restoration succeeds.
+      session = null;
+      rethrow;
+    }
   }
 
   Future<String> access(Uri baseUrl, {bool force = false}) async {
@@ -155,6 +199,7 @@ class SessionStore extends ChangeNotifier {
     _rotatedDuringLogout = null;
     _generation++;
     _ended = true;
+    AvailabilityAlertEvents.instance.clear();
     session = null;
     _refreshing = null;
     await _write(null);
@@ -178,6 +223,7 @@ class SessionStore extends ChangeNotifier {
         }
       } catch (_) { /* Still attempt the existing invalidation endpoint. */ }
     }
+    await _removeInstallation(baseUrl, revokeAccess);
     await _client.post(baseUrl.resolve('/api/auth/logout/'),
       headers: {
         'Content-Type': 'application/json',

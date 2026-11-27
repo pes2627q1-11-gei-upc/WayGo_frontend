@@ -1,27 +1,41 @@
 import 'dart:async';
 
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/repositories/api_map_places_impl.dart';
+import '../../data/repositories/api_availability_alerts.dart';
+import '../../data/repositories/session_store.dart';
 import '../../data/repositories/demo_map_places_impl.dart';
 import '../../data/repositories/geolocator_device_location_impl.dart';
 import '../../data/repositories/user_info_impl.dart';
 import '../../domain/adapters/device_location.dart';
 import '../../domain/adapters/map_places.dart';
+import '../../domain/adapters/vehicles.dart';
+import '../navigation/map_route_observer.dart';
+import '../navigation/place_link.dart';
 import '../../domain/models/map_place.dart';
+import '../../domain/models/availability_alert.dart';
 import '../../domain/usecases/get_user_profile.dart';
 import '../../domain/usecases/update_user_profile.dart';
 import '../controllers/map_bloc.dart';
 import '../widgets/common/waygo_bottom_navigation_bar.dart';
+import '../widgets/common/vehicle_brand_logo.dart';
+import '../widgets/map_filters_sheet.dart';
+import '../widgets/map_place_marker.dart';
 import '../widgets/map_widgets.dart';
 import 'consultar_perfil.dart';
+import 'place_details_screen.dart';
+import 'availability_notifications_screen.dart';
+import 'favorites_screen.dart';
+import 'vehicles_screen.dart';
+import '../../data/repositories/api_vehicles_impl.dart';
+import '../../domain/models/vehicle.dart';
 
 const _darkGreen = Color(0xFF174C3A);
 const _brightGreen = Color(0xFF47AC3A);
-const _softGreen = Color(0xFFEAF4E8);
 
 class MapScreen extends StatefulWidget {
   const MapScreen({
@@ -31,6 +45,8 @@ class MapScreen extends StatefulWidget {
     this.baseUrl,
     this.mapPlaces,
     this.deviceLocation,
+    this.vehiclesSource,
+    this.availabilityAlertsLoader,
     this.isGuest = false,
   });
 
@@ -39,13 +55,17 @@ class MapScreen extends StatefulWidget {
   final Uri? baseUrl;
   final MapPlaces? mapPlaces;
   final DeviceLocation? deviceLocation;
+  final Vehicles? vehiclesSource;
+  final AvailabilityAlertsLoader? availabilityAlertsLoader;
   final bool isGuest;
 
   @override
   State<MapScreen> createState() => _MapScreenState();
 }
 
-class _MapScreenState extends State<MapScreen> {
+class _MapScreenState extends State<MapScreen> with RouteAware {
+  static const maxMapZoom = 18.0;
+
   late final MapBloc _bloc;
   late final MapPlaces _source;
   late final DeviceLocation _locationSource;
@@ -55,6 +75,122 @@ class _MapScreenState extends State<MapScreen> {
   bool _hasMapGesture = false;
   MapViewport _viewport = const MapViewport(2.12, 41.38, 2.20, 41.42);
   Timer? _viewportTimer;
+  int _vehicleRequest = 0;
+  int _placeLinkRequest = 0;
+
+  bool _receivePlaceLink(PlaceLink link) {
+    final route = ModalRoute.of(context);
+    if (!mounted || route?.isActive != true) return false;
+    unawaited(_openPlaceLink(link, route!));
+    return true;
+  }
+
+  Future<void> _openPlaceLink(PlaceLink link, ModalRoute<dynamic> mapRoute) async {
+    final request = ++_placeLinkRequest;
+    final api = ApiMapPlacesImpl(baseUrl: _effectiveBaseUrl);
+    String? error;
+    try {
+      final place = await api.getById(link.id, link.type.kind);
+      if (!mounted || request != _placeLinkRequest || !mapRoute.isActive) return;
+      final resolved = place == null ? null : PlaceLink.fromPlace(place);
+      if (place != null && resolved?.type == link.type && resolved?.id == link.id) {
+        Navigator.of(context).popUntil((route) => route == mapRoute);
+        unawaited(_showDetails(place));
+      } else {
+        error = 'El lugar del enlace ya no está disponible.';
+      }
+    } catch (_) {
+      error = 'No se pudo cargar el lugar del enlace. Inténtalo de nuevo.';
+    } finally {
+      api.dispose();
+    }
+    if (error != null && mounted && request == _placeLinkRequest && mapRoute.isActive) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(error)));
+    }
+  }
+
+  Future<List<AvailabilityAlert>> _loadAvailabilityAlerts() async {
+    final custom = widget.availabilityAlertsLoader;
+    if (custom != null) return custom();
+    final api = ApiAvailabilityAlerts(
+      baseUrl: _effectiveBaseUrl,
+      accessToken: widget.accessToken ?? '',
+      isGuest: widget.isGuest,
+    );
+    try {
+      return (await api.list()).map(AvailabilityAlert.pending).toList();
+    } finally {
+      api.dispose();
+    }
+  }
+
+  Future<void> _deleteAvailabilityAlert(PendingAvailabilityAlert alert) async {
+    final api = ApiAvailabilityAlerts(
+      baseUrl: _effectiveBaseUrl,
+      accessToken: widget.accessToken ?? '',
+      isGuest: widget.isGuest,
+    );
+    try {
+      await api.delete(alert.id);
+    } finally {
+      api.dispose();
+    }
+  }
+
+  Future<void> _deleteStationAlert(MapPlace place) async {
+    final alerts = await _loadAvailabilityAlerts();
+    for (final alert in alerts) {
+      final reference = alert.reference;
+      if (reference != null &&
+          reference.pointId == place.id &&
+          reference.kind ==
+              (place.kind == PlaceKind.bikeStation ? 'bike' : 'charging')) {
+        await _deleteAvailabilityAlert(reference);
+        return;
+      }
+    }
+  }
+
+  void _openPendingAlert() {
+    if (!mounted ||
+        widget.isGuest ||
+        widget.accessToken?.isNotEmpty != true ||
+        _openingAlertStation) {
+      return;
+    }
+    final alert = AvailabilityAlertEvents.instance.takePending();
+    if (alert != null) _openAlertStation(alert);
+  }
+
+  bool _openingAlertStation = false;
+
+  Future<void> _openAlertStation(PendingAvailabilityAlert alert) async {
+    if (_openingAlertStation) return;
+    _openingAlertStation = true;
+    final session = SessionStore.instance.session;
+    final api = ApiMapPlacesImpl(baseUrl: _effectiveBaseUrl);
+    try {
+      final station = await api.getById(
+        alert.pointId,
+        alert.kind == 'bike' ? PlaceKind.bikeStation : PlaceKind.charger,
+      );
+      if (!mounted || SessionStore.instance.session != session) return;
+      if (station == null) throw StateError('Estación no disponible');
+      await _showDetails(station);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No se pudo abrir la estación. Inténtalo de nuevo.'),
+          ),
+        );
+      }
+    } finally {
+      api.dispose();
+      _openingAlertStation = false;
+      if (mounted) _openPendingAlert();
+    }
+  }
 
   bool get _demoData => _source is DemoMapPlacesImpl;
 
@@ -63,6 +199,11 @@ class _MapScreenState extends State<MapScreen> {
   void _onPositionChanged(MapCamera camera, bool hasGesture) {
     if (!hasGesture) return;
     _hasMapGesture = true;
+    updateViewport(camera);
+    _viewportTimer = Timer(const Duration(milliseconds: 650), _reload);
+  }
+
+  void updateViewport(MapCamera camera) {
     final bounds = camera.visibleBounds;
     _viewport = MapViewport(
       bounds.southWest.longitude,
@@ -70,8 +211,8 @@ class _MapScreenState extends State<MapScreen> {
       bounds.northEast.longitude,
       bounds.northEast.latitude,
     );
+    _bloc.viewport = _viewport;
     _viewportTimer?.cancel();
-    _viewportTimer = Timer(const Duration(milliseconds: 650), _reload);
   }
 
   @override
@@ -92,6 +233,68 @@ class _MapScreenState extends State<MapScreen> {
     _locationSource = widget.deviceLocation ?? GeolocatorDeviceLocationImpl();
     _bloc = MapBloc(_source);
     _bloc.addListener(_refresh);
+    _loadActiveVehicle();
+    AvailabilityAlertEvents.instance.addListener(_openPendingAlert);
+    placeLinks.attach(_receivePlaceLink);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingAlert());
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute<dynamic>) {
+      mapRouteObserver.subscribe(this, route);
+    }
+  }
+
+  @override
+  void didPopNext() {
+    // También se ejecuta si Perfil se ha reemplazado por Vehículos.
+    _loadActiveVehicle();
+  }
+
+  Uri get _effectiveBaseUrl =>
+      widget.baseUrl ??
+      Uri.parse(
+        const String.fromEnvironment(
+          'WAYGO_API_BASE_URL',
+          defaultValue: 'http://localhost:8080',
+        ),
+      );
+
+  Future<void> _loadActiveVehicle() async {
+    if (widget.isGuest ||
+        (widget.vehiclesSource == null &&
+            widget.accessToken?.isNotEmpty != true)) {
+      return;
+    }
+    final request = ++_vehicleRequest;
+    final source =
+        widget.vehiclesSource ??
+        ApiVehiclesImpl(
+          baseUrl: _effectiveBaseUrl,
+          accessToken: widget.accessToken ?? '',
+        );
+    try {
+      final vehicles = await source.list();
+      Vehicle? selected;
+      for (final vehicle in vehicles) {
+        if (vehicle.active) {
+          selected = vehicle;
+          break;
+        }
+      }
+      if (mounted && request == _vehicleRequest) {
+        _bloc.setActiveVehicle(selected);
+      }
+    } catch (_) {
+      // Un fallo de vehículos no impide utilizar el mapa.
+    } finally {
+      if (widget.vehiclesSource == null && source is ApiVehiclesImpl) {
+        source.dispose();
+      }
+    }
   }
 
   void _refresh() {
@@ -100,6 +303,9 @@ class _MapScreenState extends State<MapScreen> {
 
   @override
   void dispose() {
+    placeLinks.detach(_receivePlaceLink);
+    AvailabilityAlertEvents.instance.removeListener(_openPendingAlert);
+    mapRouteObserver.unsubscribe(this);
     _viewportTimer?.cancel();
     _bloc.removeListener(_refresh);
     _bloc.dispose();
@@ -119,14 +325,7 @@ class _MapScreenState extends State<MapScreen> {
       if (initial && _hasMapGesture) return;
       _bloc.clearSelection();
       _mapController.move(location, 15);
-      final bounds = _mapController.camera.visibleBounds;
-      _viewport = MapViewport(
-        bounds.southWest.longitude,
-        bounds.southWest.latitude,
-        bounds.northEast.longitude,
-        bounds.northEast.latitude,
-      );
-      _viewportTimer?.cancel();
+      updateViewport(_mapController.camera);
       _reload();
     } catch (error) {
       if (!mounted) return;
@@ -136,13 +335,7 @@ class _MapScreenState extends State<MapScreen> {
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
       if (initial && !_hasMapGesture) {
-        final bounds = _mapController.camera.visibleBounds;
-        _viewport = MapViewport(
-          bounds.southWest.longitude,
-          bounds.southWest.latitude,
-          bounds.northEast.longitude,
-          bounds.northEast.latitude,
-        );
+        updateViewport(_mapController.camera);
         _reload();
       }
     } finally {
@@ -195,7 +388,9 @@ class _MapScreenState extends State<MapScreen> {
                           child: Padding(
                             padding: const EdgeInsets.all(12),
                             child: Text(
-                              'No hay estaciones ni puntos de carga en esta zona.',
+                              mapEmptyMessage(
+                                'No hay estaciones ni puntos de carga en esta zona.',
+                              ),
                               textAlign: TextAlign.center,
                             ),
                           ),
@@ -299,46 +494,80 @@ class _MapScreenState extends State<MapScreen> {
       ),
       bottomNavigationBar: WayGoBottomNavigationBar(
         selectedIndex: 0,
-        onDestinationSelected: (index) {
-          if (index == 3) {
-            final effectiveBaseUrl =
-                widget.baseUrl ??
-                Uri.parse(
-                  const String.fromEnvironment(
-                    'WAYGO_API_BASE_URL',
-                    defaultValue: 'http://localhost:8080',
-                  ),
-                );
-            final userInfo = UserInfoImpl(baseUrl: effectiveBaseUrl);
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (context) => ConsultarPerfil(
-                  getUserProfile: GetUserProfile(userInfo),
-                  updateUserProfile: UpdateUserProfile(userInfo),
-                  accessToken: widget.accessToken,
-                  refreshToken: widget.refreshToken,
-                  backendBaseUrl: effectiveBaseUrl,
-                  isGuest: widget.isGuest,
-                ),
-              ),
-            );
-          }
-        },
+        onDestinationSelected: _navigateFromMap,
       ),
     );
+  }
+
+  Future<void> _navigateFromMap(int index) async {
+    if (index == 2) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => FavoritesScreen(
+            baseUrl: _effectiveBaseUrl,
+            accessToken: widget.accessToken,
+            isGuest: widget.isGuest,
+            onDestinationSelected: (destination) {
+              Navigator.pop(context);
+              _navigateFromMap(destination);
+            },
+          ),
+        ),
+      );
+      return;
+    }
+    if (index == 1) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => VehiclesScreen(
+            baseUrl: _effectiveBaseUrl,
+            accessToken: widget.accessToken,
+            refreshToken: widget.refreshToken,
+            isGuest: widget.isGuest,
+          ),
+        ),
+      );
+    }
+    if (!mounted) return;
+    if (index == 3) {
+      final effectiveBaseUrl =
+          widget.baseUrl ??
+          Uri.parse(
+            const String.fromEnvironment(
+              'WAYGO_API_BASE_URL',
+              defaultValue: 'http://localhost:8080',
+            ),
+          );
+      final userInfo = UserInfoImpl(baseUrl: effectiveBaseUrl);
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => ConsultarPerfil(
+            getUserProfile: GetUserProfile(userInfo),
+            updateUserProfile: UpdateUserProfile(userInfo),
+            accessToken: widget.accessToken,
+            refreshToken: widget.refreshToken,
+            backendBaseUrl: effectiveBaseUrl,
+            isGuest: widget.isGuest,
+          ),
+        ),
+      );
+    }
   }
 
   Widget _header() => Padding(
     padding: const EdgeInsets.fromLTRB(18, 10, 12, 4),
     child: Row(
       children: [
-        const CircleAvatar(
-          backgroundColor: _softGreen,
-          child: Icon(Icons.directions_car_outlined, color: _darkGreen),
+        VehicleBrandLogo(
+          imageUrl: _bloc.activeVehicle?.imageUrl,
+          brand: _bloc.activeVehicle?.brand,
+          size: 40,
         ),
         const SizedBox(width: 10),
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -347,7 +576,10 @@ class _MapScreenState extends State<MapScreen> {
                 style: TextStyle(fontSize: 11, color: Colors.black54),
               ),
               Text(
-                'Tesla Model 3',
+                _bloc.activeVehicle?.name ??
+                    (widget.isGuest
+                        ? 'Modo invitado'
+                        : 'Sin vehículo seleccionado'),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
@@ -357,16 +589,20 @@ class _MapScreenState extends State<MapScreen> {
             ],
           ),
         ),
-        const Chip(
-          label: Text('CCS2', style: TextStyle(fontSize: 11)),
-          backgroundColor: _softGreen,
-          side: BorderSide.none,
-          visualDensity: VisualDensity.compact,
-        ),
         IconButton(
-          tooltip: 'Notificaciones (pendiente)',
+          tooltip: 'Notificaciones',
           icon: const Icon(Icons.notifications_none, color: _darkGreen),
-          onPressed: () {},
+          onPressed: () => Navigator.push<void>(
+            context,
+            MaterialPageRoute(
+              builder: (_) => NotificationsScreen(
+                loadAlerts: _loadAvailabilityAlerts,
+                onViewReference: _openAlertStation,
+                onDeleteAlert: _deleteAvailabilityAlert,
+                onViewStation: _showDetails,
+              ),
+            ),
+          ),
         ),
       ],
     ),
@@ -402,12 +638,14 @@ class _MapScreenState extends State<MapScreen> {
         ),
         const SizedBox(width: 8),
         IconButton.filledTonal(
-          tooltip: 'Filtros (pendiente)',
-          onPressed: () {},
+          tooltip: 'Filtros del mapa',
+          onPressed: _bloc.supportsFilters ? openFilters : null,
           icon: const Icon(Icons.tune),
           style: IconButton.styleFrom(
             minimumSize: const Size(48, 48),
-            backgroundColor: Colors.white,
+            backgroundColor: _bloc.hasAdvancedFilters
+                ? _brightGreen.withValues(alpha: 0.15)
+                : Colors.white,
             foregroundColor: _darkGreen,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(14),
@@ -419,29 +657,86 @@ class _MapScreenState extends State<MapScreen> {
     ),
   );
 
+  void openFilters() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.white,
+      showDragHandle: true,
+      useSafeArea: true,
+      isScrollControlled: true,
+      builder: (context) {
+        return MapFiltersSheet(bloc: _bloc);
+      },
+    );
+  }
+
   Widget _quickFilters() => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
     child: Row(
       children: [
-        _filterChip('Cargadores', Icons.electric_bolt),
-        _filterChip('Bicicletas', Icons.pedal_bike),
-        _filterChip('Disponibles', Icons.check_circle_outline),
-        _filterChip('DC Rápido', Icons.bolt),
+        kindFilterChip('Cargadores', Icons.electric_bolt, PlaceKind.charger),
+        kindFilterChip('Bicicletas', Icons.pedal_bike, PlaceKind.bikeStation),
+        quickFilterChip(
+          'Disponibles',
+          Icons.check_circle_outline,
+          selected: _bloc.availableOnly,
+          onTap: _bloc.toggleAvailable,
+        ),
+        quickFilterChip(
+          'DC Rápido',
+          Icons.bolt,
+          selected: _bloc.fastDcOnly,
+          onTap: _bloc.canUseFastDc ? _bloc.toggleFastDc : null,
+        ),
       ],
     ),
   );
 
-  Widget _filterChip(String label, IconData icon) => Padding(
-    padding: const EdgeInsets.only(right: 7),
-    child: ActionChip(
-      avatar: Icon(icon, size: 16, color: _darkGreen),
-      label: Text(label, style: const TextStyle(fontSize: 11)),
-      onPressed: () {}, // El filtrado llegará cuando existan datos reales.
-      backgroundColor: Colors.white,
-      side: const BorderSide(color: Color(0xFFE0E6DF)),
-    ),
-  );
+  Widget kindFilterChip(String label, IconData icon, PlaceKind kind) {
+    return quickFilterChip(
+      label,
+      icon,
+      selected: _bloc.isKindSelected(kind),
+      onTap: _bloc.useActiveVehicle && kind == PlaceKind.bikeStation
+          ? null
+          : () {
+              _bloc.toggleKind(kind);
+            },
+    );
+  }
+
+  Widget quickFilterChip(
+    String label,
+    IconData icon, {
+    required bool selected,
+    required VoidCallback? onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(right: 7),
+      child: FilterChip(
+        avatar: Icon(icon, size: 16, color: _darkGreen),
+        label: Text(label, style: const TextStyle(fontSize: 11)),
+        selected: selected,
+        onSelected: _bloc.supportsFilters && onTap != null
+            ? (value) {
+                onTap();
+              }
+            : null,
+        backgroundColor: Colors.white,
+        selectedColor: _brightGreen.withValues(alpha: 0.15),
+        showCheckmark: false,
+        side: const BorderSide(color: Color(0xFFE0E6DF)),
+      ),
+    );
+  }
+
+  String mapEmptyMessage(String unfilteredMessage) {
+    if (_bloc.filters.isActive) {
+      return 'No hay resultados con estos filtros.';
+    }
+    return unfilteredMessage;
+  }
 
   Widget _mapFeedback() {
     final loading = _bloc.mapState == MapLoadState.loading;
@@ -466,7 +761,7 @@ class _MapScreenState extends State<MapScreen> {
                   ? 'Cargando puntos del mapa…'
                   : failed
                   ? 'No se pudieron cargar las ubicaciones.'
-                  : 'No hay ubicaciones disponibles.',
+                  : mapEmptyMessage('No hay ubicaciones disponibles.'),
               textAlign: TextAlign.center,
             ),
             if (failed) ...[
@@ -541,7 +836,7 @@ class _MapScreenState extends State<MapScreen> {
       initialCenter: const LatLng(41.3947, 2.1770),
       initialZoom: 13,
       minZoom: 11,
-      maxZoom: 18,
+      maxZoom: maxMapZoom,
       onTap: (_, _) => _bloc.clearSelection(),
       onPositionChanged: _onPositionChanged,
       onMapReady: () => _locate(initial: true),
@@ -551,45 +846,36 @@ class _MapScreenState extends State<MapScreen> {
         urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
         userAgentPackageName: 'com.example.waygo',
       ),
-      MarkerLayer(
-        markers: [
-          for (final place in _bloc.places)
-            Marker(
-              point: place.position,
-              width: 52,
-              height: 52,
-              child: MapMarker(
-                place: place,
-                selected:
-                    _bloc.selectedPlace?.id == place.id &&
-                    _bloc.selectedPlace?.kind == place.kind,
-                onTap: () => _bloc.selectPlace(place),
-              ),
-            ),
-          if (_currentLocation case final location?)
-            Marker(
-              point: location,
-              width: 28,
-              height: 28,
-              child: Tooltip(
-                message: 'Mi ubicación',
-                child: Container(
-                  key: const ValueKey('current-location-marker'),
-                  decoration: BoxDecoration(
-                    color: Colors.blue,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 3),
-                    boxShadow: const [
-                      BoxShadow(color: Colors.black26, blurRadius: 6),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
+      MapPlaceMarker(
+        places: _bloc.places,
+        selectedPlace: _bloc.selectedPlace,
+        currentLocation: _currentLocation,
+        onPlaceTap: _bloc.selectPlace,
+        onClusterTap: openCluster,
       ),
     ],
   );
+
+  void openCluster(LatLngBounds bounds) {
+    final camera = _mapController.camera;
+    if (camera.zoom >= maxMapZoom) return;
+
+    _hasMapGesture = true;
+    if (camera.zoom < MapPlaceMarker.clusterDetailZoom) {
+      _mapController.move(bounds.center, MapPlaceMarker.clusterDetailZoom);
+    } else {
+      _mapController.fitCamera(
+        CameraFit.bounds(
+          bounds: bounds,
+          padding: const EdgeInsets.all(56),
+          minZoom: camera.clampZoom(camera.zoom + 1),
+          maxZoom: maxMapZoom,
+        ),
+      );
+    }
+    updateViewport(_mapController.camera);
+    _reload();
+  }
 
   Widget _mapLabel(String text) => Container(
     padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
@@ -600,43 +886,58 @@ class _MapScreenState extends State<MapScreen> {
     child: Text(text, style: const TextStyle(fontSize: 10, color: _darkGreen)),
   );
 
-  void _showDetails(MapPlace place) => showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    isScrollControlled: true,
-    builder: (context) => SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              mapText(place.name, 'Nombre no disponible'),
-              style: const TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: _darkGreen,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(mapText(place.address, 'Ubicación no disponible')),
-            const SizedBox(height: 12),
-            Text(mapText(place.summary, 'Información adicional no disponible')),
-            const SizedBox(height: 12),
-            Text(mapText(place.description, 'Descripción no disponible')),
-            for (final detail in place.details) ...[
-              const SizedBox(height: 8),
-              Text(detail),
-            ],
-            const SizedBox(height: 16),
-            if (_demoData)
-              const Text(
-                'Información y posición ficticias para probar la interfaz.',
-                style: TextStyle(color: Colors.black54, fontSize: 12),
-              ),
-          ],
-        ),
+  Future<void> _showDetails(MapPlace place) => Navigator.push<void>(
+    context,
+    MaterialPageRoute(
+      builder: (_) => PlaceDetailsScreen(
+        place: place,
+        demoData: _demoData,
+        loadAvailabilityAlertActive:
+            widget.isGuest ||
+                _demoData ||
+                (widget.accessToken?.isNotEmpty != true &&
+                    widget.availabilityAlertsLoader == null)
+            ? null
+            : () async {
+                final alerts = await _loadAvailabilityAlerts();
+                return alerts.any(
+                  (alert) =>
+                      (alert.station?.id ?? alert.reference?.pointId) ==
+                          place.id &&
+                      (alert.station?.kind ??
+                              (alert.reference?.kind == 'bike'
+                                  ? PlaceKind.bikeStation
+                                  : PlaceKind.charger)) ==
+                          place.kind,
+                );
+              },
+        deactivateAvailabilityAlert: () => _deleteStationAlert(place),
+        createAvailabilityAlert: () async {
+          if (_demoData) {
+            throw const AvailabilityAlertException(
+              'Los datos de demostración no permiten crear avisos reales.',
+            );
+          }
+          final api = ApiAvailabilityAlerts(
+            baseUrl: _effectiveBaseUrl,
+            accessToken: widget.accessToken ?? '',
+            isGuest: widget.isGuest,
+          );
+          try {
+            return await api.create(place);
+          } finally {
+            api.dispose();
+          }
+        },
+        isGuest: widget.isGuest,
+        baseUrl: _effectiveBaseUrl,
+        accessToken: widget.accessToken,
+        onDirections: () => _openDirections(place),
+        onDestinationSelected: (index) {
+          final mapRoute = ModalRoute.of(context);
+          Navigator.popUntil(context, (route) => route == mapRoute);
+          _navigateFromMap(index);
+        },
       ),
     ),
   );

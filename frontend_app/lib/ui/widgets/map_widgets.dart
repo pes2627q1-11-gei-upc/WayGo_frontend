@@ -1,6 +1,8 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../domain/models/map_place.dart';
+import 'share_place_button.dart';
 
 const mapDarkGreen = Color(0xFF174C3A);
 const mapBrightGreen = Color(0xFF47AC3A);
@@ -24,9 +26,22 @@ class MapMarker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isBike = place.kind == PlaceKind.bikeStation;
+    final bikeLogo = isBike
+        ? switch (place.bikeSystem?.trim().toLowerCase()) {
+            'ambici' => Image.asset(
+              'assets/images/ambici.png',
+              excludeFromSemantics: true,
+            ),
+            'bicing' => SvgPicture.asset(
+              'assets/images/bicing.svg',
+              excludeFromSemantics: true,
+            ),
+            _ => null,
+          }
+        : null;
     final background = selected
         ? mapDarkGreen
-        : isBike
+        : isBike && bikeLogo == null
         ? mapBrightGreen
         : Colors.white;
     return Tooltip(
@@ -42,11 +57,19 @@ class MapMarker extends StatelessWidget {
           child: Stack(
             alignment: Alignment.center,
             children: [
-              Icon(
-                isBike ? Icons.pedal_bike : Icons.electric_bolt,
-                color: selected || isBike ? Colors.white : mapDarkGreen,
-                size: 26,
-              ),
+              if (bikeLogo != null)
+                ClipOval(
+                  child: SizedBox.square(
+                    dimension: 44,
+                    child: ColoredBox(color: Colors.white, child: bikeLogo),
+                  ),
+                )
+              else
+                Icon(
+                  isBike ? Icons.pedal_bike : Icons.electric_bolt,
+                  color: selected || isBike ? Colors.white : mapDarkGreen,
+                  size: 26,
+                ),
               if (place.available == false)
                 const Positioned(
                   right: 3,
@@ -183,6 +206,7 @@ class MapPlaceCard extends StatelessWidget {
                 ),
               ),
             ),
+            SharePlaceButton(place: place, demoData: demoData, color: Colors.white),
           ],
         ),
       ],
