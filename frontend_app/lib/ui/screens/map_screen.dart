@@ -138,13 +138,23 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   }
 
   Future<void> _deleteStationAlert(MapPlace place) async {
+    if (widget.availabilityAlertsLoader == null) {
+      final api = ApiAvailabilityAlerts(
+        baseUrl: _effectiveBaseUrl,
+        accessToken: widget.accessToken ?? '',
+        isGuest: widget.isGuest,
+      );
+      try {
+        await api.deleteForPlace(place);
+      } finally {
+        api.dispose();
+      }
+      return;
+    }
     final alerts = await _loadAvailabilityAlerts();
     for (final alert in alerts) {
       final reference = alert.reference;
-      if (reference != null &&
-          reference.pointId == place.id &&
-          reference.kind ==
-              (place.kind == PlaceKind.bikeStation ? 'bike' : 'charging')) {
+      if (reference != null && reference.matchesPlace(place)) {
         await _deleteAvailabilityAlert(reference);
         return;
       }
@@ -899,16 +909,22 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                     widget.availabilityAlertsLoader == null)
             ? null
             : () async {
+                if (widget.availabilityAlertsLoader == null) {
+                  final api = ApiAvailabilityAlerts(
+                    baseUrl: _effectiveBaseUrl,
+                    accessToken: widget.accessToken ?? '',
+                    isGuest: widget.isGuest,
+                  );
+                  try {
+                    return await api.isActiveFor(place);
+                  } finally {
+                    api.dispose();
+                  }
+                }
                 final alerts = await _loadAvailabilityAlerts();
                 return alerts.any(
-                  (alert) =>
-                      (alert.station?.id ?? alert.reference?.pointId) ==
-                          place.id &&
-                      (alert.station?.kind ??
-                              (alert.reference?.kind == 'bike'
-                                  ? PlaceKind.bikeStation
-                                  : PlaceKind.charger)) ==
-                          place.kind,
+                  (alert) => alert.reference?.matchesPlace(place) ??
+                      (alert.station?.id == place.id && alert.station?.kind == place.kind),
                 );
               },
         deactivateAvailabilityAlert: () => _deleteStationAlert(place),

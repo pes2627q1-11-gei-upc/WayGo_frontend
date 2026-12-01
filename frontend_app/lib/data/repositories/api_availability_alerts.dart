@@ -74,6 +74,18 @@ class ApiAvailabilityAlerts {
     if (_ownsClient) _client.close();
   }
 
+  Future<bool> isActiveFor(MapPlace place) async =>
+      (await list()).any((alert) => alert.matchesPlace(place));
+
+  Future<void> deleteForPlace(MapPlace place) async {
+    for (final alert in await list()) {
+      if (alert.matchesPlace(place)) {
+        await delete(alert.id);
+        return;
+      }
+    }
+  }
+
   Future<http.Response> _post(String path, Map<String, String> body) =>
       _sessions.authorized(baseUrl, accessToken, (token) =>
         _client.post(baseUrl.resolve(path), headers: {

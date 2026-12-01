@@ -18,6 +18,16 @@ class FavoritesBloc extends ChangeNotifier {
     if (!_disposed) notifyListeners();
   }
 
+  void updatePlace(MapPlace place) {
+    if (_disposed || !contains(place)) return;
+    // Conserva el orden y no recupera favoritos que ya se han eliminado.
+    places = [
+      for (final saved in places)
+        if (favoriteKey(saved) == favoriteKey(place)) place else saved,
+    ];
+    _notify();
+  }
+
   Future<void> load() async {
     if (loading || busy) return;
     loading = true;

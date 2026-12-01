@@ -29,6 +29,7 @@ class PlaceDetailsScreen extends StatefulWidget {
     this.baseUrl,
     this.accessToken,
     this.isGuest = false,
+    this.selectedNavigationIndex = 0,
   });
 
   final MapPlace place;
@@ -36,6 +37,7 @@ class PlaceDetailsScreen extends StatefulWidget {
   final Uri? baseUrl;
   final String? accessToken;
   final bool isGuest;
+  final int selectedNavigationIndex;
   final Future<bool> Function()? createAvailabilityAlert;
   final Future<bool> Function()? loadAvailabilityAlertActive;
   // El adaptador deberá completar solo tras una respuesta de éxito del servidor.
@@ -264,7 +266,7 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
               minimumSize: const Size.fromHeight(48),
             ),
           ),
-          if (place.canRequestAvailability || _alertActive) ...[
+          if (place.canRequestAvailability || _alertActive || _checkingAlert || _alertCheckFailed) ...[
             const SizedBox(height: 10),
             OutlinedButton.icon(
               onPressed: _checkingAlert ? null : _alertCheckFailed ? _checkAlert : _alertActive ? _confirmDeactivation : () => showAvailabilityAlertEntry(
@@ -299,7 +301,7 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
         ],
       ),
       bottomNavigationBar: WayGoBottomNavigationBar(
-        selectedIndex: 0,
+        selectedIndex: widget.selectedNavigationIndex,
         onDestinationSelected: onDestinationSelected,
       ),
     );
