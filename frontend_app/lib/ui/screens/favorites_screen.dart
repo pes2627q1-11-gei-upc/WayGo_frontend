@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/repositories/api_favorites_impl.dart';
+import '../../data/repositories/api_map_places_impl.dart';
+import '../../data/repositories/api_availability_alerts.dart';
 import '../../domain/adapters/favorites.dart';
 import '../../domain/models/map_place.dart';
 import '../controllers/favorites_bloc.dart';
@@ -31,6 +33,25 @@ class FavoritesScreen extends StatefulWidget {
 
 class _FavoritesScreenState extends State<FavoritesScreen> {
   late final FavoritesBloc _bloc;
+  bool _openingDetails = false;
+
+  Uri get _baseUrl => widget.baseUrl ?? Uri.parse('http://localhost:8080');
+
+  Future<T> _withAlerts<T>(
+    Future<T> Function(ApiAvailabilityAlerts) action,
+  ) async {
+    final api = ApiAvailabilityAlerts(
+      baseUrl: _baseUrl,
+      accessToken: widget.accessToken ?? '',
+      isGuest: widget.isGuest,
+    );
+    try {
+      return await action(api);
+    } finally {
+      api.dispose();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -108,23 +129,74 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     await _bloc.setFavorite(place, false);
   }
 
-  void _details(MapPlace place) => Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (detailContext) => PlaceDetailsScreen(
-        place: place,
-        demoData: false,
-        baseUrl: widget.baseUrl,
-        accessToken: widget.accessToken,
-        favoritesBloc: _bloc,
-        onDirections: () => _directions(place),
-        onDestinationSelected: (index) {
-          Navigator.pop(detailContext);
-          if (index != 2) widget.onDestinationSelected(index);
-        },
-      ),
-    ),
-  );
+  Future<void> _details(MapPlace savedPlace) async {
+    if (_openingDetails || _bloc.loading || _bloc.busy) return;
+    final route = ModalRoute.of(context);
+    setState(() => _openingDetails = true);
+    try {
+      // El detalle se consulta de nuevo para no mostrar la disponibilidad de la lista.
+      MapPlace? place = savedPlace;
+      if (widget.source == null || widget.source is ApiFavoritesImpl) {
+        final api = ApiMapPlacesImpl(baseUrl: _baseUrl);
+        try {
+          place = await api.getPlace(savedPlace);
+        } finally {
+          api.dispose();
+        }
+      }
+      if (!mounted || route?.isCurrent != true) return;
+      if (place == null ||
+          place.id != savedPlace.id ||
+          place.kind != savedPlace.kind) {
+        throw StateError('Punto no disponible');
+      }
+      final currentPlace = place;
+      _bloc.updatePlace(currentPlace);
+      final canManageAlerts =
+          !widget.isGuest && widget.accessToken?.isNotEmpty == true;
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (detailContext) => PlaceDetailsScreen(
+            place: currentPlace,
+            demoData: false,
+            baseUrl: _baseUrl,
+            accessToken: widget.accessToken,
+            isGuest: widget.isGuest,
+            selectedNavigationIndex: 2,
+            favoritesBloc: _bloc,
+            loadAvailabilityAlertActive: canManageAlerts
+                ? () => _withAlerts((api) => api.isActiveFor(currentPlace))
+                : null,
+            createAvailabilityAlert: canManageAlerts
+                ? () => _withAlerts((api) => api.create(currentPlace))
+                : null,
+            deactivateAvailabilityAlert: canManageAlerts
+                ? () => _withAlerts((api) => api.deleteForPlace(currentPlace))
+                : null,
+            onDirections: () => _directions(currentPlace),
+            onDestinationSelected: (index) {
+              Navigator.pop(detailContext);
+              if (index != 2) widget.onDestinationSelected(index);
+            },
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted && route?.isCurrent == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'No se pudo cargar el detalle del favorito. Inténtalo de nuevo.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _openingDetails = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFFF7F9F6),
@@ -168,7 +240,8 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                   ],
                 ),
               ),
-              if (_bloc.busy) const LinearProgressIndicator(),
+              if (_bloc.busy || _openingDetails)
+                const LinearProgressIndicator(),
               if (_bloc.error != null)
                 Padding(
                   padding: const EdgeInsets.all(16),
@@ -188,7 +261,9 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                 child: _bloc.loading && _bloc.places.isEmpty
                     ? const Center(child: CircularProgressIndicator())
                     : RefreshIndicator(
-                        onRefresh: _bloc.load,
+                        onRefresh: () async {
+                          if (!_openingDetails) await _bloc.load();
+                        },
                         child: ListView(
                           padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
                           physics: const AlwaysScrollableScrollPhysics(),
@@ -224,7 +299,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                               FavoriteCard(
                                 key: ValueKey(favoriteKey(place)),
                                 place: place,
-                                busy: _bloc.busy || _bloc.loading,
+                                busy:
+                                    _bloc.busy ||
+                                    _bloc.loading ||
+                                    _openingDetails,
                                 onRemove: () => _remove(place),
                                 onDetails: () => _details(place),
                                 onDirections: () => _directions(place),
