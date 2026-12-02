@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:waygo/l10n/localizations.dart';
 
 import '../../data/repositories/auth_login_impl.dart';
 import '../controllers/login_bloc.dart';
@@ -57,11 +58,11 @@ class _LoginScreenState extends State<LoginScreen> {
     final password = _passwordController.text;
 
     if (identifier.isEmpty) {
-      errors['identifier'] = 'Introduce tu correo electrónico o usuario.';
+      errors['identifier'] = context.l10n.enterEmailOrUsername;
     }
 
     if (password.isEmpty) {
-      errors['password'] = 'Introduce tu contraseña.';
+      errors['password'] = context.l10n.enterPassword;
     }
 
     return errors;
@@ -72,8 +73,8 @@ class _LoginScreenState extends State<LoginScreen> {
     if (localErrors.isNotEmpty) {
       _loginBloc.setFieldErrors(localErrors);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Por favor, completa los campos requeridos.'),
+        SnackBar(
+          content: Text(context.l10n.requiredFields),
           duration: Duration(seconds: 2),
         ),
       );
@@ -100,8 +101,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
     if (session != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('¡Sesión iniciada con éxito!'),
+        SnackBar(
+          content: Text(context.l10n.signedIn),
           backgroundColor: Color.fromRGBO(71, 172, 58, 1),
           duration: Duration(seconds: 2),
         ),
@@ -120,7 +121,10 @@ class _LoginScreenState extends State<LoginScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(_loginBloc.errorMessage ?? 'Error al iniciar sesión.'),
+          content: Text(
+            context.localizedMessage(_loginBloc.errorMessage) ??
+                context.l10n.signInError,
+          ),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -140,7 +144,9 @@ class _LoginScreenState extends State<LoginScreen> {
     const grayText = Color.fromRGBO(107, 114, 128, 1);
     const inputBg = Color(0xFFECEAEF);
 
-    final fieldError = _loginBloc.fieldErrors[fieldKey];
+    final fieldError = context.localizedMessage(
+      _loginBloc.fieldErrors[fieldKey],
+    );
     final hasError = fieldError != null && fieldError.isNotEmpty;
 
     return Column(
@@ -275,8 +281,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 10),
 
                         // Title
-                        const Text(
-                          'Iniciar Sesión',
+                        Text(
+                          context.l10n.signInHeading,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 26,
@@ -289,8 +295,8 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 8),
 
                         // Subtitle
-                        const Text(
-                          'Utiliza tu cuenta de WayGo',
+                        Text(
+                          context.l10n.useWayGoAccount,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 16,
@@ -302,8 +308,8 @@ class _LoginScreenState extends State<LoginScreen> {
 
                         // Identifier field (Email or Username)
                         _buildField(
-                          label: 'Correo electrónico o usuario',
-                          hintText: 'alex.martin@email.com o usuario',
+                          label: context.l10n.emailOrUsername,
+                          hintText: context.l10n.emailOrUsernameHint,
                           controller: _identifierController,
                           fieldKey: 'identifier',
                           keyboardType: TextInputType.emailAddress,
@@ -313,7 +319,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                         // Password field
                         _buildField(
-                          label: 'Contraseña',
+                          label: context.l10n.password,
                           hintText: '••••••••',
                           controller: _passwordController,
                           fieldKey: 'password',
@@ -352,8 +358,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                   _showPassword = !_showPassword;
                                 });
                               },
-                              child: const Text(
-                                'Mostrar contraseña',
+                              child: Text(
+                                context.l10n.showPassword,
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontFamily: 'Inter',
@@ -401,7 +407,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                       ),
                                     );
                                   },
-                            child: const Text('¿Has olvidado tu contraseña?'),
+                            child: Text(context.l10n.forgotPassword),
                           ),
                         ),
                         // Continuar button
@@ -428,8 +434,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                       strokeWidth: 2,
                                     ),
                                   )
-                                : const Text(
-                                    'Continuar',
+                                : Text(
+                                    context.l10n.continueAction,
                                     style: TextStyle(
                                       fontSize: 16,
                                       fontFamily: 'Inter',
@@ -447,8 +453,8 @@ class _LoginScreenState extends State<LoginScreen> {
                           alignment: WrapAlignment.center,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            const Text(
-                              '¿No tienes cuenta? ',
+                            Text(
+                              context.l10n.noAccount,
                               style: TextStyle(
                                 fontSize: 14,
                                 fontFamily: 'Inter',
@@ -466,8 +472,8 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 );
                               },
-                              child: const Text(
-                                'Crear cuenta',
+                              child: Text(
+                                context.l10n.createAccount,
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontFamily: 'Inter',

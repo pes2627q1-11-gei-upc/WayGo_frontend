@@ -8,6 +8,7 @@ import 'package:waygo/domain/adapters/device_location.dart';
 import 'package:waygo/domain/adapters/map_places.dart';
 import 'package:waygo/domain/adapters/vehicles.dart';
 import 'package:waygo/domain/models/vehicle.dart';
+import 'package:waygo/l10n/app_localizations.dart';
 import 'package:waygo/ui/navigation/map_route_observer.dart';
 import 'package:waygo/ui/screens/consultar_perfil.dart';
 import 'package:waygo/domain/models/map_filters.dart';
@@ -49,9 +50,10 @@ class _DetailsResponse extends _Response {
 }
 
 class _Location implements DeviceLocation {
-  _Location(this.result);
+  _Location(this.result, {this.canOpenSettings = true});
 
   final Future<LatLng> Function() result;
+  final bool canOpenSettings;
   int settingsOpenCount = 0;
 
   @override
@@ -60,7 +62,7 @@ class _Location implements DeviceLocation {
   @override
   Future<bool> openLocationSettings() async {
     settingsOpenCount++;
-    return true;
+    return canOpenSettings;
   }
 }
 
@@ -643,6 +645,47 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(warning, findsNothing);
   });
+
+  for (final (language, warning, settings, hint) in [
+    (
+      'ca',
+      'La ubicació del dispositiu està desactivada.',
+      'Configuració',
+      'Obre Configuració i activa la ubicació del dispositiu.',
+    ),
+    (
+      'en',
+      'Device location is turned off.',
+      'Settings',
+      'Open Settings and turn on device location.',
+    ),
+  ]) {
+    testWidgets('traduce el aviso de ubicación y su alternativa en $language', (
+      tester,
+    ) async {
+      final location = _Location(
+        () async => throw const DeviceLocationDisabledException(),
+        canOpenSettings: false,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(language),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MapScreen(
+            mapPlaces: _Response(() async => []),
+            deviceLocation: location,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text(warning), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, settings));
+      await tester.pumpAndSettle();
+      expect(location.settingsOpenCount, 1);
+      expect(find.text(hint), findsOneWidget);
+    });
+  }
 
   testWidgets('mantiene el mapa si se deniega la ubicación', (tester) async {
     await tester.pumpWidget(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:waygo/l10n/localizations.dart';
 
 /// Permite buscar escribiendo, pero solo guardar opciones del catálogo.
 class SearchableCatalogField extends StatelessWidget {
@@ -71,7 +72,7 @@ class _CatalogSearchDialogState extends State<_CatalogSearchDialog> {
         )
         .toList();
     return AlertDialog(
-      title: Text('Seleccionar ${widget.label.toLowerCase()}'),
+      title: Text(context.l10n.selectCatalogItem(widget.label.toLowerCase())),
       content: SizedBox(
         width: double.maxFinite,
         height: 360,
@@ -81,7 +82,9 @@ class _CatalogSearchDialogState extends State<_CatalogSearchDialog> {
               key: const ValueKey('catalog-search'),
               autofocus: true,
               decoration: InputDecoration(
-                labelText: 'Buscar ${widget.label.toLowerCase()}',
+                labelText: context.l10n.searchCatalogItem(
+                  widget.label.toLowerCase(),
+                ),
                 prefixIcon: const Icon(Icons.search),
               ),
               onChanged: (text) => setState(() => _query = text),
@@ -89,9 +92,7 @@ class _CatalogSearchDialogState extends State<_CatalogSearchDialog> {
             const SizedBox(height: 12),
             Expanded(
               child: matches.isEmpty
-                  ? const Center(
-                      child: Text('No hay coincidencias en el catálogo.'),
-                    )
+                  ? Center(child: Text(context.l10n.noCatalogResults))
                   : ListView.builder(
                       itemCount: matches.length,
                       itemBuilder: (_, index) => ListTile(
@@ -106,7 +107,7 @@ class _CatalogSearchDialogState extends State<_CatalogSearchDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: const Text('Cancelar'),
+          child: Text(context.l10n.cancel),
         ),
       ],
     );

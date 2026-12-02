@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:waygo/l10n/localizations.dart';
 
 import 'availability_notifications_screen.dart';
 import '../widgets/availability_alert_confirmation.dart';
@@ -154,7 +155,9 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
         backgroundColor: const Color(0xFFF7F9F6),
         foregroundColor: _forest,
         title: Text(
-          bike ? 'Detalles de la estación' : 'Detalles del punto de carga',
+          bike
+              ? context.l10n.stationDetails
+              : context.l10n.chargingPointDetails,
           style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
         ),
         actions: [
@@ -193,7 +196,9 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        bike ? 'Estación de bicicletas' : 'Punto de carga',
+                        bike
+                            ? context.l10n.bikeStation
+                            : context.l10n.chargingPoint,
                         style: const TextStyle(
                           color: Colors.white70,
                           fontSize: 12,
@@ -204,7 +209,7 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  mapText(place.name, 'Nombre no disponible'),
+                  mapText(place.name, context.l10n.nameUnavailable),
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 23,
@@ -213,7 +218,7 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  mapText(place.address, 'Ubicación no disponible'),
+                  mapText(place.address, context.l10n.locationUnavailable),
                   style: const TextStyle(color: Colors.white70, fontSize: 13),
                 ),
                 const SizedBox(height: 16),
@@ -227,7 +232,8 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Text(
-                    place.availabilityText ?? 'Estado no disponible',
+                    context.localizedPlaceText(place.availabilityText) ??
+                        context.l10n.statusUnavailable,
                     style: const TextStyle(
                       color: _forest,
                       fontSize: 12,
@@ -245,13 +251,19 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
           else
             _InfoCard(
               section: PlaceInfoSection(
-                bike ? 'Datos de la estación' : 'Datos de carga',
+                bike ? context.l10n.stationData : context.l10n.chargingData,
                 {
-                  'Información': mapText(place.summary, 'No disponible'),
+                  context.l10n.information: mapText(
+                    context.localizedPlaceText(place.summary),
+                    context.l10n.unavailable,
+                  ),
                   if (place.description?.trim().isNotEmpty == true)
-                    'Descripción': place.description!,
+                    context.l10n.description: context.localizedPlaceText(
+                      place.description,
+                    )!,
                   for (var i = 0; i < place.details.length; i++)
-                    'Detalle ${i + 1}': place.details[i],
+                    context.l10n.detailNumber(i + 1): context
+                        .localizedPlaceText(place.details[i])!,
                 },
               ),
             ),
@@ -259,7 +271,7 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
           FilledButton.icon(
             onPressed: onDirections,
             icon: const Icon(Icons.directions_outlined, size: 20),
-            label: const Text('Cómo llegar'),
+            label: Text(context.l10n.directions),
             style: FilledButton.styleFrom(
               backgroundColor: _green,
               foregroundColor: Colors.white,
@@ -273,9 +285,18 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
                 context, place,
                 createAlert: widget.createAvailabilityAlert == null ? null : _createAlert,
               ),
-              icon: Icon(_alertActive ? Icons.notifications_active : Icons.notifications_none),
-              label: Text(_checkingAlert ? 'Consultando aviso…' : _alertCheckFailed
-                ? 'Reintentar consulta del aviso' : _alertActive ? 'Aviso activo' : 'Avisar disponibilidad'),
+              icon: Icon(
+                _alertActive ? Icons.notifications_active : Icons.notifications_none,
+              ),
+              label: Text(
+                _checkingAlert
+                    ? context.l10n.checkingAlert
+                    : _alertCheckFailed
+                    ? context.l10n.retryAlertCheck
+                    : _alertActive
+                    ? context.l10n.activeAlert
+                    : context.l10n.notifyAvailability,
+              ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: _forest,
                 disabledForegroundColor: _forest,
@@ -285,10 +306,10 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
             ),
           ],
           if (demoData)
-            const Padding(
+            Padding(
               padding: EdgeInsets.only(top: 12),
               child: Text(
-                'Datos y ubicación de demostración',
+                context.l10n.demoDataAndLocation,
                 textAlign: TextAlign.center,
                 style: TextStyle(color: Colors.black54, fontSize: 12),
               ),
@@ -325,7 +346,7 @@ class _InfoCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          section.title,
+          context.localizedPlaceText(section.title)!,
           style: const TextStyle(
             color: _forest,
             fontWeight: FontWeight.w700,
@@ -353,7 +374,7 @@ class _InfoCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          field.key,
+                          context.localizedPlaceText(field.key)!,
                           style: const TextStyle(
                             color: Colors.black54,
                             fontSize: 12,
@@ -361,7 +382,7 @@ class _InfoCard extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          field.value,
+                          context.localizedPlaceText(field.value)!,
                           style: const TextStyle(
                             color: _forest,
                             fontSize: 14,

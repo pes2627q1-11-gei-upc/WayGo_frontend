@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:waygo/domain/adapters/auth_login.dart';
 import 'package:waygo/domain/adapters/user_info_adp.dart';
@@ -6,6 +7,8 @@ import 'package:waygo/domain/entities/user_profile.dart';
 import 'package:waygo/domain/models/auth_session.dart';
 import 'package:waygo/domain/usecases/get_user_profile.dart';
 import 'package:waygo/domain/usecases/update_user_profile.dart';
+import 'package:waygo/main.dart';
+import 'package:waygo/ui/controllers/app_language.dart';
 import 'package:waygo/ui/screens/consultar_perfil.dart';
 import 'package:waygo/ui/screens/home_screen.dart';
 import 'package:waygo/ui/widgets/common/waygo_bottom_navigation_bar.dart';
@@ -60,9 +63,79 @@ class AuthLoginTest implements AuthLogin {
 }
 
 void main() {
-  testWidgets('ConsultarPerfil muestra el botón Cerrar Sesión y la barra de navegación', (tester) async {
+  testWidgets('El perfil aplica y conserva el idioma de la app', (
+    tester,
+  ) async {
+    FlutterSecureStorage.setMockInitialValues({});
     final userInfo = UserInfoTest();
-    final authLogin = AuthLoginTest();
+    final initialLanguage = AppLanguage();
+    addTearDown(initialLanguage.dispose);
+    final baseUrl = Uri.parse('http://localhost:8080');
+
+    await initialLanguage.restore();
+    await tester.pumpWidget(
+      MyApp(backendBaseUrl: baseUrl, language: initialLanguage),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Registrarse'), findsOneWidget);
+
+    tester
+        .state<NavigatorState>(find.byType(Navigator))
+        .push<void>(
+          MaterialPageRoute(
+            builder: (_) => ConsultarPerfil(
+              getUserProfile: GetUserProfile(userInfo),
+              updateUserProfile: UpdateUserProfile(userInfo),
+              accessToken: 'access-token-test',
+            ),
+          ),
+        );
+    await tester.pumpAndSettle();
+
+    Future<void> tapLanguage(String label) async {
+      final item = find.text(label);
+      await tester.ensureVisible(item);
+      await tester.pumpAndSettle();
+      await tester.tap(item);
+      await tester.pumpAndSettle();
+    }
+
+    expect(find.text('Castellano'), findsOneWidget);
+    await tapLanguage('Idioma');
+    expect(find.text('Català'), findsOneWidget);
+    expect(find.text('Castellano'), findsWidgets);
+    expect(find.text('English'), findsOneWidget);
+    await tapLanguage('English');
+    expect(find.text('Language'), findsOneWidget);
+    expect(find.text('Personal details'), findsOneWidget);
+    expect(find.text('Usuario Test'), findsOneWidget);
+
+    await tapLanguage('Language');
+    await tapLanguage('Castellano');
+    expect(find.text('Idioma'), findsOneWidget);
+    expect(find.text('Castellano'), findsOneWidget);
+
+    await tapLanguage('Idioma');
+    await tapLanguage('Català');
+    expect(find.text('Dades personals'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox.shrink());
+    final restoredLanguage = AppLanguage();
+    addTearDown(restoredLanguage.dispose);
+    await restoredLanguage.restore();
+    await tester.pumpWidget(
+      MyApp(backendBaseUrl: baseUrl, language: restoredLanguage),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text("Registra't"), findsOneWidget);
+    expect(find.text('Continua com a convidat'), findsOneWidget);
+  });
+
+  testWidgets(
+    'ConsultarPerfil muestra el botón Cerrar Sesión y la barra de navegación',
+    (tester) async {
+      final userInfo = UserInfoTest();
+      final authLogin = AuthLoginTest();
 
     await tester.pumpWidget(
       MaterialApp(
