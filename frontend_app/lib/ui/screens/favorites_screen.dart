@@ -226,7 +226,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${_bloc.places.length} ${_bloc.places.length == 1 ? 'ubicación guardada' : 'ubicaciones guardadas'}',
+                      context.l10n.savedLocationCount(_bloc.places.length),
                       style: const TextStyle(
                         color: Colors.black54,
                         fontSize: 12,

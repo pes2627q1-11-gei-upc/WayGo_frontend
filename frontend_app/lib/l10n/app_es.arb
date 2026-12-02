@@ -81,6 +81,17 @@
   "stationUnavailable": "Estación no disponible",
   "openStationError": "No se pudo abrir la estación. Inténtalo de nuevo.",
   "locationError": "No se pudo obtener la ubicación actual. Inténtalo de nuevo.",
+  "deviceLocationDisabled": "La ubicación del dispositivo está desactivada.",
+  "openLocationSettings": "Ajustes",
+  "enableDeviceLocationHint": "Abre Ajustes y activa la ubicación del dispositivo.",
+  "savedLocationCount": "{count, plural, one{{count} ubicación guardada} other{{count} ubicaciones guardadas}}",
+  "@savedLocationCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "googleMapsOpenError": "No se pudo abrir Google Maps.",
   "noPlacesInArea": "No hay estaciones ni puntos de carga en esta zona.",
   "mapRefreshError": "No se pudo actualizar. Reintentar",
