@@ -44,6 +44,21 @@ class FakeReviews implements PlaceReviews {
   }
 
   @override
+  Future<void> update(String reviewId, ReviewDraft draft) async {
+    final index = rows.indexWhere((r) => r.id == reviewId && r.isOwn);
+    if (index < 0) throw StateError('unknown');
+    final original = rows[index];
+    rows[index] = PlaceReview(
+      id: original.id,
+      author: original.author,
+      rating: draft.rating,
+      comment: draft.comment,
+      createdAt: original.createdAt,
+      isOwn: true,
+    );
+  }
+
+  @override
   void dispose() {}
 }
 
@@ -62,29 +77,51 @@ Widget app(FakeReviews source, {String language = 'es', bool guest = false}) =>
     );
 
 void main() {
-  testWidgets('publica con valoración sola y recarga', (tester) async {
-    final source = FakeReviews();
-    await tester.pumpWidget(app(source));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(
-      find.text('Escribir reseña').hitTestable(),
-      100,
-    );
-    await tester.tap(find.text('Escribir reseña'));
-    await tester.pumpAndSettle();
-    expect(find.byType(WriteReviewScreen), findsOneWidget);
-    await tester.tap(find.byTooltip('4 de 5 estrellas'));
-    await tester.scrollUntilVisible(
-      find.text('Publicar reseña').hitTestable(),
-      100,
-      scrollable: find.byType(Scrollable).first,
-    );
-    await tester.tap(find.text('Publicar reseña'));
-    await tester.pumpAndSettle();
-    expect(source.rows.single.comment, '');
-    expect(source.rows.single.rating, 4);
-    expect(source.loads, 2);
-  });
+  testWidgets(
+    'publica con valoración sola, recarga y edita una reseña propia',
+    (tester) async {
+      final source = FakeReviews();
+      await tester.pumpWidget(app(source));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Escribir reseña').hitTestable(),
+        100,
+      );
+      await tester.tap(find.text('Escribir reseña'));
+      await tester.pumpAndSettle();
+      expect(find.byType(WriteReviewScreen), findsOneWidget);
+      await tester.tap(find.byTooltip('4 de 5 estrellas'));
+      await tester.scrollUntilVisible(
+        find.text('Publicar reseña').hitTestable(),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Publicar reseña'));
+      await tester.pumpAndSettle();
+      expect(source.rows.single.comment, '');
+      expect(source.rows.single.rating, 4);
+      await tester.scrollUntilVisible(
+        find.byTooltip('Editar reseña').hitTestable(),
+        100,
+      );
+      await tester.tap(find.byTooltip('Editar reseña'));
+      await tester.pumpAndSettle();
+      expect(find.text('4 de 5 estrellas'), findsOneWidget);
+      await tester.tap(find.byTooltip('5 de 5 estrellas'));
+      await tester.enterText(find.byType(TextField), 'Ahora está mejor.');
+      await tester.scrollUntilVisible(
+        find.text('Guardar cambios').hitTestable(),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Guardar cambios'));
+      await tester.pumpAndSettle();
+      expect(source.rows.single.rating, 5);
+      expect(source.rows.single.comment, 'Ahora está mejor.');
+      expect(source.loads, 3);
+      expect(find.text('Ahora está mejor.'), findsOneWidget);
+    },
+  );
 
   testWidgets('muestra errores, permite reintentar y respeta el catalán', (
     tester,

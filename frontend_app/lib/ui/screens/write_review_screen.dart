@@ -3,7 +3,9 @@ import 'package:flutter/material.dart';
 import '../../l10n/localizations.dart';
 
 import '../../domain/adapters/review_publisher.dart';
+import '../../domain/adapters/review_editor.dart';
 import '../../domain/models/map_place.dart';
+import '../../domain/models/place_review.dart';
 import '../../domain/models/review_draft.dart';
 import '../controllers/review_form_bloc.dart';
 import '../widgets/common/waygo_bottom_navigation_bar.dart';
@@ -19,20 +21,32 @@ class WriteReviewScreen extends StatefulWidget {
     required this.publisher,
     required this.selectedNavigationIndex,
     required this.onDestinationSelected,
+    this.editingReview,
+    this.editor,
   });
 
   final MapPlace place;
   final ReviewPublisher publisher;
   final int selectedNavigationIndex;
   final ValueChanged<int> onDestinationSelected;
+  final PlaceReview? editingReview;
+  final ReviewEditor? editor;
 
   @override
   State<WriteReviewScreen> createState() => _WriteReviewScreenState();
 }
 
 class _WriteReviewScreenState extends State<WriteReviewScreen> {
-  final _comment = TextEditingController();
-  late final _bloc = ReviewFormBloc(widget.publisher, widget.place);
+  late final _comment = TextEditingController(
+    text: widget.editingReview?.comment,
+  );
+  late final _bloc = ReviewFormBloc(
+    widget.publisher,
+    widget.place,
+    editingReview: widget.editingReview,
+    editor: widget.editor,
+  );
+  bool get _editing => widget.editingReview != null;
 
   @override
   void dispose() {
@@ -60,7 +74,7 @@ class _WriteReviewScreenState extends State<WriteReviewScreen> {
           foregroundColor: _forest,
           automaticallyImplyLeading: !_bloc.busy,
           title: Text(
-            context.l10n.writeReview,
+            _editing ? context.l10n.editReview : context.l10n.writeReview,
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
@@ -156,7 +170,9 @@ class _WriteReviewScreenState extends State<WriteReviewScreen> {
               if (_bloc.error != null) ...[
                 const SizedBox(height: 10),
                 Text(
-                  context.l10n.reviewPublishError,
+                  _editing
+                      ? context.l10n.reviewEditError
+                      : context.l10n.reviewPublishError,
                   style: const TextStyle(color: Colors.red),
                 ),
               ],
@@ -174,14 +190,20 @@ class _WriteReviewScreenState extends State<WriteReviewScreen> {
                         height: 20,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : Text(context.l10n.reviewPublish),
+                    : Text(
+                        _editing
+                            ? context.l10n.saveChanges
+                            : context.l10n.reviewPublish,
+                      ),
               ),
               TextButton(
                 onPressed: _bloc.busy ? null : () => Navigator.pop(context),
                 style: TextButton.styleFrom(foregroundColor: _forest),
                 child: Text(context.l10n.cancel),
               ),
-              if (widget.publisher.isDemo)
+              if (_editing
+                  ? widget.editor?.isDemo == true
+                  : widget.publisher.isDemo)
                 Text(
                   context.l10n.reviewDemo,
                   textAlign: TextAlign.center,

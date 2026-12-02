@@ -124,6 +124,17 @@ class ApiPlaceReviewsImpl implements PlaceReviews {
   }
 
   @override
+  Future<void> update(String reviewId, ReviewDraft draft) async {
+    final response = await _request(
+      'PATCH',
+      _uri([reviewId, 'edit']),
+      authenticated: true,
+      body: {'rating': draft.rating, 'comment': draft.comment},
+    );
+    if (response.statusCode != 200) throw StateError('Review not updated');
+  }
+
+  @override
   void dispose() {
     if (_ownsClient) _client.close();
   }
