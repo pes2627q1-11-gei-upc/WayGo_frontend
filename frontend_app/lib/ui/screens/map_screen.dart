@@ -65,6 +65,7 @@ class MapScreen extends StatefulWidget {
 
 class _MapScreenState extends State<MapScreen> with RouteAware {
   static const maxMapZoom = 18.0;
+  static const _viewportRefreshDelay = Duration(milliseconds: 280);
 
   late final MapBloc _bloc;
   late final MapPlaces _source;
@@ -204,13 +205,16 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
 
   bool get _demoData => _source is DemoMapPlacesImpl;
 
-  void _reload() => _bloc.loadPlaces(_viewport);
+  void _reload() {
+    _viewportTimer?.cancel();
+    _bloc.loadPlaces(_viewport);
+  }
 
   void _onPositionChanged(MapCamera camera, bool hasGesture) {
     if (!hasGesture) return;
     _hasMapGesture = true;
     updateViewport(camera);
-    _viewportTimer = Timer(const Duration(milliseconds: 650), _reload);
+    _viewportTimer = Timer(_viewportRefreshDelay, _reload);
   }
 
   void updateViewport(MapCamera camera) {

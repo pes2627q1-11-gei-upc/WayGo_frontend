@@ -502,6 +502,61 @@ void main() {
     );
   });
 
+  testWidgets('agrupa movimientos y conserva los marcadores al actualizar', (
+    tester,
+  ) async {
+    const place = MapPlace(
+      id: 'refresh-test',
+      name: 'Cargador de prueba',
+      position: LatLng(41.3947, 2.1770),
+      kind: PlaceKind.charger,
+    );
+    final pendingRefresh = Completer<List<MapPlace>>();
+    var requests = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          mapPlaces: _Response(() async {
+            requests++;
+            if (requests == 2) return pendingRefresh.future;
+            return const [place];
+          }),
+          deviceLocation: _Location(() async => place.position),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(requests, 1);
+    final marker = find.byKey(const ValueKey('marker-refresh-test'));
+    expect(marker, findsOneWidget);
+
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    final controller = map.mapController!;
+    void moveMap(double latitude) {
+      controller.move(LatLng(latitude, 2.1770), 15);
+      map.options.onPositionChanged!(controller.camera, true);
+    }
+
+    moveMap(41.3950);
+    await tester.pump(const Duration(milliseconds: 200));
+    moveMap(41.3952);
+    await tester.pump(const Duration(milliseconds: 279));
+    expect(requests, 1);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(requests, 2);
+    expect(marker, findsOneWidget);
+
+    moveMap(41.3954);
+    pendingRefresh.complete([]);
+    await tester.pump();
+    expect(marker, findsOneWidget);
+
+    await tester.tap(find.byTooltip('Actualizar mapa'));
+    await tester.pump(const Duration(milliseconds: 280));
+    expect(requests, 3);
+    expect(marker, findsOneWidget);
+  });
+
   testWidgets('una ubicación tardía respeta el movimiento del usuario', (
     tester,
   ) async {
