@@ -350,19 +350,22 @@ class ApiMapPlacesImpl implements FilteredMapPlaces {
       ].join(' · ');
       if (summary.isEmpty) summary = null;
       if (detail) {
-        sections.add(
-          PlaceInfoSection('Datos de carga', {
-            'Corriente': current ?? 'No disponible',
-            'Velocidad': speedLabel ?? 'No disponible',
-            'Cargadores':
-                '${properties['number_of_chargers'] ?? 'No disponible'}',
-            'Estado': available == null
-                ? 'No disponible'
-                : available
-                ? 'Abierto'
-                : 'Cerrado',
-          }),
-        );
+        final chargeFields = <String, String>{
+          'Corriente': current ?? 'No disponible',
+          'Velocidad': speedLabel ?? 'No disponible',
+          'Cargadores':
+              '${properties['number_of_chargers'] ?? 'No disponible'}',
+          'Estado': available == null
+              ? 'No disponible'
+              : available
+              ? 'Abierto'
+              : 'Cerrado',
+        };
+        final chargerGroups =
+            <
+              ({String connector, String power, String schedule, String price}),
+              int
+            >{};
         final chargers = properties['chargers'];
         if (chargers is List) {
           for (final charger in chargers) {
@@ -376,23 +379,52 @@ class ApiMapPlacesImpl implements FilteredMapPlaces {
               if (charger['power'] is num) '${charger['power']} kW',
               if (charger['schedule'] is String) charger['schedule'] as String,
             ].join(' · ');
-            details.add(info);
-            sections.add(
-              PlaceInfoSection('Cargador ${sections.length}', {
-                'Conector': typeName ?? 'No disponible',
-                'Potencia': charger['power'] is num
-                    ? '${charger['power']} kW'
-                    : 'No disponible',
-                'Horario': _string(charger['schedule']) ?? 'No disponible',
-                // El servidor aún no especifica la unidad del precio.
-                'Precio': charger['price'] is num
-                    ? '${charger['price']} (unidad no indicada)'
-                    : 'No disponible',
-              }),
+            final group = (
+              connector: typeName ?? 'No disponible',
+              power: charger['power'] is num
+                  ? '${charger['power']} kW'
+                  : 'No disponible',
+              schedule: _string(charger['schedule']) ?? 'No disponible',
+              // El servidor aún no especifica la unidad del precio.
+              price: charger['price'] is num
+                  ? '${charger['price']} (unidad no indicada)'
+                  : 'No disponible',
             );
-            if (charger['price'] is num) {
-              details.add('Precio: ${charger['price']} (unidad no indicada)');
+            if (!chargerGroups.containsKey(group)) {
+              details.add(info);
+              if (charger['price'] is num) {
+                details.add('Precio: ${charger['price']} (unidad no indicada)');
+              }
             }
+            chargerGroups.update(
+              group,
+              (count) => count + 1,
+              ifAbsent: () => 1,
+            );
+          }
+        }
+        Map<String, String> groupFields(
+          ({String connector, String power, String schedule, String price})
+          group,
+        ) => {
+          'Conector': group.connector,
+          'Potencia': group.power,
+          'Horario': group.schedule,
+          'Precio': group.price,
+        };
+        // Los cargadores iguales comparten ficha; los distintos conservan sus datos.
+        if (chargerGroups.length == 1) {
+          chargeFields.addAll(groupFields(chargerGroups.keys.single));
+        }
+        sections.add(PlaceInfoSection('Datos de carga', chargeFields));
+        if (chargerGroups.length > 1) {
+          for (final entry in chargerGroups.entries) {
+            sections.add(
+              PlaceInfoSection(
+                '${entry.key.connector} · ${entry.value} ${entry.value == 1 ? 'cargador' : 'cargadores'}',
+                groupFields(entry.key),
+              ),
+            );
           }
         }
       }
@@ -459,13 +491,15 @@ class ApiMapPlacesImpl implements FilteredMapPlaces {
       kind: kind,
       available: available,
       bikeSystem: isCharger ? null : _string(properties['system']),
-      availableBikes: !isCharger && detail &&
+      availableBikes:
+          !isCharger &&
+              detail &&
               properties['available_electric_bikes'] is int &&
               properties['available_mechanical_bikes'] is int &&
               (properties['available_electric_bikes'] as int) >= 0 &&
               (properties['available_mechanical_bikes'] as int) >= 0
           ? (properties['available_electric_bikes'] as int) +
-              (properties['available_mechanical_bikes'] as int)
+                (properties['available_mechanical_bikes'] as int)
           : null,
       availabilityText: availabilityText,
       summary: summary,

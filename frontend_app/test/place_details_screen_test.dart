@@ -93,11 +93,15 @@ void main() {
       expect(find.byIcon(Icons.star), findsNothing);
       await tester.tap(find.byIcon(Icons.favorite_border).first);
       await tester.pump();
-      expect(
-        find.text('Guardado en favoritos.'),
-        findsOneWidget,
-      );
+      expect(find.text('Guardado en favoritos.'), findsOneWidget);
       expect(find.byIcon(Icons.favorite), findsOneWidget);
+      await tester.pump(const Duration(seconds: 5));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Cómo llegar').hitTestable(),
+        100,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Cómo llegar'));
       expect(directions, 1);
       await tester.tap(find.text('Perfil'));
@@ -137,13 +141,13 @@ void main() {
         ),
       ),
     );
+    expect(find.text('150 kW'), findsOneWidget);
     await tester.scrollUntilVisible(
-      find.text('Cómo llegar'),
-      200,
+      find.text('22 kW'),
+      100,
       scrollable: find.byType(Scrollable).first,
     );
-    expect(tester.takeException(), isNull);
-    expect(find.text('150 kW'), findsOneWidget);
     expect(find.text('22 kW'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }
