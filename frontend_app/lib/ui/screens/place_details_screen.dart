@@ -4,8 +4,10 @@ import 'package:intl/intl.dart';
 
 import '../../data/repositories/api_place_reviews_impl.dart';
 import '../../domain/adapters/place_reviews.dart';
+import '../../domain/models/review_draft.dart';
 import '../controllers/place_reviews_bloc.dart';
 import '../widgets/reviews/place_reviews_section.dart';
+import 'write_review_screen.dart';
 
 import 'availability_notifications_screen.dart';
 import '../widgets/availability_alert_confirmation.dart';
@@ -64,6 +66,11 @@ class PlaceDetailsScreen extends StatefulWidget {
 class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
     with WidgetsBindingObserver {
   PlaceReviewsBloc? _reviews;
+  bool get _canWriteReview =>
+      !widget.isGuest &&
+      !widget.demoData &&
+      _reviews != null &&
+      (widget.accessToken?.isNotEmpty == true || widget.reviewSource != null);
   bool _alertActive = false;
   bool _deactivationOpen = false;
   bool _checkingAlert = false;
@@ -113,6 +120,33 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
     bloc.dispose();
     if (ownsSource ?? widget.reviewSource == null) bloc.source.dispose();
     _reviews = null;
+  }
+
+  Future<void> _writeReview() async {
+    final bloc = _reviews;
+    if (!_canWriteReview || bloc == null) {
+      return;
+    }
+    final place = widget.place;
+    final result = await Navigator.of(context).push<ReviewDraft>(
+      MaterialPageRoute(
+        builder: (_) => WriteReviewScreen(
+          place: place,
+          publisher: bloc.source,
+          selectedNavigationIndex: widget.selectedNavigationIndex,
+          onDestinationSelected: widget.onDestinationSelected,
+        ),
+      ),
+    );
+    if (!mounted ||
+        result == null ||
+        _reviews != bloc ||
+        widget.place.id != place.id) {
+      return;
+    }
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(context.l10n.reviewPublished)));
+    await bloc.load(place.id);
   }
 
   @override
@@ -384,7 +418,7 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
                   child: Text(context.l10n.directions),
                 );
                 final review = OutlinedButton(
-                  onPressed: null,
+                  onPressed: _canWriteReview ? _writeReview : null,
                   style: OutlinedButton.styleFrom(
                     foregroundColor: _forest,
                     backgroundColor: Colors.white,

@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:waygo/data/repositories/api_place_reviews_impl.dart';
 import 'package:waygo/data/repositories/session_store.dart';
+import 'package:waygo/domain/models/map_place.dart';
+import 'package:waygo/domain/models/review_draft.dart';
 
 Map<String, dynamic> review(int id, String username, int rating) => {
   'id': id,
@@ -17,6 +19,13 @@ Map<String, dynamic> review(int id, String username, int rating) => {
 
 void main() {
   final base = Uri.parse('http://localhost:8080');
+  const draft = ReviewDraft(
+    placeId: 'bicing_2',
+    placeKind: PlaceKind.bikeStation,
+    rating: 4,
+    comment: '',
+  );
+
   test(
     'consulta pública e identifica las reseñas propias por el perfil',
     () async {
@@ -46,7 +55,32 @@ void main() {
     },
   );
 
-  test('un invitado puede consultar sin autenticación', () async {
+  test('publica usando el contrato real con token', () async {
+    var calls = 0;
+    final api = ApiPlaceReviewsImpl(
+      baseUrl: base,
+      accessToken: 'test-token',
+      sessionStore: SessionStore(),
+      client: MockClient((req) async {
+        expect(req.headers['Authorization'], 'Bearer test-token');
+        calls++;
+        {
+          expect(req.method, 'POST');
+          expect(req.url.path, '/api/v1/reviews/');
+          expect(jsonDecode(req.body), {
+            'point_id': 'bicing_2',
+            'rating': 4,
+            'comment': '',
+          });
+          return http.Response('{}', 201);
+        }
+      }),
+    );
+    await api.publish(draft);
+    expect(calls, 1);
+  });
+
+  test('un invitado puede consultar, pero no publicar', () async {
     var calls = 0;
     final api = ApiPlaceReviewsImpl(
       baseUrl: base,
@@ -59,6 +93,7 @@ void main() {
       }),
     );
     expect((await api.list('bicing_2')).single.isOwn, isFalse);
+    await expectLater(api.publish(draft), throwsA(isA<SessionRejected>()));
     expect(calls, 1);
   });
 
@@ -84,5 +119,6 @@ void main() {
       client: MockClient((_) async => http.Response('{}', 500)),
     );
     await expectLater(unavailable.list('bicing_2'), throwsStateError);
+    await expectLater(unavailable.publish(draft), throwsStateError);
   });
 }
