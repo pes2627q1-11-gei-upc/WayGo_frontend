@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 
 import '../../domain/adapters/place_reviews.dart';
 import '../../domain/models/place_review.dart';
+import '../../domain/models/review_draft.dart';
 import 'session_store.dart';
 
 class ApiPlaceReviewsImpl implements PlaceReviews {
@@ -21,6 +22,9 @@ class ApiPlaceReviewsImpl implements PlaceReviews {
   final http.Client _client;
   final bool _ownsClient;
   final SessionStore _session;
+
+  @override
+  bool get isDemo => false;
 
   Uri _uri(List<String> segments) => baseUrl.replace(
     pathSegments: ['api', 'v1', 'reviews', ...segments, ''],
@@ -102,6 +106,21 @@ class ApiPlaceReviewsImpl implements PlaceReviews {
         );
       }),
     );
+  }
+
+  @override
+  Future<void> publish(ReviewDraft draft) async {
+    final response = await _request(
+      'POST',
+      _uri([]),
+      authenticated: true,
+      body: {
+        'point_id': draft.placeId,
+        'rating': draft.rating,
+        'comment': draft.comment,
+      },
+    );
+    if (response.statusCode != 201) throw StateError('Review not created');
   }
 
   @override
