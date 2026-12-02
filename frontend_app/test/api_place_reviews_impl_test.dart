@@ -1,0 +1,88 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:waygo/data/repositories/api_place_reviews_impl.dart';
+import 'package:waygo/data/repositories/session_store.dart';
+
+Map<String, dynamic> review(int id, String username, int rating) => {
+  'id': id,
+  'point_id': 'bicing_2',
+  'username': username,
+  'date': '2026-12-02T10:00:00Z',
+  'rating': rating,
+  'comment': 'Molt bé',
+};
+
+void main() {
+  final base = Uri.parse('http://localhost:8080');
+  test(
+    'consulta pública e identifica las reseñas propias por el perfil',
+    () async {
+      final api = ApiPlaceReviewsImpl(
+        baseUrl: base,
+        accessToken: 'test-token',
+        sessionStore: SessionStore(),
+        client: MockClient((req) async {
+          if (req.url.path == '/api/auth/profile/') {
+            expect(req.headers['Authorization'], 'Bearer test-token');
+            return http.Response(jsonEncode({'username': 'yanick'}), 200);
+          }
+          expect(req.url.path, '/api/v1/reviews/bicing_2/');
+          expect(req.headers['Authorization'], isNull);
+          return http.Response.bytes(
+            utf8.encode(
+              jsonEncode([review(1, 'yanick', 5), review(2, 'other', 3)]),
+            ),
+            200,
+          );
+        }),
+      );
+      final result = await api.list('bicing_2');
+      expect(result.map((r) => r.isOwn), [true, false]);
+      expect(result.first.comment, 'Molt bé');
+      expect(result.first.id, '1');
+    },
+  );
+
+  test('un invitado puede consultar sin autenticación', () async {
+    var calls = 0;
+    final api = ApiPlaceReviewsImpl(
+      baseUrl: base,
+      client: MockClient((req) async {
+        calls++;
+        return http.Response.bytes(
+          utf8.encode(jsonEncode([review(1, 'other', 3)])),
+          200,
+        );
+      }),
+    );
+    expect((await api.list('bicing_2')).single.isOwn, isFalse);
+    expect(calls, 1);
+  });
+
+  test('rechaza errores y respuestas que no corresponden al punto', () async {
+    final invalid = ApiPlaceReviewsImpl(
+      baseUrl: base,
+      client: MockClient(
+        (_) async => http.Response.bytes(
+          utf8.encode(
+            jsonEncode([
+              {...review(1, 'other', 3), 'point_id': 'otro'},
+            ]),
+          ),
+          200,
+        ),
+      ),
+    );
+    await expectLater(invalid.list('bicing_2'), throwsFormatException);
+    final unavailable = ApiPlaceReviewsImpl(
+      baseUrl: base,
+      accessToken: 'test-token',
+      sessionStore: SessionStore(),
+      client: MockClient((_) async => http.Response('{}', 500)),
+    );
+    await expectLater(unavailable.list('bicing_2'), throwsStateError);
+  });
+}

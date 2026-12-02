@@ -61,7 +61,8 @@ extension PlaceLocalizations on AppLocalizations {
     }
     final value = parts[1]!;
     return switch (parts[2]!) {
-      'cargadores' => chargerCount(int.parse(value)),
+      'cargador' || 'cargadores' =>
+        value == '1' ? oneCharger : chargerCount(int.parse(value)),
       'eléctricas' => electricBikeCount(value),
       'mecánicas' => mechanicalBikeCount(value),
       'anclajes libres' => freeDockCount(value),
@@ -73,7 +74,7 @@ extension PlaceLocalizations on AppLocalizations {
 }
 
 final _quantity = RegExp(
-  r'^(\d+) (cargadores|eléctricas|mecánicas|anclajes libres|plazas|bicicletas disponibles)$',
+  r'^(\d+) (cargador|cargadores|eléctricas|mecánicas|anclajes libres|plazas|bicicletas disponibles)$',
 );
 final _freeSpaces = RegExp(r'^(\d+) de (\d+) libres$');
 final _chargerNumber = RegExp(r'^Cargador (\d+)$');

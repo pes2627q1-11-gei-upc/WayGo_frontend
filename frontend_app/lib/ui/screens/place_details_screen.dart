@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:waygo/l10n/localizations.dart';
+import 'package:intl/intl.dart';
+
+import '../../data/repositories/api_place_reviews_impl.dart';
+import '../../domain/adapters/place_reviews.dart';
+import '../controllers/place_reviews_bloc.dart';
+import '../widgets/reviews/place_reviews_section.dart';
 
 import 'availability_notifications_screen.dart';
 import '../widgets/availability_alert_confirmation.dart';
@@ -23,6 +29,7 @@ class PlaceDetailsScreen extends StatefulWidget {
     required this.onDestinationSelected,
     this.demoData = false,
     this.reviewsSection,
+    this.reviewSource,
     this.createAvailabilityAlert,
     this.loadAvailabilityAlertActive,
     this.deactivateAvailabilityAlert,
@@ -48,12 +55,15 @@ class PlaceDetailsScreen extends StatefulWidget {
   final bool demoData;
   // Aquí se incorporarán las reseñas cuando exista esa funcionalidad.
   final Widget? reviewsSection;
+  final PlaceReviews? reviewSource;
 
   @override
   State<PlaceDetailsScreen> createState() => _PlaceDetailsScreenState();
 }
 
-class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBindingObserver {
+class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
+    with WidgetsBindingObserver {
+  PlaceReviewsBloc? _reviews;
   bool _alertActive = false;
   bool _deactivationOpen = false;
   bool _checkingAlert = false;
@@ -63,6 +73,7 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
   @override
   void initState() {
     super.initState();
+    _initReviews();
     _checkAlert();
     WidgetsBinding.instance.addObserver(this);
     AvailabilityAlertEvents.instance.addListener(_checkAlert);
@@ -70,9 +81,38 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
 
   @override
   void dispose() {
+    _disposeReviews();
     WidgetsBinding.instance.removeObserver(this);
     AvailabilityAlertEvents.instance.removeListener(_checkAlert);
     super.dispose();
+  }
+
+  void _initReviews() {
+    if (widget.reviewsSection != null || widget.demoData) return;
+    final source =
+        widget.reviewSource ??
+        (widget.baseUrl == null
+            ? null
+            : ApiPlaceReviewsImpl(
+                baseUrl: widget.baseUrl!,
+                accessToken: widget.isGuest ? null : widget.accessToken,
+              ));
+    if (source == null) return;
+    _reviews = PlaceReviewsBloc(source)..addListener(_reviewsChanged);
+    _reviews!.load(widget.place.id);
+  }
+
+  void _reviewsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _disposeReviews({bool? ownsSource}) {
+    final bloc = _reviews;
+    if (bloc == null) return;
+    bloc.removeListener(_reviewsChanged);
+    bloc.dispose();
+    if (ownsSource ?? widget.reviewSource == null) bloc.source.dispose();
+    _reviews = null;
   }
 
   @override
@@ -84,7 +124,10 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
     final request = ++_alertRequest;
     final load = widget.loadAvailabilityAlertActive;
     if (load == null) return;
-    setState(() { _checkingAlert = true; _alertCheckFailed = false; });
+    setState(() {
+      _checkingAlert = true;
+      _alertCheckFailed = false;
+    });
     try {
       final active = await load();
       if (mounted && request == _alertRequest) {
@@ -104,6 +147,18 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
   @override
   void didUpdateWidget(covariant PlaceDetailsScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.reviewSource != widget.reviewSource ||
+        oldWidget.baseUrl != widget.baseUrl ||
+        oldWidget.accessToken != widget.accessToken ||
+        oldWidget.isGuest != widget.isGuest ||
+        oldWidget.demoData != widget.demoData ||
+        oldWidget.reviewsSection != widget.reviewsSection) {
+      _disposeReviews(ownsSource: oldWidget.reviewSource == null);
+      _initReviews();
+    } else if (oldWidget.place.id != widget.place.id ||
+        oldWidget.place.kind != widget.place.kind) {
+      _reviews?.load(widget.place.id);
+    }
     if (oldWidget.place.id != widget.place.id ||
         oldWidget.place.kind != widget.place.kind) {
       _alertActive = false;
@@ -145,7 +200,19 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
   Widget build(BuildContext context) {
     final place = widget.place;
     final demoData = widget.demoData;
-    final reviewsSection = widget.reviewsSection;
+    final reviewBloc = _reviews;
+    final reviewsSection =
+        widget.reviewsSection ??
+        (reviewBloc == null
+            ? null
+            : reviewBloc.loading
+            ? _ReviewStatus(message: context.l10n.reviewsLoading, loading: true)
+            : reviewBloc.failed
+            ? _ReviewStatus(
+                message: context.l10n.reviewsLoadError,
+                onRetry: () => reviewBloc.load(place.id),
+              )
+            : PlaceReviewsSection(reviews: reviewBloc.reviews));
     final onDirections = widget.onDirections;
     final onDestinationSelected = widget.onDestinationSelected;
     final bike = place.kind == PlaceKind.bikeStation;
@@ -241,6 +308,31 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
                     ),
                   ),
                 ),
+                if (reviewBloc != null &&
+                    !reviewBloc.loading &&
+                    !reviewBloc.failed) ...[
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      const Icon(
+                        Icons.star,
+                        color: Color(0xFFD8E9CB),
+                        size: 16,
+                      ),
+                      Text(
+                        reviewBloc.average == null
+                            ? context.l10n.reviewNoRating
+                            : '${NumberFormat.decimalPatternDigits(locale: Localizations.localeOf(context).languageCode, decimalDigits: 1).format(reviewBloc.average)} · ${context.l10n.reviewsCount(reviewBloc.reviews.length)}',
+                        style: const TextStyle(
+                          color: Color(0xFFD8E9CB),
+                          fontSize: 13,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -268,25 +360,78 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
               ),
             ),
           const SizedBox(height: 4),
-          FilledButton.icon(
-            onPressed: onDirections,
-            icon: const Icon(Icons.directions_outlined, size: 20),
-            label: Text(context.l10n.directions),
-            style: FilledButton.styleFrom(
-              backgroundColor: _green,
-              foregroundColor: Colors.white,
-              minimumSize: const Size.fromHeight(48),
+          if (reviewBloc == null)
+            FilledButton.icon(
+              onPressed: onDirections,
+              icon: const Icon(Icons.directions_outlined, size: 20),
+              label: Text(context.l10n.directions),
+              style: FilledButton.styleFrom(
+                backgroundColor: _green,
+                foregroundColor: Colors.white,
+                minimumSize: const Size.fromHeight(48),
+              ),
             ),
-          ),
-          if (place.canRequestAvailability || _alertActive || _checkingAlert || _alertCheckFailed) ...[
+          if (reviewBloc != null)
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final directions = FilledButton(
+                  onPressed: onDirections,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _green,
+                    foregroundColor: Colors.white,
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  child: Text(context.l10n.directions),
+                );
+                final review = OutlinedButton(
+                  onPressed: null,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: _forest,
+                    backgroundColor: Colors.white,
+                    side: const BorderSide(color: Color(0xFFD9E2D9)),
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  child: Text(context.l10n.writeReview),
+                );
+                if (constraints.maxWidth < 300 ||
+                    MediaQuery.textScalerOf(context).scale(14) > 20) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [directions, const SizedBox(height: 8), review],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: directions),
+                    const SizedBox(width: 12),
+                    Expanded(child: review),
+                  ],
+                );
+              },
+            ),
+          if (place.canRequestAvailability ||
+              _alertActive ||
+              _checkingAlert ||
+              _alertCheckFailed) ...[
             const SizedBox(height: 10),
             OutlinedButton.icon(
-              onPressed: _checkingAlert ? null : _alertCheckFailed ? _checkAlert : _alertActive ? _confirmDeactivation : () => showAvailabilityAlertEntry(
-                context, place,
-                createAlert: widget.createAvailabilityAlert == null ? null : _createAlert,
-              ),
+              onPressed: _checkingAlert
+                  ? null
+                  : _alertCheckFailed
+                  ? _checkAlert
+                  : _alertActive
+                  ? _confirmDeactivation
+                  : () => showAvailabilityAlertEntry(
+                      context,
+                      place,
+                      createAlert: widget.createAvailabilityAlert == null
+                          ? null
+                          : _createAlert,
+                    ),
               icon: Icon(
-                _alertActive ? Icons.notifications_active : Icons.notifications_none,
+                _alertActive
+                    ? Icons.notifications_active
+                    : Icons.notifications_none,
               ),
               label: Text(
                 _checkingAlert
@@ -314,10 +459,14 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
                 style: TextStyle(color: Colors.black54, fontSize: 12),
               ),
             ),
-          // Sin valoraciones ni reseñas ficticias mientras no estén implementadas.
           if (reviewsSection != null) ...[
             const SizedBox(height: 24),
             reviewsSection,
+            if (widget.isGuest)
+              Text(
+                context.l10n.reviewSignIn,
+                style: const TextStyle(color: Colors.black54, fontSize: 12),
+              ),
           ],
         ],
       ),
@@ -327,6 +476,37 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen> with WidgetsBin
       ),
     );
   }
+}
+
+class _ReviewStatus extends StatelessWidget {
+  const _ReviewStatus({
+    required this.message,
+    this.loading = false,
+    this.onRetry,
+  });
+  final String message;
+  final bool loading;
+  final VoidCallback? onRetry;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Text(
+        context.l10n.reviews,
+        style: const TextStyle(
+          color: _forest,
+          fontWeight: FontWeight.w700,
+          fontSize: 17,
+        ),
+      ),
+      const SizedBox(height: 8),
+      if (loading) const LinearProgressIndicator(),
+      Text(message),
+      if (onRetry != null)
+        TextButton(onPressed: onRetry, child: Text(context.l10n.retry)),
+    ],
+  );
 }
 
 class _InfoCard extends StatelessWidget {
@@ -345,13 +525,27 @@ class _InfoCard extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          context.localizedPlaceText(section.title)!,
-          style: const TextStyle(
-            color: _forest,
-            fontWeight: FontWeight.w700,
-            fontSize: 15,
-          ),
+        Row(
+          children: [
+            Icon(
+              section.title == 'Datos de la estación'
+                  ? Icons.pedal_bike_outlined
+                  : Icons.ev_station_outlined,
+              color: _green,
+              size: 22,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                context.localizedPlaceText(section.title)!,
+                style: const TextStyle(
+                  color: _forest,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 16,
+                ),
+              ),
+            ),
+          ],
         ),
         const Divider(height: 24, color: Color(0xFFE9EDE7)),
         LayoutBuilder(
@@ -362,34 +556,54 @@ class _InfoCard extends StatelessWidget {
                     MediaQuery.textScalerOf(context).scale(14) > 20
                 ? 1
                 : 2;
-            final width = (constraints.maxWidth - (columns - 1) * 16) / columns;
+            final width = (constraints.maxWidth - (columns - 1) * 10) / columns;
             return Wrap(
-              spacing: 16,
-              runSpacing: 18,
+              spacing: 10,
+              runSpacing: 10,
               children: [
                 for (final field in section.fields.entries)
                   SizedBox(
                     width: width,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          context.localizedPlaceText(field.key)!,
-                          style: const TextStyle(
-                            color: Colors.black54,
-                            fontSize: 12,
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF0F5ED),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                _fieldIcon(field.key),
+                                color: _green,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  context.localizedPlaceText(field.key)!,
+                                  style: const TextStyle(
+                                    color: _forest,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          context.localizedPlaceText(field.value)!,
-                          style: const TextStyle(
-                            color: _forest,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
+                          const SizedBox(height: 4),
+                          Text(
+                            context.localizedPlaceText(field.value)!,
+                            style: const TextStyle(
+                              color: _forest,
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
               ],
@@ -399,4 +613,19 @@ class _InfoCard extends StatelessWidget {
       ],
     ),
   );
+
+  IconData _fieldIcon(String field) => switch (field) {
+    'Bicicletas mecánicas' => Icons.pedal_bike_outlined,
+    'Bicicletas eléctricas' => Icons.electric_bike_outlined,
+    'Anclajes disponibles' || 'Capacidad' => Icons.local_parking_outlined,
+    'Conector' => Icons.power_outlined,
+    'Corriente' || 'Potencia' => Icons.bolt_outlined,
+    'Velocidad' => Icons.speed_outlined,
+    'Cargadores' => Icons.ev_station_outlined,
+    'Estado' => Icons.info_outline,
+    'Horario' || 'Actualizado' => Icons.schedule_outlined,
+    'Precio' => Icons.payments_outlined,
+    'Red' => Icons.hub_outlined,
+    _ => Icons.info_outline,
+  };
 }
