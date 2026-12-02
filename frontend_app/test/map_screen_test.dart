@@ -52,9 +52,16 @@ class _Location implements DeviceLocation {
   _Location(this.result);
 
   final Future<LatLng> Function() result;
+  int settingsOpenCount = 0;
 
   @override
   Future<LatLng> currentPosition() => result();
+
+  @override
+  Future<bool> openLocationSettings() async {
+    settingsOpenCount++;
+    return true;
+  }
 }
 
 class _ActiveVehicles implements Vehicles {
@@ -529,6 +536,57 @@ void main() {
         .widget<MarkerLayer>(find.byType(MarkerLayer))
         .markers;
     expect(markers.any((marker) => marker.point.latitude == 37.42), isTrue);
+  });
+
+  testWidgets('oculta el aviso al mover el mapa y solo lo repite en Mi ubicación', (
+    tester,
+  ) async {
+    final location = _Location(
+      () async => throw const DeviceLocationDisabledException(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          mapPlaces: _Response(() async => []),
+          deviceLocation: location,
+        ),
+      ),
+    );
+    await tester.pump();
+    final warning = find.text('La ubicación del dispositivo está desactivada.');
+    expect(warning, findsOneWidget);
+
+    final mapPoint =
+        tester.getTopLeft(find.byType(FlutterMap)) + const Offset(200, 40);
+    await tester.dragFrom(mapPoint, const Offset(80, 0));
+    await tester.pump();
+    expect(warning, findsNothing);
+    await tester.pumpAndSettle();
+    expect(warning, findsNothing);
+
+    await tester.tapAt(mapPoint);
+    await tester.pump();
+    expect(warning, findsNothing);
+
+    await tester.tap(find.byTooltip('Mi ubicación'));
+    await tester.pump();
+    expect(warning, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1999));
+    expect(warning, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(warning, findsNothing);
+
+    await tester.tap(find.byTooltip('Mi ubicación'));
+    await tester.pump();
+    expect(warning, findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Ajustes'));
+    await tester.pumpAndSettle();
+    expect(location.settingsOpenCount, 1);
+    expect(warning, findsNothing);
+
+    await tester.tapAt(mapPoint);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(warning, findsNothing);
   });
 
   testWidgets('mantiene el mapa si se deniega la ubicación', (tester) async {
