@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:waygo/l10n/localizations.dart';
 
 import '../../domain/entities/user_profile.dart';
 import '../../domain/usecases/update_user_profile.dart';
@@ -70,7 +71,7 @@ class EditarPerfilState extends State<EditarPerfil> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        title: const Text('Datos personales'),
+        title: Text(context.l10n.personalDetails),
         backgroundColor: Colors.white,
         foregroundColor: primaryGreen,
       ),
@@ -85,8 +86,8 @@ class EditarPerfilState extends State<EditarPerfil> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text(
-                      'Edita la información de tu cuenta',
+                    Text(
+                      context.l10n.editAccountDetails,
                       style: TextStyle(
                         fontSize: 20,
                         fontWeight: FontWeight.bold,
@@ -96,13 +97,13 @@ class EditarPerfilState extends State<EditarPerfil> {
                     TextFormField(
                       controller: nameController,
                       maxLength: 50,
-                      decoration: const InputDecoration(
-                        labelText: 'Nombre',
+                      decoration: InputDecoration(
+                        labelText: context.l10n.name,
                         border: OutlineInputBorder(),
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
-                          return 'Escribe tu nombre.';
+                          return context.l10n.enterName;
                         }
                         return null;
                       },
@@ -111,16 +112,16 @@ class EditarPerfilState extends State<EditarPerfil> {
                     TextFormField(
                       controller: usernameController,
                       maxLength: 50,
-                      decoration: const InputDecoration(
-                        labelText: 'Nombre de usuario',
+                      decoration: InputDecoration(
+                        labelText: context.l10n.username,
                         border: OutlineInputBorder(),
                       ),
                       validator: (value) {
                         if (value == null || value.trim().isEmpty) {
-                          return 'Escribe tu nombre de usuario.';
+                          return context.l10n.enterUsername;
                         }
                         if (value.trim().contains(' ')) {
-                          return 'El usuario no puede contener espacios.';
+                          return context.l10n.usernameNoSpaces;
                         }
                         return null;
                       },
@@ -136,7 +137,9 @@ class EditarPerfilState extends State<EditarPerfil> {
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 16),
                           child: Text(
-                            editarPerfilBloc.errorMessage!,
+                            context.localizedMessage(
+                              editarPerfilBloc.errorMessage,
+                            )!,
                             style: const TextStyle(color: Colors.red),
                           ),
                         );
@@ -163,7 +166,7 @@ class EditarPerfilState extends State<EditarPerfil> {
                                     color: Colors.white,
                                   ),
                                 )
-                              : const Text('Guardar cambios'),
+                              : Text(context.l10n.saveChanges),
                         );
                       },
                     ),

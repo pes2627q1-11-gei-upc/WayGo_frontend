@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:waygo/l10n/localizations.dart';
 
 import '../../data/repositories/api_map_places_impl.dart';
 import '../../data/repositories/api_availability_alerts.dart';
@@ -97,10 +98,10 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         Navigator.of(context).popUntil((route) => route == mapRoute);
         unawaited(_showDetails(place));
       } else {
-        error = 'El lugar del enlace ya no está disponible.';
+        error = context.l10n.linkedPlaceUnavailable;
       }
     } catch (_) {
-      error = 'No se pudo cargar el lugar del enlace. Inténtalo de nuevo.';
+      error = context.l10n.linkedPlaceLoadError;
     } finally {
       api.dispose();
     }
@@ -185,15 +186,13 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         alert.kind == 'bike' ? PlaceKind.bikeStation : PlaceKind.charger,
       );
       if (!mounted || SessionStore.instance.session != session) return;
-      if (station == null) throw StateError('Estación no disponible');
+      if (station == null) throw StateError(context.l10n.stationUnavailable);
       await _showDetails(station);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('No se pudo abrir la estación. Inténtalo de nuevo.'),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l10n.openStationError)));
       }
     } finally {
       api.dispose();
@@ -340,8 +339,8 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     } catch (error) {
       if (!mounted) return;
       final message = error is DeviceLocationException
-          ? error.message
-          : 'No se pudo obtener la ubicación actual. Inténtalo de nuevo.';
+          ? context.localizedMessage(error.message)!
+          : context.l10n.locationError;
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(message)));
       if (initial && !_hasMapGesture) {
@@ -367,9 +366,9 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   }
 
   void _showRouteError() {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('No se pudo abrir Google Maps.')),
-    );
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(context.l10n.googleMapsOpenError)));
   }
 
   @override
@@ -398,9 +397,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                           child: Padding(
                             padding: const EdgeInsets.all(12),
                             child: Text(
-                              mapEmptyMessage(
-                                'No hay estaciones ni puntos de carga en esta zona.',
-                              ),
+                              mapEmptyMessage(context.l10n.noPlacesInArea),
                               textAlign: TextAlign.center,
                             ),
                           ),
@@ -421,8 +418,8 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                           child: TextButton.icon(
                             onPressed: _reload,
                             icon: const Icon(Icons.refresh, size: 16),
-                            label: const Text(
-                              'No se pudo actualizar. Reintentar',
+                            label: Text(
+                              context.l10n.mapRefreshError,
                               style: TextStyle(fontSize: 11),
                             ),
                           ),
@@ -434,18 +431,20 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                       child: _mapLabel(
                         _bloc.mapState == MapLoadState.ready
                             ? _demoData
-                                  ? '${_bloc.places.length} puntos · Datos de demostración'
-                                  : '${_bloc.places.length} puntos'
+                                  ? context.l10n.demoPointCount(
+                                      _bloc.places.length,
+                                    )
+                                  : context.l10n.pointCount(_bloc.places.length)
                             : _demoData
-                            ? 'Datos de demostración'
-                            : 'Ubicaciones',
+                            ? context.l10n.demoData
+                            : context.l10n.locations,
                       ),
                     ),
                     Positioned(
                       top: 8,
                       right: 8,
                       child: IconButton.filledTonal(
-                        tooltip: 'Actualizar mapa',
+                        tooltip: context.l10n.refreshMap,
                         onPressed: _reload,
                         icon: const Icon(Icons.refresh, color: _darkGreen),
                       ),
@@ -454,7 +453,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                       top: 60,
                       right: 8,
                       child: IconButton.filledTonal(
-                        tooltip: 'Mi ubicación',
+                        tooltip: context.l10n.myLocation,
                         onPressed: _isLocating ? null : _locate,
                         icon: _isLocating
                             ? const SizedBox(
@@ -582,14 +581,14 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Mi vehículo',
+                context.l10n.myVehicle,
                 style: TextStyle(fontSize: 11, color: Colors.black54),
               ),
               Text(
                 _bloc.activeVehicle?.name ??
                     (widget.isGuest
-                        ? 'Modo invitado'
-                        : 'Sin vehículo seleccionado'),
+                        ? context.l10n.guestMode
+                        : context.l10n.noVehicleSelected),
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w700,
@@ -600,7 +599,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
           ),
         ),
         IconButton(
-          tooltip: 'Notificaciones',
+          tooltip: context.l10n.notifications,
           icon: const Icon(Icons.notifications_none, color: _darkGreen),
           onPressed: () => Navigator.push<void>(
             context,
@@ -631,13 +630,13 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
               border: Border.all(color: const Color(0xFFE0E6DF)),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: const Row(
+            child: Row(
               children: [
                 Icon(Icons.search, color: _brightGreen),
                 SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Buscar estaciones o direcciones',
+                    context.l10n.searchPlaces,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(color: Colors.black45, fontSize: 13),
                   ),
@@ -648,7 +647,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         ),
         const SizedBox(width: 8),
         IconButton.filledTonal(
-          tooltip: 'Filtros del mapa',
+          tooltip: context.l10n.mapFilters,
           onPressed: _bloc.supportsFilters ? openFilters : null,
           icon: const Icon(Icons.tune),
           style: IconButton.styleFrom(
@@ -685,16 +684,24 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
     child: Row(
       children: [
-        kindFilterChip('Cargadores', Icons.electric_bolt, PlaceKind.charger),
-        kindFilterChip('Bicicletas', Icons.pedal_bike, PlaceKind.bikeStation),
+        kindFilterChip(
+          context.l10n.chargers,
+          Icons.electric_bolt,
+          PlaceKind.charger,
+        ),
+        kindFilterChip(
+          context.l10n.bikes,
+          Icons.pedal_bike,
+          PlaceKind.bikeStation,
+        ),
         quickFilterChip(
-          'Disponibles',
+          context.l10n.availablePlural,
           Icons.check_circle_outline,
           selected: _bloc.availableOnly,
           onTap: _bloc.toggleAvailable,
         ),
         quickFilterChip(
-          'DC Rápido',
+          context.l10n.fastDc,
           Icons.bolt,
           selected: _bloc.fastDcOnly,
           onTap: _bloc.canUseFastDc ? _bloc.toggleFastDc : null,
@@ -743,7 +750,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
 
   String mapEmptyMessage(String unfilteredMessage) {
     if (_bloc.filters.isActive) {
-      return 'No hay resultados con estos filtros.';
+      return context.l10n.noFilterResults;
     }
     return unfilteredMessage;
   }
@@ -768,15 +775,15 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
             const SizedBox(height: 12),
             Text(
               loading
-                  ? 'Cargando puntos del mapa…'
+                  ? context.l10n.loadingMapPlaces
                   : failed
-                  ? 'No se pudieron cargar las ubicaciones.'
-                  : mapEmptyMessage('No hay ubicaciones disponibles.'),
+                  ? context.l10n.mapPlacesLoadError
+                  : mapEmptyMessage(context.l10n.noLocations),
               textAlign: TextAlign.center,
             ),
             if (failed) ...[
               const SizedBox(height: 10),
-              TextButton(onPressed: _reload, child: const Text('Reintentar')),
+              TextButton(onPressed: _reload, child: Text(context.l10n.retry)),
             ],
           ],
         ),
@@ -810,12 +817,12 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
               children: [
                 Expanded(
                   child: Text(
-                    _bloc.selectedPlace?.name ?? 'Punto seleccionado',
+                    _bloc.selectedPlace?.name ?? context.l10n.selectedPlace,
                     style: const TextStyle(color: Colors.white),
                   ),
                 ),
                 IconButton(
-                  tooltip: 'Cerrar información',
+                  tooltip: context.l10n.closeInformation,
                   onPressed: _bloc.clearSelection,
                   icon: const Icon(Icons.close, color: Colors.white),
                 ),
@@ -825,14 +832,14 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
             if (!loading)
               Text(
                 missing
-                    ? 'Este punto ya no está disponible.'
-                    : 'No se pudo cargar la información del punto.',
+                    ? context.l10n.placeUnavailable
+                    : context.l10n.placeLoadError,
                 style: const TextStyle(color: Colors.white),
               ),
             if (!loading)
               TextButton(
                 onPressed: _bloc.retryDetails,
-                child: const Text('Reintentar'),
+                child: Text(context.l10n.retry),
               ),
           ],
         ),
@@ -930,8 +937,8 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         deactivateAvailabilityAlert: () => _deleteStationAlert(place),
         createAvailabilityAlert: () async {
           if (_demoData) {
-            throw const AvailabilityAlertException(
-              'Los datos de demostración no permiten crear avisos reales.',
+            throw AvailabilityAlertException(
+              context.l10n.demoAlertsUnavailable,
             );
           }
           final api = ApiAvailabilityAlerts(

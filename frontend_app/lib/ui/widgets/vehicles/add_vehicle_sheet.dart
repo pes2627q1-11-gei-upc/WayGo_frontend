@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:waygo/l10n/localizations.dart';
 
 import '../../../domain/adapters/vehicles.dart';
 import '../../../domain/models/vehicle.dart';
@@ -54,7 +55,7 @@ class _AddVehicleSheetState extends State<AddVehicleSheet> {
       setState(() {
         _makes = makes;
         if (makes.isEmpty) {
-          _error = 'El catálogo no contiene vehículos disponibles.';
+          _error = context.l10n.noCatalogVehicles;
         }
       });
     } catch (e) {
@@ -62,7 +63,7 @@ class _AddVehicleSheetState extends State<AddVehicleSheet> {
       setState(
         () => _error = e is VehiclesException
             ? e.message
-            : 'No se pudo cargar el catálogo.',
+            : context.l10n.catalogLoadError,
       );
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -114,10 +115,10 @@ class _AddVehicleSheetState extends State<AddVehicleSheet> {
     autovalidateMode: AutovalidateMode.onUserInteraction,
     validator: (text) {
       final value = text?.trim() ?? '';
-      if (value.isEmpty) return 'Completa este campo.';
+      if (value.isEmpty) return context.l10n.completeField;
       if (!RegExp(r'^[0-9]+([.,][0-9]{1,2})?$').hasMatch(value) ||
           (_number(controller) ?? double.infinity) > 99999.99) {
-        return 'Valor entre 0 y 99999,99 (máx. 2 decimales).';
+        return context.l10n.technicalInputRange;
       }
       return null;
     },
@@ -140,8 +141,8 @@ class _AddVehicleSheetState extends State<AddVehicleSheet> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'Añadir vehículo',
+              Text(
+                context.l10n.addVehicle,
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
@@ -157,18 +158,21 @@ class _AddVehicleSheetState extends State<AddVehicleSheet> {
                   ),
                 )
               else if (_makes.isEmpty) ...[
-                Text(_error ?? 'Catálogo no disponible.'),
+                Text(
+                  context.localizedMessage(_error) ??
+                      context.l10n.catalogUnavailable,
+                ),
                 TextButton(
                   onPressed: _loadCatalog,
-                  child: const Text('Reintentar'),
+                  child: Text(context.l10n.retry),
                 ),
               ] else ...[
                 SearchableCatalogField(
-                  label: 'Marca',
+                  label: context.l10n.brand,
                   options: _makes.map((make) => make.name).toList(),
                   value: _make?.name,
                   enabled: !_saving,
-                  validationMessage: 'Selecciona una marca.',
+                  validationMessage: context.l10n.selectBrand,
                   onSelected: (name) => setState(() {
                     if (_make?.name != name) {
                       _make = _makes.firstWhere((make) => make.name == name);
@@ -178,11 +182,11 @@ class _AddVehicleSheetState extends State<AddVehicleSheet> {
                 ),
                 const SizedBox(height: 14),
                 SearchableCatalogField(
-                  label: 'Modelo',
+                  label: context.l10n.model,
                   options: _make?.models ?? [],
                   value: _model,
                   enabled: !_saving && _make != null,
-                  validationMessage: 'Selecciona un modelo.',
+                  validationMessage: context.l10n.selectModel,
                   onSelected: (model) => setState(() => _model = model),
                 ),
                 const SizedBox(height: 14),
@@ -192,27 +196,27 @@ class _AddVehicleSheetState extends State<AddVehicleSheet> {
                   enabled: !_saving,
 
                   textCapitalization: TextCapitalization.characters,
-                  decoration: const InputDecoration(
-                    labelText: 'Matrícula',
+                  decoration: InputDecoration(
+                    labelText: context.l10n.licensePlate,
                     hintText: '1234 BCD',
-                    helperText:
-                        '4 números y 3 consonantes (sin vocales, Ñ ni Q).',
+                    helperText: context.l10n.licensePlateHelp,
                     helperMaxLines: 2,
                   ),
                   autovalidateMode: AutovalidateMode.onUserInteraction,
-                  validator: validateLicensePlate,
+                  validator: (value) =>
+                      context.localizedMessage(validateLicensePlate(value)),
                 ),
                 const SizedBox(height: 22),
-                const Text(
-                  'Datos de carga y batería',
+                Text(
+                  context.l10n.chargingAndBattery,
                   style: TextStyle(
                     fontWeight: FontWeight.w700,
                     color: Color(0xFF2B4E3E),
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
-                  'Todos los campos son obligatorios. Introduce los datos de tu versión; indica 0 si no admite carga AC o DC.',
+                Text(
+                  context.l10n.chargingFieldsHelp,
                   style: TextStyle(fontSize: 12, color: Colors.black54),
                 ),
                 const SizedBox(height: 14),
@@ -220,12 +224,12 @@ class _AddVehicleSheetState extends State<AddVehicleSheet> {
                   initialValue: _chargers,
                   autovalidateMode: AutovalidateMode.onUserInteraction,
                   validator: (_) => _chargers.isEmpty
-                      ? 'Selecciona al menos un conector.'
+                      ? context.l10n.selectAtLeastOneConnector
                       : null,
                   builder: (field) => Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text('Conectores (entre 1 y 2)'),
+                      Text(context.l10n.connectorSelection),
                       Wrap(
                         spacing: 8,
                         children: [
@@ -264,13 +268,23 @@ class _AddVehicleSheetState extends State<AddVehicleSheet> {
                   ),
                 ),
                 const SizedBox(height: 10),
-                _technicalInput('vehicle-ac', 'Potencia máxima AC', 'kW', _ac),
+                _technicalInput(
+                  'vehicle-ac',
+                  context.l10n.maximumAcPower,
+                  'kW',
+                  _ac,
+                ),
                 const SizedBox(height: 12),
-                _technicalInput('vehicle-dc', 'Potencia máxima DC', 'kW', _dc),
+                _technicalInput(
+                  'vehicle-dc',
+                  context.l10n.maximumDcPower,
+                  'kW',
+                  _dc,
+                ),
                 const SizedBox(height: 12),
                 _technicalInput(
                   'vehicle-battery',
-                  'Capacidad de batería',
+                  context.l10n.batteryCapacity,
                   'kWh',
                   _battery,
                 ),
@@ -278,7 +292,7 @@ class _AddVehicleSheetState extends State<AddVehicleSheet> {
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: Text(
-                      _error!,
+                      context.localizedMessage(_error)!,
                       style: TextStyle(
                         color: Theme.of(context).colorScheme.error,
                       ),
@@ -290,12 +304,14 @@ class _AddVehicleSheetState extends State<AddVehicleSheet> {
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF558B42),
                   ),
-                  child: Text(_saving ? 'Guardando…' : 'Guardar vehículo'),
+                  child: Text(
+                    _saving ? context.l10n.saving : context.l10n.saveVehicle,
+                  ),
                 ),
               ],
               TextButton(
                 onPressed: _saving ? null : () => Navigator.pop(context),
-                child: const Text('Cancelar'),
+                child: Text(context.l10n.cancel),
               ),
             ],
           ),
