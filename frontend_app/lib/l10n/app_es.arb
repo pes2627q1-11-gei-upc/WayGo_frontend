@@ -12,6 +12,7 @@
   "reviewDeleted": "Reseña eliminada correctamente.",
   "reviewDeleteError": "No se pudo eliminar la reseña. Inténtalo de nuevo.",
   "likeReview": "Me gusta",
+  "reviewReactionError": "No se pudo actualizar la reacción. Inténtalo de nuevo.",
   "dislikeReview": "No me gusta",
   "reviewExperience": "¿Cómo fue tu experiencia?",
   "reviewHelp": "Tu opinión ayuda a otros usuarios.",

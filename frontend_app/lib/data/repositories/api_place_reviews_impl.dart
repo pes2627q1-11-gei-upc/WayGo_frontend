@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../../domain/adapters/place_reviews.dart';
 import '../../domain/models/place_review.dart';
 import '../../domain/models/review_draft.dart';
+import '../../domain/models/review_reaction.dart';
 import 'session_store.dart';
 
 class ApiPlaceReviewsImpl implements PlaceReviews {
@@ -78,7 +79,11 @@ class ApiPlaceReviewsImpl implements PlaceReviews {
 
   @override
   Future<List<PlaceReview>> list(String pointId) async {
-    final response = await _request('GET', _uri([pointId]));
+    final response = await _request(
+      'GET',
+      _uri([pointId]),
+      authenticated: accessToken?.isNotEmpty == true,
+    );
     if (response.statusCode != 200) throw StateError('Reviews unavailable');
     final data = _json(response);
     if (data is! List) throw const FormatException('Invalid review list');
@@ -103,9 +108,54 @@ class ApiPlaceReviewsImpl implements PlaceReviews {
           comment: row['comment'] as String? ?? '',
           createdAt: DateTime.parse(row['date'] as String).toLocal(),
           isOwn: username != null && username == row['username'],
+          reactions: _reactionState(row, 'my_reaction'),
         );
       }),
     );
+  }
+
+  ReviewReactionState _reactionState(Map row, String reactionKey) {
+    final likes = row['likes_count'];
+    final dislikes = row['dislikes_count'];
+    final reaction = row[reactionKey];
+    if (likes is! int ||
+        likes < 0 ||
+        dislikes is! int ||
+        dislikes < 0 ||
+        !row.containsKey(reactionKey) ||
+        (reaction != null && reaction != 'like' && reaction != 'dislike')) {
+      throw const FormatException('Invalid reaction state');
+    }
+    return ReviewReactionState(
+      likes: likes,
+      dislikes: dislikes,
+      reaction: reaction == null
+          ? null
+          : ReviewReaction.values.byName(reaction as String),
+    );
+  }
+
+  @override
+  Future<ReviewReactionState> react(
+    String reviewId,
+    ReviewReaction? reaction,
+  ) async {
+    final response = await _request(
+      reaction == null ? 'DELETE' : 'POST',
+      _uri([reviewId, 'reaction']),
+      authenticated: true,
+      body: reaction == null ? null : {'kind': reaction.name},
+    );
+    if (response.statusCode != 200) throw StateError('Reaction unavailable');
+    final value = _json(response);
+    if (value is! Map || value['review_id']?.toString() != reviewId) {
+      throw const FormatException('Invalid reaction review');
+    }
+    final state = _reactionState(value, 'reaction');
+    if (state.reaction != reaction) {
+      throw const FormatException('Invalid reaction');
+    }
+    return state;
   }
 
   @override
