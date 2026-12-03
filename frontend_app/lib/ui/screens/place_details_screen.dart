@@ -187,8 +187,9 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
         !mounted ||
         _reviews != bloc ||
         widget.place.id != pointId ||
-        !_canWriteReview)
+        !_canWriteReview) {
       return;
+    }
     final deleted = await bloc.delete(pointId, review);
     if (!mounted || _reviews != bloc || widget.place.id != pointId) return;
     ScaffoldMessenger.of(context).showSnackBar(
