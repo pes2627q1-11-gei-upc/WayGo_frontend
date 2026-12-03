@@ -55,7 +55,7 @@ void main() {
     },
   );
 
-  test('publica usando el contrato real con token', () async {
+  test('publica y modifica usando el contrato real con token', () async {
     var calls = 0;
     final api = ApiPlaceReviewsImpl(
       baseUrl: base,
@@ -63,8 +63,7 @@ void main() {
       sessionStore: SessionStore(),
       client: MockClient((req) async {
         expect(req.headers['Authorization'], 'Bearer test-token');
-        calls++;
-        {
+        if (calls++ == 0) {
           expect(req.method, 'POST');
           expect(req.url.path, '/api/v1/reviews/');
           expect(jsonDecode(req.body), {
@@ -74,10 +73,15 @@ void main() {
           });
           return http.Response('{}', 201);
         }
+        expect(req.method, 'PATCH');
+        expect(req.url.path, '/api/v1/reviews/1/edit/');
+        expect(jsonDecode(req.body), {'rating': 4, 'comment': ''});
+        return http.Response('{}', 200);
       }),
     );
     await api.publish(draft);
-    expect(calls, 1);
+    await api.update('1', draft);
+    expect(calls, 2);
   });
 
   test('un invitado puede consultar, pero no publicar', () async {
@@ -120,5 +124,6 @@ void main() {
     );
     await expectLater(unavailable.list('bicing_2'), throwsStateError);
     await expectLater(unavailable.publish(draft), throwsStateError);
+    await expectLater(unavailable.update('1', draft), throwsStateError);
   });
 }

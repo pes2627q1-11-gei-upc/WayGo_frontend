@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../data/repositories/api_place_reviews_impl.dart';
 import '../../domain/adapters/place_reviews.dart';
+import '../../domain/models/place_review.dart';
 import '../../domain/models/review_draft.dart';
 import '../controllers/place_reviews_bloc.dart';
 import '../widgets/reviews/place_reviews_section.dart';
@@ -122,9 +123,11 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
     _reviews = null;
   }
 
-  Future<void> _writeReview() async {
+  Future<void> _writeReview([PlaceReview? editing]) async {
     final bloc = _reviews;
-    if (!_canWriteReview || bloc == null) {
+    if (!_canWriteReview ||
+        bloc == null ||
+        (editing != null && !editing.isOwn)) {
       return;
     }
     final place = widget.place;
@@ -133,6 +136,8 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
         builder: (_) => WriteReviewScreen(
           place: place,
           publisher: bloc.source,
+          editor: bloc.source,
+          editingReview: editing,
           selectedNavigationIndex: widget.selectedNavigationIndex,
           onDestinationSelected: widget.onDestinationSelected,
         ),
@@ -144,8 +149,15 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
         widget.place.id != place.id) {
       return;
     }
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(context.l10n.reviewPublished)));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          editing == null
+              ? context.l10n.reviewPublished
+              : context.l10n.reviewUpdated,
+        ),
+      ),
+    );
     await bloc.load(place.id);
   }
 
@@ -246,7 +258,10 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
                 message: context.l10n.reviewsLoadError,
                 onRetry: () => reviewBloc.load(place.id),
               )
-            : PlaceReviewsSection(reviews: reviewBloc.reviews));
+            : PlaceReviewsSection(
+                reviews: reviewBloc.reviews,
+                onEdit: _canWriteReview ? _writeReview : null,
+              ));
     final onDirections = widget.onDirections;
     final onDestinationSelected = widget.onDestinationSelected;
     final bike = place.kind == PlaceKind.bikeStation;

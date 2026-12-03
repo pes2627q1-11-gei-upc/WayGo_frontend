@@ -20,10 +20,12 @@ class PlaceReviewsSection extends StatelessWidget {
     super.key,
     required this.reviews,
     this.demoData = false,
+    this.onEdit,
   });
 
   final List<PlaceReview> reviews;
   final bool demoData;
+  final ValueChanged<PlaceReview>? onEdit;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -52,15 +54,17 @@ class PlaceReviewsSection extends StatelessWidget {
       if (reviews.isEmpty)
         Text(context.l10n.noReviews)
       else
-        for (final review in reviews) _ReviewCard(review: review),
+        for (final review in reviews)
+          _ReviewCard(review: review, onEdit: onEdit),
     ],
   );
 }
 
 class _ReviewCard extends StatelessWidget {
-  const _ReviewCard({required this.review});
+  const _ReviewCard({required this.review, this.onEdit});
 
   final PlaceReview review;
+  final ValueChanged<PlaceReview>? onEdit;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -124,7 +128,13 @@ class _ReviewCard extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: review.isOwn
                   ? [
-                      _action(_editIcon, context.l10n.editReview),
+                      _action(
+                        _editIcon,
+                        context.l10n.editReview,
+                        onPressed: onEdit == null
+                            ? null
+                            : () => onEdit!(review),
+                      ),
                       _action(_deleteIcon, context.l10n.deleteReview),
                     ]
                   : [
@@ -139,20 +149,21 @@ class _ReviewCard extends StatelessWidget {
   );
 
   // Las acciones se conectarán en las historias correspondientes.
-  Widget _action(String path, String label) => IconButton(
-    tooltip: label,
-    onPressed: null,
-    disabledColor: _forest,
-    iconSize: 18,
-    padding: EdgeInsets.zero,
-    visualDensity: VisualDensity.compact,
-    constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-    icon: SvgPicture.string(
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
-      'fill="none" stroke="#2B4E3E" stroke-width="1.7" '
-      'stroke-linecap="round" stroke-linejoin="round">$path</svg>',
-      width: 21,
-      height: 21,
-    ),
-  );
+  Widget _action(String path, String label, {VoidCallback? onPressed}) =>
+      IconButton(
+        tooltip: label,
+        onPressed: onPressed,
+        disabledColor: _forest,
+        iconSize: 18,
+        padding: EdgeInsets.zero,
+        visualDensity: VisualDensity.compact,
+        constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+        icon: SvgPicture.string(
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
+          'fill="none" stroke="#2B4E3E" stroke-width="1.7" '
+          'stroke-linecap="round" stroke-linejoin="round">$path</svg>',
+          width: 21,
+          height: 21,
+        ),
+      );
 }
