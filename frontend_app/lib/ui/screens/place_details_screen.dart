@@ -71,6 +71,7 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
       !widget.isGuest &&
       !widget.demoData &&
       _reviews != null &&
+      !_reviews!.deleting &&
       (widget.accessToken?.isNotEmpty == true || widget.reviewSource != null);
   bool _alertActive = false;
   bool _deactivationOpen = false;
@@ -159,6 +160,44 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
       ),
     );
     await bloc.load(place.id);
+  }
+
+  Future<void> _deleteReview(PlaceReview review) async {
+    final bloc = _reviews;
+    if (!_canWriteReview || bloc == null || !review.isOwn) return;
+    final pointId = widget.place.id;
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(context.l10n.deleteReview),
+        content: Text(context.l10n.reviewDeleteConfirmation),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(context.l10n.cancel),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(context.l10n.deleteReview),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true ||
+        !mounted ||
+        _reviews != bloc ||
+        widget.place.id != pointId ||
+        !_canWriteReview)
+      return;
+    final deleted = await bloc.delete(pointId, review);
+    if (!mounted || _reviews != bloc || widget.place.id != pointId) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          deleted ? context.l10n.reviewDeleted : context.l10n.reviewDeleteError,
+        ),
+      ),
+    );
   }
 
   @override
@@ -261,6 +300,7 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
             : PlaceReviewsSection(
                 reviews: reviewBloc.reviews,
                 onEdit: _canWriteReview ? _writeReview : null,
+                onDelete: _canWriteReview ? _deleteReview : null,
               ));
     final onDirections = widget.onDirections;
     final onDestinationSelected = widget.onDestinationSelected;

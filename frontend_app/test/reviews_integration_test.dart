@@ -18,6 +18,8 @@ const place = MapPlace(
 
 class FakeReviews implements PlaceReviews {
   bool fail = false;
+  bool failDelete = false;
+  int deletes = 0;
   final rows = <PlaceReview>[];
   int loads = 0;
   @override
@@ -59,6 +61,13 @@ class FakeReviews implements PlaceReviews {
   }
 
   @override
+  Future<void> delete(String reviewId) async {
+    deletes++;
+    if (failDelete) throw StateError('offline');
+    rows.removeWhere((r) => r.id == reviewId && r.isOwn);
+  }
+
+  @override
   void dispose() {}
 }
 
@@ -77,6 +86,84 @@ Widget app(FakeReviews source, {String language = 'es', bool guest = false}) =>
     );
 
 void main() {
+  testWidgets('confirma la eliminación y actualiza valoración y lista', (
+    tester,
+  ) async {
+    final source = FakeReviews()
+      ..rows.add(
+        PlaceReview(
+          id: '1',
+          author: 'user',
+          rating: 5,
+          comment: 'Mi reseña',
+          createdAt: DateTime(2026, 12, 2),
+          isOwn: true,
+        ),
+      )
+      ..rows.add(
+        PlaceReview(
+          id: '2',
+          author: 'other',
+          rating: 3,
+          comment: 'Otra reseña',
+          createdAt: DateTime(2026, 12, 2),
+          isOwn: false,
+        ),
+      );
+    await tester.pumpWidget(app(source));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byTooltip('Eliminar reseña').hitTestable(),
+      100,
+    );
+    expect(find.byTooltip('Eliminar reseña'), findsOneWidget);
+    await tester.tap(find.byTooltip('Eliminar reseña'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(source.deletes, 0);
+    await tester.tap(find.byTooltip('Eliminar reseña'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Eliminar reseña'));
+    await tester.pumpAndSettle();
+    expect(source.deletes, 1);
+    expect(source.rows.single.id, '2');
+    expect(find.text('Mi reseña'), findsNothing);
+    expect(find.text('Otra reseña'), findsOneWidget);
+    expect(find.text('3,0 · 1 reseñas'), findsOneWidget);
+  });
+
+  testWidgets('si falla la eliminación se conserva la reseña', (tester) async {
+    final source = FakeReviews()
+      ..failDelete = true
+      ..rows.add(
+        PlaceReview(
+          id: '1',
+          author: 'user',
+          rating: 4,
+          comment: 'Mi reseña',
+          createdAt: DateTime(2026, 12, 2),
+          isOwn: true,
+        ),
+      );
+    await tester.pumpWidget(app(source));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byTooltip('Eliminar reseña').hitTestable(),
+      100,
+    );
+    await tester.tap(find.byTooltip('Eliminar reseña'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Eliminar reseña'));
+    await tester.pumpAndSettle();
+    expect(source.rows, hasLength(1));
+    expect(find.text('Mi reseña'), findsOneWidget);
+    expect(
+      find.text('No se pudo eliminar la reseña. Inténtalo de nuevo.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets(
     'publica con valoración sola, recarga y edita una reseña propia',
     (tester) async {

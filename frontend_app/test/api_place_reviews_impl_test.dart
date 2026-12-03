@@ -26,6 +26,22 @@ void main() {
     comment: '',
   );
 
+  test('elimina una reseña con DELETE autenticado y respuesta 204', () async {
+    final api = ApiPlaceReviewsImpl(
+      baseUrl: base,
+      accessToken: 'test-token',
+      sessionStore: SessionStore(),
+      client: MockClient((req) async {
+        expect(req.method, 'DELETE');
+        expect(req.url.path, '/api/v1/reviews/1/delete/');
+        expect(req.headers['Authorization'], 'Bearer test-token');
+        expect(req.body, isEmpty);
+        return http.Response('', 204);
+      }),
+    );
+    await api.delete('1');
+  });
+
   test(
     'consulta pública e identifica las reseñas propias por el perfil',
     () async {
@@ -98,6 +114,7 @@ void main() {
     );
     expect((await api.list('bicing_2')).single.isOwn, isFalse);
     await expectLater(api.publish(draft), throwsA(isA<SessionRejected>()));
+    await expectLater(api.delete('1'), throwsA(isA<SessionRejected>()));
     expect(calls, 1);
   });
 
@@ -125,5 +142,6 @@ void main() {
     await expectLater(unavailable.list('bicing_2'), throwsStateError);
     await expectLater(unavailable.publish(draft), throwsStateError);
     await expectLater(unavailable.update('1', draft), throwsStateError);
+    await expectLater(unavailable.delete('1'), throwsStateError);
   });
 }
