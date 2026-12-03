@@ -9,6 +9,7 @@ class PlaceReviewsBloc extends ChangeNotifier {
   List<PlaceReview> reviews = const [];
   bool loading = false;
   bool failed = false;
+  bool deleting = false;
   bool _disposed = false;
   int _request = 0;
 
@@ -31,6 +32,32 @@ class PlaceReviewsBloc extends ChangeNotifier {
     } finally {
       if (!_disposed && request == _request) {
         loading = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<bool> delete(String pointId, PlaceReview review) async {
+    if (_disposed ||
+        deleting ||
+        !review.isOwn ||
+        !reviews.any((item) => item.id == review.id && item.isOwn)) {
+      return false;
+    }
+    deleting = true;
+    final request = _request;
+    notifyListeners();
+    try {
+      await source.delete(review.id);
+      if (!_disposed && request == _request) {
+        await load(pointId);
+      }
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      if (!_disposed) {
+        deleting = false;
         notifyListeners();
       }
     }

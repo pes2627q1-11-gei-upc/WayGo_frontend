@@ -21,11 +21,13 @@ class PlaceReviewsSection extends StatelessWidget {
     required this.reviews,
     this.demoData = false,
     this.onEdit,
+    this.onDelete,
   });
 
   final List<PlaceReview> reviews;
   final bool demoData;
   final ValueChanged<PlaceReview>? onEdit;
+  final ValueChanged<PlaceReview>? onDelete;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -55,16 +57,17 @@ class PlaceReviewsSection extends StatelessWidget {
         Text(context.l10n.noReviews)
       else
         for (final review in reviews)
-          _ReviewCard(review: review, onEdit: onEdit),
+          _ReviewCard(review: review, onEdit: onEdit, onDelete: onDelete),
     ],
   );
 }
 
 class _ReviewCard extends StatelessWidget {
-  const _ReviewCard({required this.review, this.onEdit});
+  const _ReviewCard({required this.review, this.onEdit, this.onDelete});
 
   final PlaceReview review;
   final ValueChanged<PlaceReview>? onEdit;
+  final ValueChanged<PlaceReview>? onDelete;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -135,7 +138,13 @@ class _ReviewCard extends StatelessWidget {
                             ? null
                             : () => onEdit!(review),
                       ),
-                      _action(_deleteIcon, context.l10n.deleteReview),
+                      _action(
+                        _deleteIcon,
+                        context.l10n.deleteReview,
+                        onPressed: onDelete == null
+                            ? null
+                            : () => onDelete!(review),
+                      ),
                     ]
                   : [
                       _action(_likeIcon, context.l10n.likeReview),

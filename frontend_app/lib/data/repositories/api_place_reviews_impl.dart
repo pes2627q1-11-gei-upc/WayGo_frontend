@@ -135,6 +135,16 @@ class ApiPlaceReviewsImpl implements PlaceReviews {
   }
 
   @override
+  Future<void> delete(String reviewId) async {
+    final response = await _request(
+      'DELETE',
+      _uri([reviewId, 'delete']),
+      authenticated: true,
+    );
+    if (response.statusCode != 204) throw StateError('Review not deleted');
+  }
+
+  @override
   void dispose() {
     if (_ownsClient) _client.close();
   }
