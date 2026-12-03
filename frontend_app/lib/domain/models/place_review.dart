@@ -1,3 +1,5 @@
+import 'review_reaction.dart';
+
 class PlaceReview {
   const PlaceReview({
     required this.id,
@@ -6,6 +8,11 @@ class PlaceReview {
     required this.comment,
     required this.createdAt,
     this.isOwn = false,
+    this.reactions = const ReviewReactionState(
+      likes: 0,
+      dislikes: 0,
+      reaction: null,
+    ),
   }) : assert(rating >= 1 && rating <= 5);
 
   final String id;
@@ -14,4 +21,15 @@ class PlaceReview {
   final String comment;
   final DateTime createdAt;
   final bool isOwn;
+  final ReviewReactionState reactions;
+
+  PlaceReview withReactions(ReviewReactionState state) => PlaceReview(
+    id: id,
+    author: author,
+    rating: rating,
+    comment: comment,
+    createdAt: createdAt,
+    isOwn: isOwn,
+    reactions: state,
+  );
 }

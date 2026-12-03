@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../domain/adapters/place_reviews.dart';
 import '../../domain/models/place_review.dart';
+import '../../domain/models/review_reaction.dart';
 
 class PlaceReviewsBloc extends ChangeNotifier {
   PlaceReviewsBloc(this.source);
@@ -10,6 +11,7 @@ class PlaceReviewsBloc extends ChangeNotifier {
   bool loading = false;
   bool failed = false;
   bool deleting = false;
+  final Set<String> reacting = {};
   bool _disposed = false;
   int _request = 0;
 
@@ -58,6 +60,44 @@ class PlaceReviewsBloc extends ChangeNotifier {
     } finally {
       if (!_disposed) {
         deleting = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<bool> toggleReaction(String reviewId, ReviewReaction reaction) async {
+    if (_disposed ||
+        loading ||
+        failed ||
+        deleting ||
+        reacting.contains(reviewId)) {
+      return false;
+    }
+    final index = reviews.indexWhere(
+      (review) => review.id == reviewId && !review.isOwn,
+    );
+    if (index < 0) return false;
+    final previous = reviews[index];
+    final next = previous.reactions.reaction == reaction ? null : reaction;
+    final request = _request;
+    reacting.add(reviewId);
+    notifyListeners();
+    try {
+      final state = await source.react(reviewId, next);
+      if (!_disposed && request == _request) {
+        reviews = List.unmodifiable(
+          reviews.map(
+            (review) =>
+                review.id == reviewId ? review.withReactions(state) : review,
+          ),
+        );
+      }
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      if (!_disposed) {
+        reacting.remove(reviewId);
         notifyListeners();
       }
     }

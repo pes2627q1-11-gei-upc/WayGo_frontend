@@ -5,6 +5,7 @@ import 'package:waygo/domain/adapters/place_reviews.dart';
 import 'package:waygo/domain/models/map_place.dart';
 import 'package:waygo/domain/models/place_review.dart';
 import 'package:waygo/domain/models/review_draft.dart';
+import 'package:waygo/domain/models/review_reaction.dart';
 import 'package:waygo/l10n/app_localizations.dart';
 import 'package:waygo/ui/screens/place_details_screen.dart';
 import 'package:waygo/ui/screens/write_review_screen.dart';
@@ -19,6 +20,8 @@ const place = MapPlace(
 class FakeReviews implements PlaceReviews {
   bool fail = false;
   bool failDelete = false;
+  bool failReaction = false;
+  int reactions = 0;
   int deletes = 0;
   final rows = <PlaceReview>[];
   int loads = 0;
@@ -57,6 +60,7 @@ class FakeReviews implements PlaceReviews {
       comment: draft.comment,
       createdAt: original.createdAt,
       isOwn: true,
+      reactions: original.reactions,
     );
   }
 
@@ -65,6 +69,31 @@ class FakeReviews implements PlaceReviews {
     deletes++;
     if (failDelete) throw StateError('offline');
     rows.removeWhere((r) => r.id == reviewId && r.isOwn);
+  }
+
+  @override
+  Future<ReviewReactionState> react(
+    String reviewId,
+    ReviewReaction? reaction,
+  ) async {
+    reactions++;
+    if (failReaction) throw StateError('offline');
+    final index = rows.indexWhere((r) => r.id == reviewId && !r.isOwn);
+    if (index < 0) throw StateError('unknown');
+    final previous = rows[index].reactions;
+    final state = ReviewReactionState(
+      likes:
+          previous.likes -
+          (previous.reaction == ReviewReaction.like ? 1 : 0) +
+          (reaction == ReviewReaction.like ? 1 : 0),
+      dislikes:
+          previous.dislikes -
+          (previous.reaction == ReviewReaction.dislike ? 1 : 0) +
+          (reaction == ReviewReaction.dislike ? 1 : 0),
+      reaction: reaction,
+    );
+    rows[index] = rows[index].withReactions(state);
+    return state;
   }
 
   @override
@@ -86,6 +115,119 @@ Widget app(FakeReviews source, {String language = 'es', bool guest = false}) =>
     );
 
 void main() {
+  testWidgets('las reacciones propias y de invitados no son interactivas', (
+    tester,
+  ) async {
+    final source = FakeReviews()
+      ..rows.add(
+        PlaceReview(
+          id: '1',
+          author: 'user',
+          rating: 4,
+          comment: 'Mi reseña',
+          createdAt: DateTime(2026, 12, 2),
+          isOwn: true,
+          reactions: const ReviewReactionState(
+            likes: 3,
+            dislikes: 2,
+            reaction: null,
+          ),
+        ),
+      );
+    await tester.pumpWidget(app(source));
+    await tester.pumpAndSettle();
+    final like = find.byWidgetPredicate(
+      (widget) => widget is IconButton && widget.tooltip == 'Me gusta',
+    );
+    await tester.scrollUntilVisible(like, 100);
+    expect(tester.widget<IconButton>(like).onPressed, isNull);
+    expect(find.descendant(of: like, matching: find.text('3')), findsOneWidget);
+    source.rows
+      ..clear()
+      ..add(
+        PlaceReview(
+          id: '2',
+          author: 'other',
+          rating: 3,
+          comment: 'Otra reseña',
+          createdAt: DateTime(2026, 12, 2),
+        ),
+      );
+    await tester.pumpWidget(app(source, guest: true));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(like, 100);
+    expect(tester.widget<IconButton>(like).onPressed, isNull);
+    expect(source.reactions, 0);
+  });
+
+  testWidgets('reacciona, cambia y retira sin recargar la lista', (
+    tester,
+  ) async {
+    final source = FakeReviews()
+      ..rows.add(
+        PlaceReview(
+          id: '2',
+          author: 'other',
+          rating: 3,
+          comment: 'Otra reseña',
+          createdAt: DateTime(2026, 12, 2),
+        ),
+      );
+    await tester.pumpWidget(app(source));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byTooltip('Me gusta').hitTestable(),
+      100,
+    );
+    await tester.tap(find.byTooltip('Me gusta'));
+    await tester.pumpAndSettle();
+    expect(source.rows.single.reactions.reaction, ReviewReaction.like);
+    expect(source.rows.single.reactions.likes, 1);
+    expect(
+      find.descendant(of: find.byTooltip('Me gusta'), matching: find.text('1')),
+      findsOneWidget,
+    );
+    await tester.tap(find.byTooltip('No me gusta'));
+    await tester.pumpAndSettle();
+    expect(source.rows.single.reactions.likes, 0);
+    expect(source.rows.single.reactions.dislikes, 1);
+    await tester.tap(find.byTooltip('No me gusta'));
+    await tester.pumpAndSettle();
+    expect(source.rows.single.reactions.reaction, isNull);
+    expect(source.rows.single.reactions.dislikes, 0);
+    expect(source.reactions, 3);
+    expect(source.loads, 1);
+  });
+
+  testWidgets('si falla la reacción conserva el estado y muestra el error', (
+    tester,
+  ) async {
+    final source = FakeReviews()
+      ..failReaction = true
+      ..rows.add(
+        PlaceReview(
+          id: '2',
+          author: 'other',
+          rating: 3,
+          comment: 'Otra reseña',
+          createdAt: DateTime(2026, 12, 2),
+        ),
+      );
+    await tester.pumpWidget(app(source));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byTooltip('Me gusta').hitTestable(),
+      100,
+    );
+    await tester.tap(find.byTooltip('Me gusta'));
+    await tester.pumpAndSettle();
+    expect(source.rows.single.reactions.likes, 0);
+    expect(
+      find.text('No se pudo actualizar la reacción. Inténtalo de nuevo.'),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('confirma la eliminación y actualiza valoración y lista', (
     tester,
   ) async {

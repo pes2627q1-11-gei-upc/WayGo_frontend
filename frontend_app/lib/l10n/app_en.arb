@@ -12,6 +12,7 @@
   "reviewDeleted": "Review deleted successfully.",
   "reviewDeleteError": "Could not delete the review. Please try again.",
   "likeReview": "Like",
+  "reviewReactionError": "Could not update the reaction. Please try again.",
   "dislikeReview": "Dislike",
   "reviewExperience": "How was your experience?",
   "reviewHelp": "Your opinion helps other users.",

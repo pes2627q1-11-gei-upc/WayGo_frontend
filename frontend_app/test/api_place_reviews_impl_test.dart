@@ -7,6 +7,7 @@ import 'package:waygo/data/repositories/api_place_reviews_impl.dart';
 import 'package:waygo/data/repositories/session_store.dart';
 import 'package:waygo/domain/models/map_place.dart';
 import 'package:waygo/domain/models/review_draft.dart';
+import 'package:waygo/domain/models/review_reaction.dart';
 
 Map<String, dynamic> review(int id, String username, int rating) => {
   'id': id,
@@ -15,6 +16,9 @@ Map<String, dynamic> review(int id, String username, int rating) => {
   'date': '2026-12-02T10:00:00Z',
   'rating': rating,
   'comment': 'Molt bé',
+  'likes_count': 2,
+  'dislikes_count': 1,
+  'my_reaction': username == 'other' ? 'like' : null,
 };
 
 void main() {
@@ -55,7 +59,7 @@ void main() {
             return http.Response(jsonEncode({'username': 'yanick'}), 200);
           }
           expect(req.url.path, '/api/v1/reviews/bicing_2/');
-          expect(req.headers['Authorization'], isNull);
+          expect(req.headers['Authorization'], 'Bearer test-token');
           return http.Response.bytes(
             utf8.encode(
               jsonEncode([review(1, 'yanick', 5), review(2, 'other', 3)]),
@@ -68,8 +72,44 @@ void main() {
       expect(result.map((r) => r.isOwn), [true, false]);
       expect(result.first.comment, 'Molt bé');
       expect(result.first.id, '1');
+      expect(result.last.reactions.likes, 2);
+      expect(result.last.reactions.dislikes, 1);
+      expect(result.last.reactions.reaction, ReviewReaction.like);
     },
   );
+
+  test('añade, cambia y retira reacciones con el contrato real', () async {
+    var calls = 0;
+    final api = ApiPlaceReviewsImpl(
+      baseUrl: base,
+      accessToken: 'test-token',
+      sessionStore: SessionStore(),
+      client: MockClient((req) async {
+        expect(req.url.path, '/api/v1/reviews/2/reaction/');
+        expect(req.headers['Authorization'], 'Bearer test-token');
+        final expected = ['like', 'dislike', null][calls++];
+        expect(req.method, expected == null ? 'DELETE' : 'POST');
+        if (expected != null) {
+          expect(jsonDecode(req.body), {'kind': expected});
+        } else {
+          expect(req.body, isEmpty);
+        }
+        return http.Response(
+          jsonEncode({
+            'review_id': 2,
+            'reaction': expected,
+            'likes_count': expected == 'like' ? 3 : 2,
+            'dislikes_count': expected == 'dislike' ? 2 : 1,
+          }),
+          200,
+        );
+      }),
+    );
+    expect((await api.react('2', ReviewReaction.like)).likes, 3);
+    expect((await api.react('2', ReviewReaction.dislike)).dislikes, 2);
+    expect((await api.react('2', null)).reaction, isNull);
+    expect(calls, 3);
+  });
 
   test('publica y modifica usando el contrato real con token', () async {
     var calls = 0;
@@ -115,6 +155,10 @@ void main() {
     expect((await api.list('bicing_2')).single.isOwn, isFalse);
     await expectLater(api.publish(draft), throwsA(isA<SessionRejected>()));
     await expectLater(api.delete('1'), throwsA(isA<SessionRejected>()));
+    await expectLater(
+      api.react('1', ReviewReaction.like),
+      throwsA(isA<SessionRejected>()),
+    );
     expect(calls, 1);
   });
 
@@ -143,5 +187,6 @@ void main() {
     await expectLater(unavailable.publish(draft), throwsStateError);
     await expectLater(unavailable.update('1', draft), throwsStateError);
     await expectLater(unavailable.delete('1'), throwsStateError);
+    await expectLater(unavailable.react('1', null), throwsStateError);
   });
 }

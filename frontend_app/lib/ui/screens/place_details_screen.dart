@@ -6,6 +6,7 @@ import '../../data/repositories/api_place_reviews_impl.dart';
 import '../../domain/adapters/place_reviews.dart';
 import '../../domain/models/place_review.dart';
 import '../../domain/models/review_draft.dart';
+import '../../domain/models/review_reaction.dart';
 import '../controllers/place_reviews_bloc.dart';
 import '../widgets/reviews/place_reviews_section.dart';
 import 'write_review_screen.dart';
@@ -67,12 +68,13 @@ class PlaceDetailsScreen extends StatefulWidget {
 class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
     with WidgetsBindingObserver {
   PlaceReviewsBloc? _reviews;
-  bool get _canWriteReview =>
+  bool get _canReact =>
       !widget.isGuest &&
       !widget.demoData &&
       _reviews != null &&
       !_reviews!.deleting &&
       (widget.accessToken?.isNotEmpty == true || widget.reviewSource != null);
+  bool get _canWriteReview => _canReact && _reviews!.reacting.isEmpty;
   bool _alertActive = false;
   bool _deactivationOpen = false;
   bool _checkingAlert = false;
@@ -201,6 +203,22 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
     );
   }
 
+  Future<void> _toggleReaction(
+    PlaceReview review,
+    ReviewReaction reaction,
+  ) async {
+    final bloc = _reviews;
+    if (!_canReact || bloc == null || review.isOwn) return;
+    final pointId = widget.place.id;
+    final updated = await bloc.toggleReaction(review.id, reaction);
+    if (!mounted || _reviews != bloc || widget.place.id != pointId) return;
+    if (!updated) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.reviewReactionError)));
+    }
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _checkAlert();
@@ -302,6 +320,8 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
                 reviews: reviewBloc.reviews,
                 onEdit: _canWriteReview ? _writeReview : null,
                 onDelete: _canWriteReview ? _deleteReview : null,
+                onReaction: _canReact ? _toggleReaction : null,
+                reacting: reviewBloc.reacting,
               ));
     final onDirections = widget.onDirections;
     final onDestinationSelected = widget.onDestinationSelected;

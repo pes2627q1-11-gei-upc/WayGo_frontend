@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../domain/models/place_review.dart';
+import '../../../domain/models/review_reaction.dart';
 import '../../../l10n/localizations.dart';
 
 const _forest = Color(0xFF2B4E3E);
@@ -22,12 +23,16 @@ class PlaceReviewsSection extends StatelessWidget {
     this.demoData = false,
     this.onEdit,
     this.onDelete,
+    this.onReaction,
+    this.reacting = const {},
   });
 
   final List<PlaceReview> reviews;
   final bool demoData;
   final ValueChanged<PlaceReview>? onEdit;
   final ValueChanged<PlaceReview>? onDelete;
+  final void Function(PlaceReview, ReviewReaction)? onReaction;
+  final Set<String> reacting;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -57,17 +62,28 @@ class PlaceReviewsSection extends StatelessWidget {
         Text(context.l10n.noReviews)
       else
         for (final review in reviews)
-          _ReviewCard(review: review, onEdit: onEdit, onDelete: onDelete),
+          _ReviewCard(
+            review: review,
+            onEdit: onEdit,
+            onDelete: onDelete,
+            onReaction: reacting.contains(review.id) ? null : onReaction,
+          ),
     ],
   );
 }
 
 class _ReviewCard extends StatelessWidget {
-  const _ReviewCard({required this.review, this.onEdit, this.onDelete});
+  const _ReviewCard({
+    required this.review,
+    this.onEdit,
+    this.onDelete,
+    this.onReaction,
+  });
 
   final PlaceReview review;
   final ValueChanged<PlaceReview>? onEdit;
   final ValueChanged<PlaceReview>? onDelete;
+  final void Function(PlaceReview, ReviewReaction)? onReaction;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -127,6 +143,14 @@ class _ReviewCard extends StatelessWidget {
                 ),
               ),
             ),
+            if (review.isOwn)
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _reactionAction(context, ReviewReaction.like),
+                  _reactionAction(context, ReviewReaction.dislike),
+                ],
+              ),
             Row(
               mainAxisSize: MainAxisSize.min,
               children: review.isOwn
@@ -147,8 +171,8 @@ class _ReviewCard extends StatelessWidget {
                       ),
                     ]
                   : [
-                      _action(_likeIcon, context.l10n.likeReview),
-                      _action(_dislikeIcon, context.l10n.dislikeReview),
+                      _reactionAction(context, ReviewReaction.like),
+                      _reactionAction(context, ReviewReaction.dislike),
                     ],
             ),
           ],
@@ -157,7 +181,45 @@ class _ReviewCard extends StatelessWidget {
     ),
   );
 
-  // Las acciones se conectarán en las historias correspondientes.
+  Widget _reactionAction(BuildContext context, ReviewReaction kind) {
+    final like = kind == ReviewReaction.like;
+    final selected = review.reactions.reaction == kind;
+    final count = like ? review.reactions.likes : review.reactions.dislikes;
+    final label = like ? context.l10n.likeReview : context.l10n.dislikeReview;
+    final path = like ? _likeIcon : _dislikeIcon;
+    return Semantics(
+      selected: selected,
+      child: IconButton(
+        tooltip: label,
+        onPressed: review.isOwn || onReaction == null
+            ? null
+            : () => onReaction!(review, kind),
+        style: IconButton.styleFrom(
+          backgroundColor: selected ? const Color(0xFFE7F1E2) : null,
+          disabledBackgroundColor: selected ? const Color(0xFFE7F1E2) : null,
+        ),
+        constraints: const BoxConstraints(minWidth: 48, minHeight: 40),
+        padding: const EdgeInsets.symmetric(horizontal: 5),
+        visualDensity: VisualDensity.compact,
+        icon: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _svg(path, selected ? '#6BA747' : '#2B4E3E'),
+            const SizedBox(width: 4),
+            Text(
+              '$count',
+              style: TextStyle(
+                color: selected ? _forest : Colors.black54,
+                fontSize: 12,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.normal,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _action(String path, String label, {VoidCallback? onPressed}) =>
       IconButton(
         tooltip: label,
@@ -167,12 +229,14 @@ class _ReviewCard extends StatelessWidget {
         padding: EdgeInsets.zero,
         visualDensity: VisualDensity.compact,
         constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-        icon: SvgPicture.string(
-          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
-          'fill="none" stroke="#2B4E3E" stroke-width="1.7" '
-          'stroke-linecap="round" stroke-linejoin="round">$path</svg>',
-          width: 21,
-          height: 21,
-        ),
+        icon: _svg(path, '#2B4E3E'),
       );
+
+  Widget _svg(String path, String color) => SvgPicture.string(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" '
+    'fill="none" stroke="$color" stroke-width="1.7" '
+    'stroke-linecap="round" stroke-linejoin="round">$path</svg>',
+    width: 21,
+    height: 21,
+  );
 }

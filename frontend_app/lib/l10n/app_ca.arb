@@ -12,6 +12,7 @@
   "reviewDeleted": "Ressenya eliminada correctament.",
   "reviewDeleteError": "No s'ha pogut eliminar la ressenya. Torna-ho a provar.",
   "likeReview": "M'agrada",
+  "reviewReactionError": "No s'ha pogut actualitzar la reacció. Torna-ho a provar.",
   "dislikeReview": "No m'agrada",
   "reviewExperience": "Com ha estat la teva experiència?",
   "reviewHelp": "La teva opinió ajuda altres usuaris.",
