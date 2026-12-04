@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:waygo/domain/adapters/device_location.dart';
+import 'package:waygo/domain/adapters/map_place_search.dart';
 import 'package:waygo/domain/adapters/map_places.dart';
 import 'package:waygo/domain/adapters/vehicles.dart';
 import 'package:waygo/domain/models/vehicle.dart';
@@ -49,6 +50,17 @@ class _DetailsResponse extends _Response {
   Future<MapPlace?> getPlace(MapPlace place) async => place;
 }
 
+class _SearchResponse implements MapPlaceSearch {
+  final requests = <String, Completer<List<MapPlace>>>{};
+
+  @override
+  Future<List<MapPlace>> search(String query) {
+    final response = Completer<List<MapPlace>>();
+    requests[query] = response;
+    return response.future;
+  }
+}
+
 class _Location implements DeviceLocation {
   _Location(this.result, {this.canOpenSettings = true});
 
@@ -81,6 +93,58 @@ class _ActiveVehicles implements Vehicles {
 }
 
 void main() {
+  testWidgets('busca desde tres caracteres e ignora respuestas anteriores', (
+    tester,
+  ) async {
+    const place = MapPlace(
+      id: 'search-bike',
+      name: 'Estación de Sants',
+      position: LatLng(41.378, 2.141),
+      kind: PlaceKind.bikeStation,
+      bikeSystem: 'Bicing',
+    );
+    final search = _SearchResponse();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          isGuest: true,
+          mapPlaces: _DetailsResponse(() async => []),
+          placeSearch: search,
+          deviceLocation: _Location(() async => const LatLng(41.3947, 2.1770)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final input = find.byKey(const ValueKey('map-search-field'));
+
+    await tester.enterText(input, 'sa ');
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(search.requests, isEmpty);
+
+    await tester.enterText(input, ' san ');
+    await tester.pump(const Duration(milliseconds: 299));
+    expect(search.requests, isEmpty);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(search.requests.keys, ['san']);
+
+    await tester.enterText(input, 'sants');
+    await tester.pump(const Duration(milliseconds: 300));
+    search.requests['sants']!.complete([place]);
+    await tester.pumpAndSettle();
+    search.requests['san']!.complete([]);
+    await tester.pumpAndSettle();
+
+    final result = find.widgetWithText(ListTile, place.name);
+    expect(result, findsOneWidget);
+    await tester.tap(result);
+    await tester.pumpAndSettle();
+
+    expect(result, findsNothing);
+    expect(find.text(place.name), findsOneWidget);
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    expect(map.mapController!.camera.center, place.position);
+  });
+
   testWidgets('agrupa más puntos con un contador por tipo y permite acercarse', (
     tester,
   ) async {

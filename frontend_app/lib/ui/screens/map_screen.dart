@@ -7,12 +7,14 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:waygo/l10n/localizations.dart';
 
 import '../../data/repositories/api_map_places_impl.dart';
+import '../../data/repositories/api_map_place_search_impl.dart';
 import '../../data/repositories/api_availability_alerts.dart';
 import '../../data/repositories/session_store.dart';
 import '../../data/repositories/demo_map_places_impl.dart';
 import '../../data/repositories/geolocator_device_location_impl.dart';
 import '../../data/repositories/user_info_impl.dart';
 import '../../domain/adapters/device_location.dart';
+import '../../domain/adapters/map_place_search.dart';
 import '../../domain/adapters/map_places.dart';
 import '../../domain/adapters/vehicles.dart';
 import '../navigation/map_route_observer.dart';
@@ -20,12 +22,15 @@ import '../navigation/place_link.dart';
 import '../../domain/models/map_place.dart';
 import '../../domain/models/availability_alert.dart';
 import '../../domain/usecases/get_user_profile.dart';
+import '../../domain/usecases/search_map_places.dart';
 import '../../domain/usecases/update_user_profile.dart';
 import '../controllers/map_bloc.dart';
+import '../controllers/map_search_bloc.dart';
 import '../widgets/common/waygo_bottom_navigation_bar.dart';
 import '../widgets/common/vehicle_brand_logo.dart';
 import '../widgets/map_filters_sheet.dart';
 import '../widgets/map_place_marker.dart';
+import '../widgets/map_search_results.dart';
 import '../widgets/map_widgets.dart';
 import 'consultar_perfil.dart';
 import 'place_details_screen.dart';
@@ -45,6 +50,7 @@ class MapScreen extends StatefulWidget {
     this.refreshToken,
     this.baseUrl,
     this.mapPlaces,
+    this.placeSearch,
     this.deviceLocation,
     this.vehiclesSource,
     this.availabilityAlertsLoader,
@@ -55,6 +61,7 @@ class MapScreen extends StatefulWidget {
   final String? refreshToken;
   final Uri? baseUrl;
   final MapPlaces? mapPlaces;
+  final MapPlaceSearch? placeSearch;
   final DeviceLocation? deviceLocation;
   final Vehicles? vehiclesSource;
   final AvailabilityAlertsLoader? availabilityAlertsLoader;
@@ -70,6 +77,10 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
 
   late final MapBloc _bloc;
   late final MapPlaces _source;
+  late final MapSearchBloc _searchBloc;
+  ApiMapPlaceSearchImpl? _searchApi;
+  final _searchText = TextEditingController();
+  final _searchFocus = FocusNode();
   late final DeviceLocation _locationSource;
   final MapController _mapController = MapController();
   LatLng? _currentLocation;
@@ -254,6 +265,10 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         );
     _locationSource = widget.deviceLocation ?? GeolocatorDeviceLocationImpl();
     _bloc = MapBloc(_source);
+    final searchSource =
+        widget.placeSearch ??
+        (_searchApi = ApiMapPlaceSearchImpl(baseUrl: _effectiveBaseUrl));
+    _searchBloc = MapSearchBloc(SearchMapPlaces(searchSource));
     _bloc.addListener(_refresh);
     _loadActiveVehicle();
     AvailabilityAlertEvents.instance.addListener(_openPendingAlert);
@@ -330,6 +345,10 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     mapRouteObserver.unsubscribe(this);
     _viewportTimer?.cancel();
     _locationWarningTimer?.cancel();
+    _searchBloc.dispose();
+    _searchApi?.dispose();
+    _searchText.dispose();
+    _searchFocus.dispose();
     _bloc.removeListener(_refresh);
     _bloc.dispose();
     _mapController.dispose();
@@ -607,6 +626,21 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                       child: SingleChildScrollView(child: _selectedPanel()),
                     ),
                   ),
+                Positioned(
+                  top: 0,
+                  left: 16,
+                  right: 16,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: constraints.maxHeight,
+                    ),
+                    child: MapSearchResults(
+                      bloc: _searchBloc,
+                      focusNode: _searchFocus,
+                      onSelected: _openSearchResult,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -730,26 +764,36 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     child: Row(
       children: [
         Expanded(
-          child: Container(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              border: Border.all(color: const Color(0xFFE0E6DF)),
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.search, color: _brightGreen),
-                SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    context.l10n.searchPlaces,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: Colors.black45, fontSize: 13),
-                  ),
+          child: ValueListenableBuilder<TextEditingValue>(
+            valueListenable: _searchText,
+            builder: (context, value, _) => TextField(
+              key: const ValueKey('map-search-field'),
+              controller: _searchText,
+              focusNode: _searchFocus,
+              onChanged: _searchBloc.updateQuery,
+              onTapOutside: (_) => _searchFocus.unfocus(),
+              style: const TextStyle(fontSize: 13),
+              decoration: InputDecoration(
+                hintText: context.l10n.searchPlaces,
+                prefixIcon: const Icon(Icons.search, color: _brightGreen),
+                suffixIcon: value.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: context.l10n.clearPlaceSearch,
+                        icon: const Icon(Icons.close),
+                        onPressed: _clearSearch,
+                      ),
+                filled: true,
+                fillColor: Colors.white,
+                isDense: true,
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
                 ),
-              ],
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(14),
+                  borderSide: const BorderSide(color: Color(0xFFE0E6DF)),
+                ),
+              ),
             ),
           ),
         ),
@@ -773,6 +817,22 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       ],
     ),
   );
+
+  void _clearSearch() {
+    _searchText.clear();
+    _searchBloc.updateQuery('');
+  }
+
+  void _openSearchResult(MapPlace place) {
+    _searchFocus.unfocus();
+    _clearSearch();
+    _onMapInteraction();
+    _hasMapGesture = true;
+    _mapController.move(place.position, maxMapZoom);
+    updateViewport(_mapController.camera);
+    _reload();
+    unawaited(_bloc.selectPlace(place));
+  }
 
   void openFilters() {
     _onMapInteraction();
