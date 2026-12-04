@@ -1,11 +1,14 @@
 import 'package:flutter/foundation.dart';
 
 import '../../domain/adapters/password_reset.dart';
+import '../../domain/models/auth_session.dart';
 
 class PasswordResetBloc extends ChangeNotifier {
-  PasswordResetBloc(this.source, {required this.finishSession});
+  PasswordResetBloc(this.source, {required this.restoreSession});
   final PasswordReset source;
-  final Future<void> Function() finishSession;
+  final Future<AuthSession?> Function() restoreSession;
+  AuthSession? retainedSession;
+  bool sessionCheckFailed = false;
   bool busy = false;
   bool linkSent = false;
   bool completed = false;
@@ -41,21 +44,23 @@ class PasswordResetBloc extends ChangeNotifier {
     }
   }
 
-  Future<void> request(String email) async {
-    if (busy || completed) return;
+  Future<bool> request(String email) async {
+    if (busy || completed) return false;
     final normalized = email.trim().toLowerCase();
     if (!RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(normalized)) {
       fieldErrors = {'email': 'Introduce un correo electrónico válido.'};
       error = null;
       _update();
-      return;
+      return false;
     }
     _start();
     try {
       await source.requestLink(normalized);
       linkSent = true;
+      return true;
     } catch (failure) {
       _failed(failure);
+      return false;
     } finally {
       busy = false;
       _update();
@@ -94,18 +99,32 @@ class PasswordResetBloc extends ChangeNotifier {
         token: link.token,
         newPassword: password,
       );
-      // No permitimos repetir el cambio si falla la limpieza de la sesión local.
+      // El cambio ya se completó; la sesión se comprueba por separado.
       completed = true;
-      await finishSession();
+      await _checkSession();
     } catch (failure) {
-      if (completed) {
-        error = 'La contraseña se ha actualizado. Cierra la aplicación e inicia sesión nuevamente.';
-      } else {
-        _failed(failure);
-      }
+      _failed(failure);
     } finally {
       busy = false;
       _update();
     }
+  }
+
+  Future<void> _checkSession() async {
+    sessionCheckFailed = false;
+    try {
+      retainedSession = await restoreSession();
+    } catch (_) {
+      // Un fallo de red no debe cerrar ni borrar la sesión guardada.
+      sessionCheckFailed = true;
+    }
+  }
+
+  Future<void> retrySession() async {
+    if (busy || !completed || !sessionCheckFailed) return;
+    _start();
+    await _checkSession();
+    busy = false;
+    _update();
   }
 }
