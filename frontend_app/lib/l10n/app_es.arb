@@ -1,0 +1,606 @@
+{
+  "@@locale": "es",
+  "reviews": "Reseñas",
+  "noReviews": "Todavía no hay reseñas.",
+  "reviewsLoading": "Cargando reseñas…",
+  "reviewsLoadError": "No se pudieron cargar las reseñas.",
+  "reviewsCount": "{count} reseñas",
+  "writeReview": "Escribir reseña",
+  "editReview": "Editar reseña",
+  "deleteReview": "Eliminar reseña",
+  "reviewDeleteConfirmation": "¿Seguro que quieres eliminar tu reseña? No podrás deshacer esta acción.",
+  "reviewDeleted": "Reseña eliminada correctamente.",
+  "reviewDeleteError": "No se pudo eliminar la reseña. Inténtalo de nuevo.",
+  "likeReview": "Me gusta",
+  "reviewReactionError": "No se pudo actualizar la reacción. Inténtalo de nuevo.",
+  "dislikeReview": "No me gusta",
+  "reviewExperience": "¿Cómo fue tu experiencia?",
+  "reviewHelp": "Tu opinión ayuda a otros usuarios.",
+  "reviewRating": "{rating} de 5 estrellas",
+  "reviewChooseRating": "Toca una estrella para valorar",
+  "reviewRatingRequired": "Selecciona una valoración.",
+  "reviewComment": "Tu reseña (opcional)",
+  "reviewCommentHint": "Cuéntanos tu experiencia en este lugar",
+  "reviewPublish": "Publicar reseña",
+  "reviewPublishError": "No se pudo publicar la reseña. Inténtalo de nuevo.",
+  "reviewEditError": "No se pudo modificar la reseña. Inténtalo de nuevo.",
+  "reviewPublished": "Reseña publicada correctamente.",
+  "reviewUpdated": "Reseña modificada correctamente.",
+  "reviewDemo": "Modo de demostración · No se enviará al servidor.",
+  "reviewSignIn": "Inicia sesión para escribir reseñas.",
+  "reviewNoRating": "Sin valoraciones",
+  "reviewOwn": "Tú",
+  "@reviewsCount": {"placeholders": {"count": {"type": "int"}}},
+  "@reviewRating": {"placeholders": {"rating": {"type": "int"}}},
+  "selectLanguage": "Seleccionar idioma",
+  "languageSaveError": "No se pudo guardar el idioma. Inténtalo de nuevo.",
+  "language": "Idioma",
+  "closeAlert": "Cerrar aviso",
+  "viewStation": "Ver estación",
+  "notifications": "Notificaciones",
+  "availabilityAlerts": "Avisos de disponibilidad",
+  "subscribedStations": "Estaciones a las que te has suscrito",
+  "alertsComingSoon": "La consulta de tus avisos estará disponible próximamente.",
+  "alertsLoadError": "No se pudieron cargar los avisos.",
+  "retry": "Reintentar",
+  "noAlerts": "Todavía no tienes avisos activos",
+  "deleteAlert": "Eliminar aviso",
+  "waitingForAvailability": "Aviso activo · Esperando disponibilidad",
+  "waitingForBikes": "Aviso activo · Esperando bicicletas disponibles",
+  "bikesAlreadyAvailable": "Ya hay bicicletas disponibles en esta estación",
+  "viewStationLink": "Ver estación ›",
+  "alertCreationUnavailable": "El alta de avisos no está configurada en esta pantalla.",
+  "alertCreationError": "No se pudo crear el aviso. Inténtalo de nuevo.",
+  "notifyAvailability": "Avisar disponibilidad",
+  "creatingAlert": "Creando aviso…",
+  "alertCreated": "Aviso creado correctamente.",
+  "alertAlreadyExists": "Ya tienes un aviso activo para esta estación.",
+  "close": "Cerrar",
+  "loggedOut": "Sesión cerrada correctamente.",
+  "guest": "Invitado",
+  "guestSession": "Estás usando una sesión de invitado.",
+  "loadingProfile": "Cargando perfil...",
+  "noProfileData": "No hay datos del perfil.",
+  "goldLevel": "Nivel: Oro",
+  "personalDetails": "Datos personales",
+  "editPersonalDetails": "Edita tu información personal",
+  "security": "Seguridad",
+  "changeYourPassword": "Cambia tu contraseña",
+  "help": "Ayuda",
+  "wayGoSupport": "Ayuda y soporte, sobre WayGo",
+  "signOut": "Cerrar Sesión",
+  "editAccountDetails": "Edita la información de tu cuenta",
+  "name": "Nombre",
+  "enterName": "Escribe tu nombre.",
+  "username": "Nombre de usuario",
+  "enterUsername": "Escribe tu nombre de usuario.",
+  "usernameNoSpaces": "El usuario no puede contener espacios.",
+  "saveChanges": "Guardar cambios",
+  "googleMapsOpenRetry": "No se pudo abrir Google Maps. Inténtalo de nuevo.",
+  "removeFavoriteTitle": "¿Eliminar de favoritos?",
+  "removeFavoriteCharger": "Este punto de carga dejará de aparecer en tus favoritos.",
+  "removeFavoriteStation": "Esta estación dejará de aparecer en tus favoritos.",
+  "cancel": "Cancelar",
+  "delete": "Eliminar",
+  "favorites": "Favoritos",
+  "signInToManageFavorites": "Inicia sesión con una cuenta registrada para gestionar tus favoritos.",
+  "noFavorites": "Todavía no tienes favoritos",
+  "howToSaveFavorite": "Guarda una estación o punto de carga desde el corazón de su ficha.",
+  "googleSignInSuccess": "¡Sesión iniciada con Google con éxito!",
+  "guestSignInError": "No se pudo iniciar la sesión invitada.",
+  "homeTagline": "Elige tu camino más sostenible",
+  "login": "Iniciar sesión",
+  "register": "Registrarse",
+  "continueWithGoogle": "Continuar con Google",
+  "continueAsGuest": "Continuar como invitado",
+  "enterEmailOrUsername": "Introduce tu correo electrónico o usuario.",
+  "enterPassword": "Introduce tu contraseña.",
+  "requiredFields": "Por favor, completa los campos requeridos.",
+  "signedIn": "¡Sesión iniciada con éxito!",
+  "signInError": "Error al iniciar sesión.",
+  "signInHeading": "Iniciar Sesión",
+  "useWayGoAccount": "Utiliza tu cuenta de WayGo",
+  "emailOrUsername": "Correo electrónico o usuario",
+  "emailOrUsernameHint": "alex.martin@email.com o usuario",
+  "password": "Contraseña",
+  "showPassword": "Mostrar contraseña",
+  "forgotPassword": "¿Has olvidado tu contraseña?",
+  "continueAction": "Continuar",
+  "noAccount": "¿No tienes cuenta? ",
+  "createAccount": "Crear cuenta",
+  "linkedPlaceUnavailable": "El lugar del enlace ya no está disponible.",
+  "linkedPlaceLoadError": "No se pudo cargar el lugar del enlace. Inténtalo de nuevo.",
+  "stationUnavailable": "Estación no disponible",
+  "openStationError": "No se pudo abrir la estación. Inténtalo de nuevo.",
+  "locationError": "No se pudo obtener la ubicación actual. Inténtalo de nuevo.",
+  "deviceLocationDisabled": "La ubicación del dispositivo está desactivada.",
+  "openLocationSettings": "Ajustes",
+  "enableDeviceLocationHint": "Abre Ajustes y activa la ubicación del dispositivo.",
+  "savedLocationCount": "{count, plural, one{{count} ubicación guardada} other{{count} ubicaciones guardadas}}",
+  "@savedLocationCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "googleMapsOpenError": "No se pudo abrir Google Maps.",
+  "noPlacesInArea": "No hay estaciones ni puntos de carga en esta zona.",
+  "mapRefreshError": "No se pudo actualizar. Reintentar",
+  "demoPointCount": "{count} puntos · Datos de demostración",
+  "@demoPointCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pointCount": "{count} puntos",
+  "@pointCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "demoData": "Datos de demostración",
+  "locations": "Ubicaciones",
+  "refreshMap": "Actualizar mapa",
+  "myLocation": "Mi ubicación",
+  "myVehicle": "Mi vehículo",
+  "guestMode": "Modo invitado",
+  "noVehicleSelected": "Sin vehículo seleccionado",
+  "searchPlaces": "Buscar estaciones o direcciones",
+  "clearPlaceSearch": "Borrar búsqueda",
+  "searchingPlaces": "Buscando ubicaciones…",
+  "placeSearchError": "No se pudieron buscar ubicaciones.",
+  "noPlaceSearchResults": "No se encontraron ubicaciones.",
+  "mapFilters": "Filtros del mapa",
+  "chargers": "Cargadores",
+  "bikes": "Bicicletas",
+  "availablePlural": "Disponibles",
+  "fastDc": "DC Rápido",
+  "noFilterResults": "No hay resultados con estos filtros.",
+  "loadingMapPlaces": "Cargando puntos del mapa…",
+  "mapPlacesLoadError": "No se pudieron cargar las ubicaciones.",
+  "noLocations": "No hay ubicaciones disponibles.",
+  "selectedPlace": "Punto seleccionado",
+  "closeInformation": "Cerrar información",
+  "placeUnavailable": "Este punto ya no está disponible.",
+  "placeLoadError": "No se pudo cargar la información del punto.",
+  "demoAlertsUnavailable": "Los datos de demostración no permiten crear avisos reales.",
+  "changePassword": "Cambiar contraseña",
+  "passwordUpdated": "Contraseña actualizada",
+  "signInWithNewPassword": "Inicia sesión nuevamente con tu nueva contraseña.",
+  "expiredLink": "El enlace no es válido o ha caducado.",
+  "requestNewLinkToContinue": "Solicita un enlace nuevo para continuar.",
+  "chooseNewPassword": "Elige tu nueva contraseña",
+  "newPasswordHelp": "Utiliza al menos 8 caracteres. Evita contraseñas comunes, solo números o datos personales.",
+  "newPassword": "Nueva contraseña",
+  "repeatNewPassword": "Repite la nueva contraseña",
+  "checkEmail": "Revisa tu correo",
+  "weWillSendLink": "Te enviaremos un enlace",
+  "passwordResetSentHelp": "Si existe una cuenta asociada a ese correo, recibirás un enlace para cambiar la contraseña. Revisa también la carpeta de spam.",
+  "passwordResetRequestHelp": "Introduce el correo de tu cuenta de WayGo. Recibirás un enlace para elegir una contraseña nueva.",
+  "email": "Correo electrónico",
+  "googlePasswordHelp": "Si accedes únicamente con Google, gestiona tu contraseña desde tu cuenta de Google.",
+  "goToSignIn": "Ir a iniciar sesión",
+  "requestAnotherLink": "Solicitar otro enlace",
+  "saveNewPassword": "Guardar nueva contraseña",
+  "resendLink": "Reenviar enlace",
+  "sendLink": "Enviar enlace",
+  "stationDetails": "Detalles de la estación",
+  "chargingPointDetails": "Detalles del punto de carga",
+  "bikeStation": "Estación de bicicletas",
+  "chargingPoint": "Punto de carga",
+  "nameUnavailable": "Nombre no disponible",
+  "locationUnavailable": "Ubicación no disponible",
+  "statusUnavailable": "Estado no disponible",
+  "stationData": "Datos de la estación",
+  "chargingData": "Datos de carga",
+  "information": "Información",
+  "unavailable": "No disponible",
+  "description": "Descripción",
+  "detailNumber": "Detalle {number}",
+  "@detailNumber": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
+  "directions": "Cómo llegar",
+  "checkingAlert": "Consultando aviso…",
+  "retryAlertCheck": "Reintentar consulta del aviso",
+  "activeAlert": "Aviso activo",
+  "demoDataAndLocation": "Datos y ubicación de demostración",
+  "nameRequired": "El nombre es obligatorio.",
+  "nameTooLong": "El nombre no puede tener más de 50 caracteres.",
+  "usernameRequired": "El nombre de usuario es obligatorio.",
+  "usernameTooLong": "El usuario no puede tener más de 50 caracteres.",
+  "usernameNoSpacesRegistration": "El nombre de usuario no puede contener espacios.",
+  "emailRequired": "El correo electrónico es obligatorio.",
+  "emailTooLong": "El correo electrónico es demasiado largo.",
+  "validEmailRequired": "Introduce un correo electrónico válido.",
+  "passwordRequired": "La contraseña es obligatoria.",
+  "passwordTooShort": "La contraseña debe tener al menos 8 caracteres.",
+  "passwordTooLong": "La contraseña no puede tener más de 128 caracteres.",
+  "correctFormErrors": "Por favor, corrige los errores en el formulario.",
+  "emailVerifiedAndSignedIn": "¡Email verificado y sesión iniciada con éxito!",
+  "emailVerified": "¡Email verificado correctamente! Inicia sesión para continuar.",
+  "accountRequiresVerification": "Tu cuenta requiere ser verificada antes de iniciar sesión.",
+  "registrationError": "Error al registrar usuario.",
+  "createAccountHeading": "Crear una cuenta",
+  "registrationHelp": "Introduce tus datos para\nregistrarte en esta aplicación",
+  "fullName": "Nombre y apellidos",
+  "usernameLabel": "Nombre usuario",
+  "emailAccessHelp": "Usa un correo al que tengas acceso.",
+  "createAccountButton": "Crear Cuenta",
+  "termsIntro": "Al hacer clic en crear cuenta, aceptas nuestros ",
+  "termsOfService": "Términos de Servicio",
+  "termsAndPrivacy": " y nuestra ",
+  "privacyPolicy": "Política de Privacidad",
+  "alreadyHaveAccount": "¿Ya tienes cuenta? ",
+  "signIn": "Iniciar sesión",
+  "vehicleAdded": "Vehículo añadido.",
+  "vehicleSelected": "Vehículo seleccionado.",
+  "deleteVehicle": "Eliminar vehículo",
+  "deleteVehicleConfirmation": "¿Quieres quitar {vehicle} ({plate}) de tus vehículos?",
+  "@deleteVehicleConfirmation": {
+    "placeholders": {
+      "vehicle": {
+        "type": "String"
+      },
+      "plate": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicleDeleted": "Vehículo eliminado.",
+  "yourVehicles": "Tus vehículos",
+  "signInToManageVehicles": "Inicia sesión con una cuenta registrada para gestionar tus vehículos.",
+  "noVehicles": "Todavía no tienes vehículos registrados.",
+  "addFirstVehicle": "Pulsa Añadir para registrar el primero.",
+  "selectMapVehicle": "Selecciona el vehículo que quieres utilizar en el mapa.",
+  "addVehicle": "Añadir vehículo",
+  "disableAlert": "Desactivar aviso",
+  "disableAlertConfirmation": "¿Estás seguro de que quieres desactivar el aviso de disponibilidad?",
+  "disableAlertComingSoon": "La desactivación estará disponible próximamente. Tu aviso sigue activo.",
+  "disableAlertError": "No se pudo desactivar el aviso. Inténtalo de nuevo.",
+  "accept": "Aceptar",
+  "vehicleBrandLogo": "Logo de {brand}",
+  "@vehicleBrandLogo": {
+    "placeholders": {
+      "brand": {
+        "type": "String"
+      }
+    }
+  },
+  "vehicle": "vehículo",
+  "map": "Mapa",
+  "vehicles": "Vehículos",
+  "profile": "Perfil",
+  "enterVerificationCode": "Introduce el código de verificación.",
+  "invalidVerificationCode": "Código incorrecto o caducado.",
+  "verificationCodeResent": "Se ha reenviado un nuevo código a tu correo.",
+  "verificationResendError": "No se pudo reenviar el código. Inténtalo más tarde.",
+  "codeSentTo": "Te enviamos un código a",
+  "codeContinueHelp": "Introdúcelo para continuar.",
+  "codeAbbreviation": "Cód.",
+  "enterCode": "Introduce el código",
+  "sendingCode": "Enviando código...",
+  "resendCode": "¿No has recibido el código? Reenviar",
+  "removeFavorite": "Quitar de favoritos",
+  "informationUnavailable": "Información no disponible",
+  "viewDetailsLink": "Ver detalles ›",
+  "favoriteSaved": "Guardado en favoritos.",
+  "favoriteRemoved": "Quitado de favoritos.",
+  "waitForOperation": "Espera a que termine la operación.",
+  "cannotSaveDemoData": "Los datos de demostración no se pueden guardar",
+  "signInToSaveFavorites": "Inicia sesión para guardar favoritos",
+  "saveFavorite": "Guardar en favoritos",
+  "resetFilters": "Restablecer filtros",
+  "applyFilters": "Aplicar filtros",
+  "useActiveVehicle": "Usar vehículo activo",
+  "currentType": "Tipo de corriente",
+  "chargingSpeed": "Velocidad de carga",
+  "semiFastCharging": "Semirrápida",
+  "fastCharging": "Rápida",
+  "ultraFastCharging": "Ultrarrápida",
+  "locationStatus": "Estado del punto",
+  "openLocation": "Abierto",
+  "closedLocation": "Cerrado",
+  "unknown": "Desconocido",
+  "chargerStatus": "Estado del cargador",
+  "available": "Disponible",
+  "occupied": "Ocupado",
+  "reserved": "Reservado",
+  "outOfService": "Fuera de servicio",
+  "minimumPower": "Potencia mínima (kW)",
+  "maximumPrice": "Precio máximo",
+  "bikeNetwork": "Red de bicicletas",
+  "stationStatus": "Estado de la estación",
+  "operational": "Operativa",
+  "minimumElectricBikes": "Mínimo de bicis eléctricas",
+  "minimumMechanicalBikes": "Mínimo de bicis mecánicas",
+  "minimumFreeDocks": "Mínimo de anclajes libres",
+  "chooseVehicleInVehicles": "Selecciona un vehículo en Vehículos.",
+  "noVehiclePower": "{vehicle} no tiene potencia AC o DC registrada.",
+  "@noVehiclePower": {
+    "placeholders": {
+      "vehicle": {
+        "type": "String"
+      }
+    }
+  },
+  "checkVehicleConnector": "Se usa la corriente de {vehicle}. Comprueba el conector en la ficha.",
+  "@checkVehicleConnector": {
+    "placeholders": {
+      "vehicle": {
+        "type": "String"
+      }
+    }
+  },
+  "matchVehicleCurrent": "Usa la corriente de {vehicle} para buscar puntos de recarga.",
+  "@matchVehicleCurrent": {
+    "placeholders": {
+      "vehicle": {
+        "type": "String"
+      }
+    }
+  },
+  "loadingConnectorTypes": "Cargando tipos de conector…",
+  "connectorLoadError": "No se pudieron cargar los conectores.",
+  "noConnectorTypes": "No hay tipos de conector en el catálogo.",
+  "connectorType": "Tipo de conector",
+  "nonNegativeInteger": "Introduce un entero mayor o igual que 0.",
+  "nonNegativeNumber": "Introduce un número mayor o igual que 0.",
+  "zoomToArea": "Acercar a esta zona",
+  "oneBikeStation": "1 estación de bicicletas",
+  "bikeStationCount": "{count} estaciones de bicicletas",
+  "@bikeStationCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "oneCharger": "1 cargador",
+  "chargerCount": "{count} cargadores",
+  "@chargerCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "availabilityUnavailable": "Disponibilidad no disponible",
+  "additionalInformationUnavailable": "Información adicional no disponible",
+  "viewDetails": "Ver detalles",
+  "share": "Compartir",
+  "shareMenuError": "No se pudo abrir el menú para compartir.",
+  "noCatalogVehicles": "El catálogo no contiene vehículos disponibles.",
+  "catalogLoadError": "No se pudo cargar el catálogo.",
+  "completeField": "Completa este campo.",
+  "technicalInputRange": "Valor entre 0 y 99999,99 (máx. 2 decimales).",
+  "catalogUnavailable": "Catálogo no disponible.",
+  "brand": "Marca",
+  "selectBrand": "Selecciona una marca.",
+  "model": "Modelo",
+  "selectModel": "Selecciona un modelo.",
+  "licensePlate": "Matrícula",
+  "licensePlateHelp": "4 números y 3 consonantes (sin vocales, Ñ ni Q).",
+  "chargingAndBattery": "Datos de carga y batería",
+  "chargingFieldsHelp": "Todos los campos son obligatorios. Introduce los datos de tu versión; indica 0 si no admite carga AC o DC.",
+  "selectAtLeastOneConnector": "Selecciona al menos un conector.",
+  "connectorSelection": "Conectores (entre 1 y 2)",
+  "maximumAcPower": "Potencia máxima AC",
+  "maximumDcPower": "Potencia máxima DC",
+  "batteryCapacity": "Capacidad de batería",
+  "saving": "Guardando…",
+  "saveVehicle": "Guardar vehículo",
+  "selectCatalogItem": "Seleccionar {item}",
+  "@selectCatalogItem": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "searchCatalogItem": "Buscar {item}",
+  "@searchCatalogItem": {
+    "placeholders": {
+      "item": {
+        "type": "String"
+      }
+    }
+  },
+  "noCatalogResults": "No hay coincidencias en el catálogo.",
+  "active": "Activo",
+  "connectors": "Conectores",
+  "maximumAcCharging": "Carga máxima AC",
+  "maximumDcCharging": "Carga máxima DC",
+  "usedOnMap": "Se utiliza en el mapa",
+  "selected": "Seleccionado",
+  "select": "Seleccionar",
+  "alertConnectionRetry": "No se pudo conectar. Comprueba tu conexión y reintenta.",
+  "alertDeleteError": "No se pudo eliminar el aviso.",
+  "alertQueryTimedOut": "La consulta ha tardado demasiado. Reintenta.",
+  "alertRegistrationError": "No se pudo crear el aviso. Comprueba que la estación existe y que el dispositivo está registrado.",
+  "alertRequestTimedOut": "La solicitud ha tardado demasiado. Puedes reintentar; no se duplicará un aviso activo.",
+  "alertRequiresNoBikes": "Solo puedes activar un aviso si la estación confirma que tiene 0 bicicletas.",
+  "catalogUnavailableRetry": "El catálogo no está disponible. Inténtalo de nuevo.",
+  "chargerStatusNotReported": "Este punto de carga no informa de su estado.",
+  "checkHighlightedFields": "Revisa los campos indicados.",
+  "checkInternetOrServerAddress": "No se pudo conectar con el servidor. Verifica tu conexión a internet o la dirección del backend.",
+  "checkVehicleData": "Revisa los datos del vehículo e inténtalo de nuevo.",
+  "connectionError": "No se pudo conectar. Comprueba tu conexión.",
+  "connectionRetry": "No se pudo conectar. Comprueba la conexión e inténtalo de nuevo.",
+  "couldNotResendVerificationCode": "No se pudo reenviar el código de verificación.",
+  "couldNotViewAlerts": "No se pudieron consultar tus avisos.",
+  "emailAlreadyRegistered": "Este correo electrónico ya está registrado.",
+  "enableDeviceLocation": "Activa la ubicación del dispositivo para usar Mi ubicación.",
+  "enableLocationPermission": "Activa el permiso de ubicación para WayGo en los ajustes del dispositivo.",
+  "enterLicensePlate": "Introduce la matrícula.",
+  "favoriteAlreadyExists": "Ya existe en la lista de favoritos.",
+  "favoriteDetailsLoadError": "No se pudo consultar la información de los puntos favoritos. Inténtalo de nuevo.",
+  "favoriteNoLongerAvailable": "Uno de los puntos guardados ya no está disponible. Actualiza la lista.",
+  "favoriteRemoveError": "No se pudo quitar el favorito. Inténtalo de nuevo.",
+  "favoriteSaveError": "No se pudo guardar el favorito. Inténtalo de nuevo.",
+  "favoriteSaveNotConfirmed": "No se pudo confirmar el guardado. Inténtalo de nuevo.",
+  "favoritesLoadError": "No se pudieron cargar los favoritos. Inténtalo de nuevo.",
+  "fieldRequired": "Este campo es obligatorio.",
+  "fieldTooLong": "El campo excede el límite de caracteres permitido.",
+  "firebaseConfigurationError": "No se pudo preparar Firebase para recibir avisos. Comprueba la configuración de la aplicación.",
+  "googleSessionRecoveryError": "No se pudo recuperar o guardar la sesión de Google. Inténtalo de nuevo.",
+  "googleTokenError": "No se pudo obtener el ID Token de Google.",
+  "guestSessionRetry": "No se pudo iniciar la sesión invitada. Por favor, inténtalo de nuevo!",
+  "incompleteResetLink": "El enlace no es válido o está incompleto. Solicita uno nuevo.",
+  "installationNotFound": "No se pudo identificar esta instalación.",
+  "internalServerError": "Error interno del servidor (HTTP 500). Por favor, inténtalo más tarde.",
+  "invalidAlertResponse": "El servidor devolvió un aviso no válido.",
+  "invalidAlertsResponse": "El servidor devolvió una lista de avisos inválida.",
+  "invalidConnectorSelection": "Selecciona uno o dos conectores diferentes.",
+  "invalidCredentials": "El correo electrónico/usuario o la contraseña son incorrectos.",
+  "invalidFavoritesPagination": "La paginación de favoritos no es válida.",
+  "invalidFavoritesResponse": "La respuesta de favoritos no es válida.",
+  "invalidLicensePlate": "Introduce 4 números y 3 consonantes, sin Ñ ni Q. Ej.: 1234 BCD.",
+  "invalidServerResponse": "No se pudo interpretar la respuesta del servidor.",
+  "locationPermissionDenied": "No se concedió acceso a la ubicación.",
+  "loginEndpointNotFound": "Ruta de inicio de sesión no encontrada (HTTP 404).",
+  "minimumPasswordLength": "Utiliza al menos 8 caracteres.",
+  "missingFavoriteData": "Faltan datos de un favorito. Inténtalo de nuevo.",
+  "noProfileChanges": "No has cambiado ningún dato.",
+  "notificationsPermissionRequired": "Activa el permiso de notificaciones para recibir el aviso.",
+  "operationError": "No se pudo completar la operación. Inténtalo de nuevo.",
+  "passwordOnlyDigits": "La contraseña no puede contener solo números.",
+  "passwordTooShortGeneric": "La contraseña es demasiado corta.",
+  "passwordUpdatedReopen": "La contraseña se ha actualizado. Cierra la aplicación e inicia sesión nuevamente.",
+  "passwordsMustMatch": "Las contraseñas deben coincidir.",
+  "possiblePlateConflict": "Revisa la matrícula. Puede estar registrada con otro modelo.",
+  "profileEditSignInRequired": "Inicia sesión con una cuenta registrada para guardar los cambios.",
+  "profileLoadError": "No se pudo consultar el perfil. Comprueba la conexión e inténtalo de nuevo.",
+  "profileSignInRequired": "Inicia sesión con una cuenta registrada para consultar tu perfil.",
+  "refreshBeforeSavingFavorite": "El punto no se pudo guardar. Actualiza su información e inténtalo de nuevo.",
+  "registeredAccountForFavorites": "Inicia sesión con una cuenta registrada para gestionar favoritos.",
+  "registeredAccountForVehicles": "Inicia sesión con una cuenta registrada para gestionar vehículos.",
+  "registrationRetry": "No se pudo realizar el registro. Inténtalo de nuevo.",
+  "requestError": "No se pudo completar la solicitud. Inténtalo de nuevo.",
+  "requestTimedOut": "La solicitud ha tardado demasiado. Reintenta.",
+  "resetLinkExpiredRequestNew": "El enlace no es válido o ha caducado. Solicita uno nuevo.",
+  "serverConnectionRetry": "No se pudo conectar con el servidor. Comprueba la conexión e inténtalo de nuevo.",
+  "serverTimedOut": "El servidor tarda en responder. Inténtalo de nuevo.",
+  "sessionExpired": "Tu sesión ha caducado. Vuelve a iniciar sesión.",
+  "sessionRecoveryError": "No se pudo recuperar o guardar la sesión. Inténtalo de nuevo.",
+  "signInForFavorites": "Inicia sesión para gestionar favoritos.",
+  "signInRetry": "No se pudo iniciar sesión. Inténtalo de nuevo.",
+  "signInToCreateAlerts": "Inicia sesión con una cuenta para crear avisos.",
+  "signInToRemoveAlerts": "Inicia sesión para eliminar tus avisos.",
+  "signInToViewAlerts": "Inicia sesión para consultar tus avisos.",
+  "tooManyAttempts": "Has realizado demasiados intentos. Espera unos minutos antes de volver a intentarlo.",
+  "unknownFavoriteType": "Hay un favorito con un tipo de punto no reconocido.",
+  "usernameAlreadyRegistered": "Este nombre de usuario ya está en uso.",
+  "vehicleListRefreshError": "Cambio guardado, pero no se pudo actualizar la lista. Pulsa Reintentar.",
+  "vehicleNoLongerAvailable": "El vehículo ya no está disponible. Actualiza la lista.",
+  "vehiclePowerAndBatteryRequired": "Completa las potencias AC y DC y la capacidad de batería.",
+  "vehicleValuesOutOfRange": "Introduce valores entre 0 y 99999,99 con hasta dos decimales.",
+  "vehiclesLoadError": "No se pudieron cargar los vehículos. Inténtalo de nuevo.",
+  "verificationCodeExpired": "Código de verificación incorrecto o caducado.",
+  "pointOpen": "Punto abierto",
+  "pointClosed": "Punto cerrado",
+  "stationOperational": "Estación operativa",
+  "semiFastSpeed": "Semirrápido",
+  "fastSpeed": "Rápido",
+  "ultraFastSpeed": "Ultrarrápido",
+  "current": "Corriente",
+  "speed": "Velocidad",
+  "status": "Estado",
+  "connector": "Conector",
+  "power": "Potencia",
+  "hours": "Horario",
+  "price": "Precio",
+  "mechanicalBikes": "Bicicletas mecánicas",
+  "electricBikes": "Bicicletas eléctricas",
+  "availableDocks": "Anclajes disponibles",
+  "capacity": "Capacidad",
+  "network": "Red",
+  "updated": "Actualizado",
+  "noFreeSpaces": "Sin plazas libres",
+  "allDay": "24 horas",
+  "chargerNumber": "Cargador {value}",
+  "@chargerNumber": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "electricBikeCount": "{value} eléctricas",
+  "@electricBikeCount": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "mechanicalBikeCount": "{value} mecánicas",
+  "@mechanicalBikeCount": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "freeDockCount": "{value} anclajes libres",
+  "@freeDockCount": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "spaceCount": "{value} plazas",
+  "@spaceCount": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "availableBikeCount": "{value} bicicletas disponibles",
+  "@availableBikeCount": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "freeSpaceCount": "{value} de {total} libres",
+  "@freeSpaceCount": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      },
+      "total": {
+        "type": "String"
+      }
+    }
+  },
+  "unknownPriceUnit": "{value} (unidad no indicada)",
+  "@unknownPriceUnit": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "operatorStation": "Estación de {value}",
+  "@operatorStation": {
+    "placeholders": {
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "favoriteDetailLoadError": "No se pudo cargar el detalle del favorito. Inténtalo de nuevo."
+}

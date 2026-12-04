@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:waygo/l10n/localizations.dart';
 
 import '../../../domain/models/map_place.dart';
 
@@ -41,7 +42,7 @@ class FavoriteCard extends StatelessWidget {
                 ),
               ),
               IconButton(
-                tooltip: 'Quitar de favoritos',
+                tooltip: context.l10n.removeFavorite,
                 onPressed: busy ? null : onRemove,
                 style: IconButton.styleFrom(
                   backgroundColor: const Color(0xFFEAF4E8),
@@ -55,7 +56,7 @@ class FavoriteCard extends StatelessWidget {
             ],
           ),
           Text(
-            place.address ?? 'Ubicación no disponible',
+            place.address ?? context.l10n.locationUnavailable,
             style: const TextStyle(fontSize: 12, color: Colors.black54),
           ),
           const Divider(height: 22, color: Color(0xFFE9EDE7)),
@@ -77,7 +78,8 @@ class FavoriteCard extends StatelessWidget {
                   const SizedBox(width: 6),
                   Flexible(
                     child: Text(
-                      place.summary ?? 'Información no disponible',
+                      context.localizedPlaceText(place.summary) ??
+                          context.l10n.informationUnavailable,
                       style: const TextStyle(fontSize: 12),
                     ),
                   ),
@@ -95,7 +97,8 @@ class FavoriteCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  place.availabilityText ?? 'Estado no disponible',
+                  context.localizedPlaceText(place.availabilityText) ??
+                      context.l10n.statusUnavailable,
                   style: const TextStyle(
                     fontSize: 11,
                     color: Color(0xFF2B4E3E),
@@ -114,8 +117,8 @@ class FavoriteCard extends StatelessWidget {
               children: [
                 TextButton(
                   onPressed: onDetails,
-                  child: const Text(
-                    'Ver detalles ›',
+                  child: Text(
+                    context.l10n.viewDetailsLink,
                     style: TextStyle(color: Color(0xFF2B4E3E)),
                   ),
                 ),
@@ -125,7 +128,7 @@ class FavoriteCard extends StatelessWidget {
                     backgroundColor: const Color(0xFF6BA747),
                     foregroundColor: Colors.white,
                   ),
-                  child: const Text('Cómo llegar'),
+                  child: Text(context.l10n.directions),
                 ),
               ],
             ),

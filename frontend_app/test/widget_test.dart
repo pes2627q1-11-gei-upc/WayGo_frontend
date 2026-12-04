@@ -10,6 +10,9 @@ import 'package:waygo/ui/screens/map_screen.dart';
 class _FixedLocation implements DeviceLocation {
   @override
   Future<LatLng> currentPosition() async => const LatLng(41.401, 2.1755);
+
+  @override
+  Future<bool> openLocationSettings() async => false;
 }
 
 void main() {

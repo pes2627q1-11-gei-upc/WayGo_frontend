@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:waygo/l10n/localizations.dart';
 
 import '../../domain/models/map_place.dart';
+import 'share_place_button.dart';
 
 const mapDarkGreen = Color(0xFF174C3A);
 const mapBrightGreen = Color(0xFF47AC3A);
@@ -44,7 +46,7 @@ class MapMarker extends StatelessWidget {
         ? mapBrightGreen
         : Colors.white;
     return Tooltip(
-      message: mapText(place.name, 'Nombre no disponible'),
+      message: mapText(place.name, context.l10n.nameUnavailable),
       child: Material(
         color: background,
         elevation: 4,
@@ -137,7 +139,7 @@ class MapPlaceCard extends StatelessWidget {
           children: [
             Expanded(
               child: Text(
-                mapText(place.name, 'Nombre no disponible'),
+                mapText(place.name, context.l10n.nameUnavailable),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 16,
@@ -146,7 +148,7 @@ class MapPlaceCard extends StatelessWidget {
               ),
             ),
             IconButton(
-              tooltip: 'Cerrar información',
+              tooltip: context.l10n.closeInformation,
               visualDensity: VisualDensity.compact,
               onPressed: onClose,
               icon: const Icon(Icons.close, size: 18, color: Colors.white),
@@ -154,28 +156,31 @@ class MapPlaceCard extends StatelessWidget {
           ],
         ),
         Text(
-          mapText(place.address, 'Ubicación no disponible'),
+          mapText(place.address, context.l10n.locationUnavailable),
           style: const TextStyle(color: Color(0xFFDCE9DF), fontSize: 12),
         ),
         const SizedBox(height: 9),
         Text(
-          place.availabilityText ??
+          context.localizedPlaceText(place.availabilityText) ??
               (place.available == null
-                  ? 'Disponibilidad no disponible'
+                  ? context.l10n.availabilityUnavailable
                   : place.available!
-                  ? 'Disponible'
-                  : 'No disponible'),
+                  ? context.l10n.available
+                  : context.l10n.unavailable),
           style: const TextStyle(color: Colors.white, fontSize: 12),
         ),
         const SizedBox(height: 5),
         Text(
-          mapText(place.summary, 'Información adicional no disponible'),
+          mapText(
+            context.localizedPlaceText(place.summary),
+            context.l10n.additionalInformationUnavailable,
+          ),
           style: const TextStyle(color: Colors.white, fontSize: 12),
         ),
         const SizedBox(height: 5),
         if (demoData)
-          const Text(
-            'Datos y ubicación de demostración',
+          Text(
+            context.l10n.demoDataAndLocation,
             style: TextStyle(color: Color(0xFFDCE9DF), fontSize: 11),
           ),
         const SizedBox(height: 12),
@@ -185,8 +190,8 @@ class MapPlaceCard extends StatelessWidget {
               child: FilledButton(
                 onPressed: onDirections,
                 style: FilledButton.styleFrom(backgroundColor: mapBrightGreen),
-                child: const Text(
-                  'Cómo llegar',
+                child: Text(
+                  context.l10n.directions,
                   style: TextStyle(fontSize: 12),
                 ),
               ),
@@ -199,12 +204,13 @@ class MapPlaceCard extends StatelessWidget {
                   foregroundColor: Colors.white,
                   side: const BorderSide(color: Color(0xFFA4C5AD)),
                 ),
-                child: const Text(
-                  'Ver detalles',
+                child: Text(
+                  context.l10n.viewDetails,
                   style: TextStyle(fontSize: 12),
                 ),
               ),
             ),
+            SharePlaceButton(place: place, demoData: demoData, color: Colors.white),
           ],
         ),
       ],

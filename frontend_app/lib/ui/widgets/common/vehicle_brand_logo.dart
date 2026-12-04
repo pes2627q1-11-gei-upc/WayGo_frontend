@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:waygo/l10n/localizations.dart';
 
 class VehicleBrandLogo extends StatelessWidget {
   const VehicleBrandLogo({
@@ -31,7 +32,9 @@ class VehicleBrandLogo extends StatelessWidget {
           : Image.network(
               url.toString(),
               fit: BoxFit.contain,
-              semanticLabel: 'Logo de ${brand ?? 'vehículo'}',
+              semanticLabel: context.l10n.vehicleBrandLogo(
+                brand ?? context.l10n.vehicle,
+              ),
               errorBuilder: (_, error, stack) => fallback,
               loadingBuilder: (_, child, progress) =>
                   progress == null ? child : fallback,

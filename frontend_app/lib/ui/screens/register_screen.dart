@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:waygo/l10n/localizations.dart';
 
 import '../../data/repositories/auth_login_impl.dart';
 import '../../data/repositories/auth_register_impl.dart';
@@ -66,37 +67,37 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     // 1. Nombre
     if (name.isEmpty) {
-      errors['name'] = 'El nombre es obligatorio.';
+      errors['name'] = context.l10n.nameRequired;
     } else if (name.length > 50) {
-      errors['name'] = 'El nombre no puede tener más de 50 caracteres.';
+      errors['name'] = context.l10n.nameTooLong;
     }
 
     // 2. Nombre de usuario
     if (username.isEmpty) {
-      errors['username'] = 'El nombre de usuario es obligatorio.';
+      errors['username'] = context.l10n.usernameRequired;
     } else if (username.length > 50) {
-      errors['username'] = 'El usuario no puede tener más de 50 caracteres.';
+      errors['username'] = context.l10n.usernameTooLong;
     } else if (username.contains(' ')) {
-      errors['username'] = 'El nombre de usuario no puede contener espacios.';
+      errors['username'] = context.l10n.usernameNoSpacesRegistration;
     }
 
     // 3. Correo electrónico
     final emailRegex = RegExp(r'^[\w\.-]+@[\w\.-]+\.\w+$');
     if (email.isEmpty) {
-      errors['email'] = 'El correo electrónico es obligatorio.';
+      errors['email'] = context.l10n.emailRequired;
     } else if (email.length > 254) {
-      errors['email'] = 'El correo electrónico es demasiado largo.';
+      errors['email'] = context.l10n.emailTooLong;
     } else if (!emailRegex.hasMatch(email)) {
-      errors['email'] = 'Introduce un correo electrónico válido.';
+      errors['email'] = context.l10n.validEmailRequired;
     }
 
     // 4. Contraseña
     if (password.isEmpty) {
-      errors['password'] = 'La contraseña es obligatoria.';
+      errors['password'] = context.l10n.passwordRequired;
     } else if (password.length < 8) {
-      errors['password'] = 'La contraseña debe tener al menos 8 caracteres.';
+      errors['password'] = context.l10n.passwordTooShort;
     } else if (password.length > 128) {
-      errors['password'] = 'La contraseña no puede tener más de 128 caracteres.';
+      errors['password'] = context.l10n.passwordTooLong;
     }
 
     return errors;
@@ -107,8 +108,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (localErrors.isNotEmpty) {
       _registerBloc.setFieldErrors(localErrors);
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Por favor, corrige los errores en el formulario.'),
+        SnackBar(
+          content: Text(context.l10n.correctFormErrors),
           duration: Duration(seconds: 2),
         ),
       );
@@ -159,8 +160,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
         if (session != null) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('¡Email verificado y sesión iniciada con éxito!'),
+            SnackBar(
+              content: Text(context.l10n.emailVerifiedAndSignedIn),
               backgroundColor: Color.fromRGBO(71, 172, 58, 1),
               duration: Duration(seconds: 2),
             ),
@@ -180,16 +181,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
         }
 
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('¡Email verificado correctamente! Inicia sesión para continuar.'),
+          SnackBar(
+            content: Text(context.l10n.emailVerified),
             backgroundColor: Color.fromRGBO(71, 172, 58, 1),
             duration: Duration(seconds: 3),
           ),
         );
       } else {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Tu cuenta requiere ser verificada antes de iniciar sesión.'),
+          SnackBar(
+            content: Text(context.l10n.accountRequiresVerification),
             backgroundColor: Colors.orange,
             duration: Duration(seconds: 3),
           ),
@@ -209,7 +210,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            _registerBloc.errorMessage ?? 'Error al registrar usuario.',
+            context.localizedMessage(_registerBloc.errorMessage) ??
+                context.l10n.registrationError,
           ),
           backgroundColor: Colors.red.shade700,
         ),
@@ -230,7 +232,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     const grayText = Color.fromRGBO(107, 114, 128, 1);
     const inputBg = Color(0xFFECEAEF);
 
-    final fieldError = _registerBloc.fieldErrors[fieldKey];
+    final fieldError = context.localizedMessage(
+      _registerBloc.fieldErrors[fieldKey],
+    );
     final hasError = fieldError != null && fieldError.isNotEmpty;
 
     return Column(
@@ -382,8 +386,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         const SizedBox(height: 10),
 
                         // Title
-                        const Text(
-                          'Crear una cuenta',
+                        Text(
+                          context.l10n.createAccountHeading,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 26,
@@ -396,8 +400,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         const SizedBox(height: 8),
 
                         // Subtitle
-                        const Text(
-                          'Introduce tus datos para\nregistrarte en esta aplicación',
+                        Text(
+                          context.l10n.registrationHelp,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 16,
@@ -411,8 +415,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                         // 1. Nombre
                         _buildField(
-                          label: 'Nombre',
-                          hintText: 'Nombre y apellidos',
+                          label: context.l10n.name,
+                          hintText: context.l10n.fullName,
                           controller: _nameController,
                           fieldKey: 'name',
                         ),
@@ -421,8 +425,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                         // 2. Nombre usuario
                         _buildField(
-                          label: 'Nombre usuario',
-                          hintText: 'Nombre de usuario',
+                          label: context.l10n.usernameLabel,
+                          hintText: context.l10n.username,
                           controller: _usernameController,
                           fieldKey: 'username',
                         ),
@@ -431,19 +435,19 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                         // 3. Correo electrónico
                         _buildField(
-                          label: 'Correo electrónico',
+                          label: context.l10n.email,
                           hintText: 'alex.martin@email.com',
                           controller: _emailController,
                           fieldKey: 'email',
                           keyboardType: TextInputType.emailAddress,
-                          helperText: 'Usa un correo al que tengas acceso.',
+                          helperText: context.l10n.emailAccessHelp,
                         ),
 
                         const SizedBox(height: 20),
 
                         // 4. Contraseña
                         _buildField(
-                          label: 'Contraseña',
+                          label: context.l10n.password,
                           hintText: '••••••••••',
                           controller: _passwordController,
                           fieldKey: 'password',
@@ -476,8 +480,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                       strokeWidth: 2,
                                     ),
                                   )
-                                : const Text(
-                                    'Crear Cuenta',
+                                : Text(
+                                    context.l10n.createAccountButton,
                                     style: TextStyle(
                                       fontSize: 16,
                                       fontFamily: 'Inter',
@@ -493,7 +497,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         // Terms & Privacy
                         RichText(
                           textAlign: TextAlign.center,
-                          text: const TextSpan(
+                          text: TextSpan(
                             style: TextStyle(
                               fontSize: 13,
                               fontFamily: 'Inter',
@@ -501,20 +505,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               height: 1.4,
                             ),
                             children: [
+                              TextSpan(text: context.l10n.termsIntro),
                               TextSpan(
-                                text:
-                                    'Al hacer clic en crear cuenta, aceptas nuestros ',
-                              ),
-                              TextSpan(
-                                text: 'Términos de Servicio',
+                                text: context.l10n.termsOfService,
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   color: Colors.black87,
                                 ),
                               ),
-                              TextSpan(text: ' y nuestra '),
+                              TextSpan(text: context.l10n.termsAndPrivacy),
                               TextSpan(
-                                text: 'Política de Privacidad',
+                                text: context.l10n.privacyPolicy,
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
                                   color: Colors.black87,
@@ -531,8 +532,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           alignment: WrapAlignment.center,
                           crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            const Text(
-                              '¿Ya tienes cuenta? ',
+                            Text(
+                              context.l10n.alreadyHaveAccount,
                               style: TextStyle(
                                 fontSize: 14,
                                 fontFamily: 'Inter',
@@ -544,12 +545,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 Navigator.pushReplacement(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (context) => const LoginScreen(),
+                                    builder: (context) => LoginScreen(
+                                      backendBaseUrl: widget.backendBaseUrl,
+                                    ),
                                   ),
                                 );
                               },
-                              child: const Text(
-                                'Iniciar sesión',
+                              child: Text(
+                                context.l10n.signIn,
                                 style: TextStyle(
                                   fontSize: 14,
                                   fontFamily: 'Inter',

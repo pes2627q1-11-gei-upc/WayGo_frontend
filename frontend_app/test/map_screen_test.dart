@@ -9,6 +9,7 @@ import 'package:waygo/domain/adapters/map_place_search.dart';
 import 'package:waygo/domain/adapters/map_places.dart';
 import 'package:waygo/domain/adapters/vehicles.dart';
 import 'package:waygo/domain/models/vehicle.dart';
+import 'package:waygo/l10n/app_localizations.dart';
 import 'package:waygo/ui/navigation/map_route_observer.dart';
 import 'package:waygo/ui/screens/consultar_perfil.dart';
 import 'package:waygo/domain/models/map_filters.dart';
@@ -61,12 +62,20 @@ class _SearchResponse implements MapPlaceSearch {
 }
 
 class _Location implements DeviceLocation {
-  _Location(this.result);
+  _Location(this.result, {this.canOpenSettings = true});
 
   final Future<LatLng> Function() result;
+  final bool canOpenSettings;
+  int settingsOpenCount = 0;
 
   @override
   Future<LatLng> currentPosition() => result();
+
+  @override
+  Future<bool> openLocationSettings() async {
+    settingsOpenCount++;
+    return canOpenSettings;
+  }
 }
 
 class _ActiveVehicles implements Vehicles {
@@ -359,7 +368,7 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Notificaciones'), findsOneWidget);
-    expect(find.text('Todavía no tienes avisos de disponibilidad.'), findsOneWidget);
+    expect(find.text('Todavía no tienes avisos activos'), findsOneWidget);
   });
 
   testWidgets('campana, volver al mapa y ficha del aviso correcta', (tester) async {
@@ -566,6 +575,61 @@ void main() {
     );
   });
 
+  testWidgets('agrupa movimientos y conserva los marcadores al actualizar', (
+    tester,
+  ) async {
+    const place = MapPlace(
+      id: 'refresh-test',
+      name: 'Cargador de prueba',
+      position: LatLng(41.3947, 2.1770),
+      kind: PlaceKind.charger,
+    );
+    final pendingRefresh = Completer<List<MapPlace>>();
+    var requests = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          mapPlaces: _Response(() async {
+            requests++;
+            if (requests == 2) return pendingRefresh.future;
+            return const [place];
+          }),
+          deviceLocation: _Location(() async => place.position),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(requests, 1);
+    final marker = find.byKey(const ValueKey('marker-refresh-test'));
+    expect(marker, findsOneWidget);
+
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    final controller = map.mapController!;
+    void moveMap(double latitude) {
+      controller.move(LatLng(latitude, 2.1770), 15);
+      map.options.onPositionChanged!(controller.camera, true);
+    }
+
+    moveMap(41.3950);
+    await tester.pump(const Duration(milliseconds: 200));
+    moveMap(41.3952);
+    await tester.pump(const Duration(milliseconds: 279));
+    expect(requests, 1);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(requests, 2);
+    expect(marker, findsOneWidget);
+
+    moveMap(41.3954);
+    pendingRefresh.complete([]);
+    await tester.pump();
+    expect(marker, findsOneWidget);
+
+    await tester.tap(find.byTooltip('Actualizar mapa'));
+    await tester.pump(const Duration(milliseconds: 280));
+    expect(requests, 3);
+    expect(marker, findsOneWidget);
+  });
+
   testWidgets('una ubicación tardía respeta el movimiento del usuario', (
     tester,
   ) async {
@@ -594,6 +658,98 @@ void main() {
         .markers;
     expect(markers.any((marker) => marker.point.latitude == 37.42), isTrue);
   });
+
+  testWidgets('oculta el aviso al mover el mapa y solo lo repite en Mi ubicación', (
+    tester,
+  ) async {
+    final location = _Location(
+      () async => throw const DeviceLocationDisabledException(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          mapPlaces: _Response(() async => []),
+          deviceLocation: location,
+        ),
+      ),
+    );
+    await tester.pump();
+    final warning = find.text('La ubicación del dispositivo está desactivada.');
+    expect(warning, findsOneWidget);
+
+    final mapPoint =
+        tester.getTopLeft(find.byType(FlutterMap)) + const Offset(200, 40);
+    await tester.dragFrom(mapPoint, const Offset(80, 0));
+    await tester.pump();
+    expect(warning, findsNothing);
+    await tester.pumpAndSettle();
+    expect(warning, findsNothing);
+
+    await tester.tapAt(mapPoint);
+    await tester.pump();
+    expect(warning, findsNothing);
+
+    await tester.tap(find.byTooltip('Mi ubicación'));
+    await tester.pump();
+    expect(warning, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1999));
+    expect(warning, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(warning, findsNothing);
+
+    await tester.tap(find.byTooltip('Mi ubicación'));
+    await tester.pump();
+    expect(warning, findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Ajustes'));
+    await tester.pumpAndSettle();
+    expect(location.settingsOpenCount, 1);
+    expect(warning, findsNothing);
+
+    await tester.tapAt(mapPoint);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(warning, findsNothing);
+  });
+
+  for (final (language, warning, settings, hint) in [
+    (
+      'ca',
+      'La ubicació del dispositiu està desactivada.',
+      'Configuració',
+      'Obre Configuració i activa la ubicació del dispositiu.',
+    ),
+    (
+      'en',
+      'Device location is turned off.',
+      'Settings',
+      'Open Settings and turn on device location.',
+    ),
+  ]) {
+    testWidgets('traduce el aviso de ubicación y su alternativa en $language', (
+      tester,
+    ) async {
+      final location = _Location(
+        () async => throw const DeviceLocationDisabledException(),
+        canOpenSettings: false,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(language),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MapScreen(
+            mapPlaces: _Response(() async => []),
+            deviceLocation: location,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text(warning), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, settings));
+      await tester.pumpAndSettle();
+      expect(location.settingsOpenCount, 1);
+      expect(find.text(hint), findsOneWidget);
+    });
+  }
 
   testWidgets('mantiene el mapa si se deniega la ubicación', (tester) async {
     await tester.pumpWidget(

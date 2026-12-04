@@ -5,7 +5,8 @@
       "namespace": "android_app",
       "package_name": "com.example.waygo",
       "sha256_cert_fingerprints": [
-        "13:D7:C8:05:C9:A9:2F:31:C5:B4:5E:10:33:2A:EC:24:5A:DF:B9:E7:DF:63:F8:E6:E0:ED:F3:A3:7F:61:AD:1C"
+        "13:D7:C8:05:C9:A9:2F:31:C5:B4:5E:10:33:2A:EC:24:5A:DF:B9:E7:DF:63:F8:E6:E0:ED:F3:A3:7F:61:AD:1C",
+        "0C:20:00:72:16:40:52:56:28:CE:90:62:36:A7:91:62:19:58:BD:DE:24:CB:6C:FF:B7:60:BA:FF:61:FC:41:39"
       ]
     }
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../domain/models/map_place.dart';
+import '../../l10n/localizations.dart';
 import '../controllers/map_search_bloc.dart';
 import 'map_widgets.dart';
 
@@ -24,6 +25,7 @@ class MapSearchResults extends StatelessWidget {
         if (!focusNode.hasFocus || bloc.state == MapSearchState.idle) {
           return const SizedBox.shrink();
         }
+        final l10n = context.l10n;
         return TextFieldTapRegion(
           child: Material(
             color: Colors.white,
@@ -31,20 +33,17 @@ class MapSearchResults extends StatelessWidget {
             borderRadius: BorderRadius.circular(14),
             clipBehavior: Clip.antiAlias,
             child: switch (bloc.state) {
-              MapSearchState.loading => _message('Buscando ubicaciones…'),
+              MapSearchState.loading => _message(l10n.searchingPlaces),
               MapSearchState.error => SingleChildScrollView(
                 child: Column(
                   children: [
-                    _message('No se pudieron buscar ubicaciones.'),
-                    TextButton(
-                      onPressed: bloc.retry,
-                      child: const Text('Reintentar búsqueda'),
-                    ),
+                    _message(l10n.placeSearchError),
+                    TextButton(onPressed: bloc.retry, child: Text(l10n.retry)),
                   ],
                 ),
               ),
               MapSearchState.ready when bloc.results.isEmpty => _message(
-                'No se encontraron ubicaciones.',
+                l10n.noPlaceSearchResults,
               ),
               MapSearchState.ready => ListView.builder(
                 shrinkWrap: true,
@@ -54,8 +53,8 @@ class MapSearchResults extends StatelessWidget {
                   final place = bloc.results[index];
                   final isBike = place.kind == PlaceKind.bikeStation;
                   final kind = isBike
-                      ? place.bikeSystem ?? 'Estación de bicicletas'
-                      : 'Punto de recarga';
+                      ? place.bikeSystem ?? l10n.bikeStation
+                      : l10n.chargingPoint;
                   final address = place.address;
                   return ListTile(
                     leading: Icon(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:waygo/l10n/localizations.dart';
 
 import '../../data/repositories/api_vehicles_impl.dart';
 import '../../data/repositories/user_info_impl.dart';
@@ -76,7 +77,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
       useSafeArea: true,
       builder: (_) => AddVehicleSheet(source: _source, bloc: _bloc),
     );
-    if (saved == true && mounted) _message('Vehículo añadido.');
+    if (saved == true && mounted) _message(context.l10n.vehicleAdded);
   }
 
   void _message(String message) =>
@@ -85,32 +86,35 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
 
   Future<void> _select(Vehicle vehicle) async {
     final saved = await _bloc.select(vehicle);
-    if (saved && mounted) _message('Vehículo seleccionado.');
+    if (saved && mounted) _message(context.l10n.vehicleSelected);
   }
 
   Future<void> _delete(Vehicle vehicle) async {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Eliminar vehículo'),
+        title: Text(context.l10n.deleteVehicle),
         content: Text(
-          '¿Quieres quitar ${vehicle.name} (${vehicle.licensePlate}) de tus vehículos?',
+          context.l10n.deleteVehicleConfirmation(
+            vehicle.name,
+            vehicle.licensePlate,
+          ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
+            child: Text(context.l10n.cancel),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Eliminar'),
+            child: Text(context.l10n.delete),
           ),
         ],
       ),
     );
     if (confirmed != true || !mounted) return;
     final saved = await _bloc.delete(vehicle);
-    if (saved && mounted) _message('Vehículo eliminado.');
+    if (saved && mounted) _message(context.l10n.vehicleDeleted);
   }
 
   void _navigate(int index) {
@@ -176,8 +180,8 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
         automaticallyImplyLeading: false,
         centerTitle: true,
         backgroundColor: const Color(0xFFF7F9F6),
-        title: const Text(
-          'Tus vehículos',
+        title: Text(
+          context.l10n.yourVehicles,
           style: TextStyle(
             fontSize: 28,
             fontWeight: FontWeight.bold,
@@ -186,11 +190,11 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
         ),
       ),
       body: !_canManage
-          ? const Center(
+          ? Center(
               child: Padding(
                 padding: EdgeInsets.all(24),
                 child: Text(
-                  'Inicia sesión con una cuenta registrada para gestionar tus vehículos.',
+                  context.l10n.signInToManageVehicles,
                   textAlign: TextAlign.center,
                 ),
               ),
@@ -203,12 +207,15 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
                     padding: const EdgeInsets.all(12),
                     child: Column(
                       children: [
-                        Text(_bloc.error!, textAlign: TextAlign.center),
+                        Text(
+                          context.localizedMessage(_bloc.error)!,
+                          textAlign: TextAlign.center,
+                        ),
                         TextButton(
                           onPressed: _bloc.busy || _bloc.loading
                               ? null
                               : _bloc.load,
-                          child: const Text('Reintentar'),
+                          child: Text(context.l10n.retry),
                         ),
                       ],
                     ),
@@ -223,7 +230,7 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
                             padding: const EdgeInsets.all(20),
                             children: [
                               if (_bloc.vehicles.isEmpty && _bloc.error == null)
-                                const Padding(
+                                Padding(
                                   padding: EdgeInsets.symmetric(vertical: 50),
                                   child: Column(
                                     children: [
@@ -233,21 +240,17 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
                                         color: Color(0xFF558B42),
                                       ),
                                       SizedBox(height: 16),
-                                      Text(
-                                        'Todavía no tienes vehículos registrados.',
-                                      ),
+                                      Text(context.l10n.noVehicles),
                                       SizedBox(height: 8),
-                                      Text(
-                                        'Pulsa Añadir para registrar el primero.',
-                                      ),
+                                      Text(context.l10n.addFirstVehicle),
                                     ],
                                   ),
                                 ),
                               if (_bloc.vehicles.isNotEmpty)
-                                const Padding(
+                                Padding(
                                   padding: EdgeInsets.only(bottom: 18),
                                   child: Text(
-                                    'Selecciona el vehículo que quieres utilizar en el mapa.',
+                                    context.l10n.selectMapVehicle,
                                     style: TextStyle(color: Colors.black54),
                                   ),
                                 ),
@@ -280,12 +283,12 @@ class _VehiclesScreenState extends State<VehiclesScreen> {
                       style: FilledButton.styleFrom(
                         backgroundColor: const Color(0xFF558B42),
                       ),
-                      child: const Row(
+                      child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(Icons.add, size: 20),
                           SizedBox(width: 8),
-                          Text('Añadir vehículo'),
+                          Text(context.l10n.addVehicle),
                         ],
                       ),
                     ),

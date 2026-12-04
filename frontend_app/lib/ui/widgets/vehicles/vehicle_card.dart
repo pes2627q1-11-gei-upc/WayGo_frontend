@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:waygo/l10n/localizations.dart';
 
 import '../../../domain/models/vehicle.dart';
 import '../common/vehicle_brand_logo.dart';
@@ -79,13 +80,13 @@ class VehicleCard extends StatelessWidget {
                                   color: const Color(0xFFE2F1D8),
                                   borderRadius: BorderRadius.circular(20),
                                 ),
-                                child: const Row(
+                                child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(Icons.check, size: 15, color: dark),
                                     SizedBox(width: 4),
                                     Text(
-                                      'Activo',
+                                      context.l10n.active,
                                       style: TextStyle(
                                         color: dark,
                                         fontWeight: FontWeight.w600,
@@ -124,9 +125,9 @@ class VehicleCard extends StatelessWidget {
                       child: Column(
                         children: [
                           _SpecRow(
-                            label: 'Conectores',
+                            label: context.l10n.connectors,
                             value: specs.chargerTypes.isEmpty
-                                ? 'No disponible'
+                                ? context.l10n.unavailable
                                 : specs.chargerTypes
                                       .map(
                                         (type) =>
@@ -136,7 +137,7 @@ class VehicleCard extends StatelessWidget {
                           ),
                           const Divider(height: 1),
                           _SpecRow(
-                            label: 'Carga máxima AC',
+                            label: context.l10n.maximumAcCharging,
                             value: formatVehicleQuantity(
                               specs.maxAcPowerKw,
                               'kW',
@@ -144,7 +145,7 @@ class VehicleCard extends StatelessWidget {
                           ),
                           const Divider(height: 1),
                           _SpecRow(
-                            label: 'Carga máxima DC',
+                            label: context.l10n.maximumDcCharging,
                             value: formatVehicleQuantity(
                               specs.maxDcPowerKw,
                               'kW',
@@ -152,7 +153,7 @@ class VehicleCard extends StatelessWidget {
                           ),
                           const Divider(height: 1),
                           _SpecRow(
-                            label: 'Capacidad de batería',
+                            label: context.l10n.batteryCapacity,
                             value: formatVehicleQuantity(
                               specs.batteryCapacityKwh,
                               'kWh',
@@ -162,10 +163,10 @@ class VehicleCard extends StatelessWidget {
                       ),
                     ),
                     if (vehicle.active)
-                      const Padding(
+                      Padding(
                         padding: EdgeInsets.only(top: 10),
                         child: Text(
-                          'Se utiliza en el mapa',
+                          context.l10n.usedOnMap,
                           style: TextStyle(color: Colors.white70),
                         ),
                       ),
@@ -174,7 +175,7 @@ class VehicleCard extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         IconButton(
-                          tooltip: 'Eliminar vehículo',
+                          tooltip: context.l10n.deleteVehicle,
                           onPressed: busy ? null : onDelete,
                           icon: const Icon(
                             Icons.delete_outline,
@@ -189,7 +190,9 @@ class VehicleCard extends StatelessWidget {
                             disabledForegroundColor: Colors.white70,
                           ),
                           child: Text(
-                            vehicle.active ? 'Seleccionado' : 'Seleccionar',
+                            vehicle.active
+                                ? context.l10n.selected
+                                : context.l10n.select,
                           ),
                         ),
                       ],

@@ -28,7 +28,6 @@ class AuthLoginImpl implements AuthLogin {
         headers: const {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
-          'Host': 'localhost:8080',
         },
         body: jsonEncode({
           'identifier': identifier,
@@ -84,7 +83,6 @@ class AuthLoginImpl implements AuthLogin {
         headers: const {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
-          'Host': 'localhost:8080',
         },
         body: jsonEncode({
           'id_token': idToken,
