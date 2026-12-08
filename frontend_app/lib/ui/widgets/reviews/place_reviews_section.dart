@@ -25,6 +25,7 @@ class PlaceReviewsSection extends StatelessWidget {
     this.onDelete,
     this.onReaction,
     this.reacting = const {},
+    this.onReport,
   });
 
   final List<PlaceReview> reviews;
@@ -33,6 +34,7 @@ class PlaceReviewsSection extends StatelessWidget {
   final ValueChanged<PlaceReview>? onDelete;
   final void Function(PlaceReview, ReviewReaction)? onReaction;
   final Set<String> reacting;
+  final ValueChanged<PlaceReview>? onReport;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -67,6 +69,9 @@ class PlaceReviewsSection extends StatelessWidget {
             onEdit: onEdit,
             onDelete: onDelete,
             onReaction: reacting.contains(review.id) ? null : onReaction,
+            onReport: review.isOwn || onReport == null
+                ? null
+                : () => onReport!(review),
           ),
     ],
   );
@@ -78,9 +83,11 @@ class _ReviewCard extends StatelessWidget {
     this.onEdit,
     this.onDelete,
     this.onReaction,
+    this.onReport,
   });
 
   final PlaceReview review;
+  final VoidCallback? onReport;
   final ValueChanged<PlaceReview>? onEdit;
   final ValueChanged<PlaceReview>? onDelete;
   final void Function(PlaceReview, ReviewReaction)? onReaction;
@@ -120,6 +127,12 @@ class _ReviewCard extends StatelessWidget {
                     .formatCompactDate(review.createdAt),
                 style: const TextStyle(color: Colors.black54, fontSize: 10),
               ),
+              if (onReport != null)
+                TextButton(
+                  onPressed: onReport,
+                  style: TextButton.styleFrom(foregroundColor: _forest),
+                  child: Text(context.l10n.reportReview),
+                ),
             ],
           ),
         ),

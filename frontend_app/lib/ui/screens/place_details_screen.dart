@@ -4,11 +4,13 @@ import 'package:intl/intl.dart';
 
 import '../../data/repositories/api_place_reviews_impl.dart';
 import '../../domain/adapters/place_reviews.dart';
+import '../../domain/adapters/review_reporter.dart';
 import '../../domain/models/place_review.dart';
 import '../../domain/models/review_draft.dart';
 import '../../domain/models/review_reaction.dart';
 import '../controllers/place_reviews_bloc.dart';
 import '../widgets/reviews/place_reviews_section.dart';
+import '../widgets/reviews/review_report_dialog.dart';
 import 'write_review_screen.dart';
 
 import 'availability_notifications_screen.dart';
@@ -34,6 +36,7 @@ class PlaceDetailsScreen extends StatefulWidget {
     this.demoData = false,
     this.reviewsSection,
     this.reviewSource,
+    this.reviewReporter,
     this.createAvailabilityAlert,
     this.loadAvailabilityAlertActive,
     this.deactivateAvailabilityAlert,
@@ -60,6 +63,7 @@ class PlaceDetailsScreen extends StatefulWidget {
   // Aquí se incorporarán las reseñas cuando exista esa funcionalidad.
   final Widget? reviewsSection;
   final PlaceReviews? reviewSource;
+  final ReviewReporter? reviewReporter;
 
   @override
   State<PlaceDetailsScreen> createState() => _PlaceDetailsScreenState();
@@ -75,6 +79,10 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
       !_reviews!.deleting &&
       (widget.accessToken?.isNotEmpty == true || widget.reviewSource != null);
   bool get _canWriteReview => _canReact && _reviews!.reacting.isEmpty;
+  bool get _canReportReview =>
+      !widget.isGuest &&
+      !widget.demoData &&
+      widget.accessToken?.isNotEmpty == true;
   bool _alertActive = false;
   bool _deactivationOpen = false;
   bool _checkingAlert = false;
@@ -203,6 +211,36 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
     );
   }
 
+  Future<void> _reportReview(PlaceReview review) async {
+    final bloc = _reviews;
+    final pointId = widget.place.id;
+    bool canReport() =>
+        _canReportReview &&
+        _reviews == bloc &&
+        widget.place.id == pointId &&
+        bloc != null &&
+        bloc.reviews.any((item) => item.id == review.id && !item.isOwn);
+
+    if (!mounted || !canReport()) return;
+    final sent = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => ReviewReportDialog(
+        submit: (reason) async {
+          if (!mounted || !canReport()) return ReviewReportResult.forbidden;
+          // TG-224: connect the authenticated report endpoint once available.
+          final reporter = widget.reviewReporter;
+          if (reporter == null) return ReviewReportResult.unavailable;
+          return reporter(review.id, reason);
+        },
+      ),
+    );
+    if (!mounted || sent != true || !canReport()) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(context.l10n.reviewReportSent)),
+    );
+  }
+
   Future<void> _toggleReaction(
     PlaceReview review,
     ReviewReaction reaction,
@@ -322,6 +360,7 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
                 onDelete: _canWriteReview ? _deleteReview : null,
                 onReaction: _canReact ? _toggleReaction : null,
                 reacting: reviewBloc.reacting,
+                onReport: _canReportReview ? _reportReview : null,
               ));
     final onDirections = widget.onDirections;
     final onDestinationSelected = widget.onDestinationSelected;
