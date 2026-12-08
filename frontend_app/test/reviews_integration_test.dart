@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:waygo/domain/adapters/place_reviews.dart';
+import 'package:waygo/domain/adapters/review_reporter.dart';
 import 'package:waygo/domain/models/map_place.dart';
 import 'package:waygo/domain/models/place_review.dart';
 import 'package:waygo/domain/models/review_draft.dart';
@@ -100,21 +103,226 @@ class FakeReviews implements PlaceReviews {
   void dispose() {}
 }
 
-Widget app(FakeReviews source, {String language = 'es', bool guest = false}) =>
-    MaterialApp(
-      locale: Locale(language),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: PlaceDetailsScreen(
-        place: place,
-        reviewSource: source,
-        isGuest: guest,
-        onDirections: () {},
-        onDestinationSelected: (_) {},
-      ),
-    );
+Widget app(
+  FakeReviews source, {
+  String language = 'es',
+  bool guest = false,
+  String? accessToken,
+  ReviewReporter? reporter,
+}) => MaterialApp(
+  locale: Locale(language),
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: PlaceDetailsScreen(
+    place: place,
+    reviewSource: source,
+    reviewReporter: reporter,
+    isGuest: guest,
+    accessToken: accessToken,
+    onDirections: () {},
+    onDestinationSelected: (_) {},
+  ),
+);
+
+FakeReviews reportReviews({bool own = false}) => FakeReviews()
+  ..rows.add(
+    PlaceReview(
+      id: '2',
+      author: 'other',
+      rating: 3,
+      comment: 'Reseña de prueba',
+      createdAt: DateTime(2026, 12, 2),
+      isOwn: own,
+    ),
+  );
+
+Future<void> openReport(WidgetTester tester, String label) async {
+  final action = find.widgetWithText(TextButton, label).hitTestable();
+  await tester.scrollUntilVisible(action, 100);
+  await tester.tap(action);
+  await tester.pumpAndSettle();
+  expect(find.widgetWithText(AlertDialog, label), findsOneWidget);
+}
 
 void main() {
+  testWidgets('la denuncia requiere una cuenta y una reseña ajena', (
+    tester,
+  ) async {
+    for (final (guest, own, token) in [
+      (true, false, 'token-de-invitado'),
+      (false, true, 'token-de-cuenta'),
+      (false, false, null),
+    ]) {
+      await tester.pumpWidget(
+        app(reportReviews(own: own), guest: guest, accessToken: token),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Reseña de prueba').hitTestable(),
+        100,
+      );
+      expect(find.widgetWithText(TextButton, 'Denunciar reseña'), findsNothing);
+    }
+  });
+
+  testWidgets('valida el motivo y permite cancelar sin enviar', (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(
+      app(
+        reportReviews(),
+        accessToken: 'token-de-cuenta',
+        reporter: (_, _) async {
+          calls++;
+          return ReviewReportResult.sent;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openReport(tester, 'Denunciar reseña');
+
+    await tester.enterText(find.byType(TextFormField), '   ');
+    await tester.tap(find.text('Enviar denuncia'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Escribe un motivo para enviar la denuncia.'),
+      findsOneWidget,
+    );
+    expect(calls, 0);
+
+    await tester.enterText(find.byType(TextFormField), 'Spam');
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(calls, 0);
+  });
+
+  testWidgets('envía una sola vez y espera la confirmación', (tester) async {
+    final response = Completer<ReviewReportResult>();
+    final reports = <(String, String)>[];
+    await tester.pumpWidget(
+      app(
+        reportReviews(),
+        accessToken: 'token-de-cuenta',
+        reporter: (id, reason) {
+          reports.add((id, reason));
+          return response.future;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openReport(tester, 'Denunciar reseña');
+
+    await tester.enterText(find.byType(TextFormField), '  Spam  ');
+    final send = find.widgetWithText(FilledButton, 'Enviar denuncia');
+    await tester.tap(send);
+    await tester.tap(send);
+    await tester.pumpAndSettle();
+    expect(reports, [('2', 'Spam')]);
+    final sending = find.widgetWithText(FilledButton, 'Enviando denuncia…');
+    expect(tester.widget<FilledButton>(sending).onPressed, isNull);
+    expect(find.text('Denuncia enviada.'), findsNothing);
+
+    response.complete(ReviewReportResult.sent);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Denuncia enviada.'), findsOneWidget);
+  });
+
+  for (final (result, message) in [
+    (ReviewReportResult.duplicate, 'Ya has denunciado esta reseña.'),
+    (
+      ReviewReportResult.forbidden,
+      'Tu sesión actual no permite denunciar esta reseña.',
+    ),
+  ]) {
+    testWidgets('informa del resultado ${result.name} sin mostrar éxito', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        app(
+          reportReviews(),
+          accessToken: 'token-de-cuenta',
+          reporter: (_, _) async => result,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openReport(tester, 'Denunciar reseña');
+      await tester.enterText(find.byType(TextFormField), 'Spam');
+      final send = find.widgetWithText(FilledButton, 'Enviar denuncia');
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+      expect(find.text(message), findsOneWidget);
+      expect(find.text('Denuncia enviada.'), findsNothing);
+      expect(tester.widget<FilledButton>(send).onPressed, isNull);
+    });
+  }
+
+  testWidgets('conserva el motivo tras un fallo y permite reintentar', (
+    tester,
+  ) async {
+    final reasons = <String>[];
+    await tester.pumpWidget(
+      app(
+        reportReviews(),
+        accessToken: 'token-de-cuenta',
+        reporter: (_, reason) async {
+          reasons.add(reason);
+          if (reasons.length == 1) throw TimeoutException('offline');
+          if (reasons.length == 2) return ReviewReportResult.retryableFailure;
+          return ReviewReportResult.sent;
+        },
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openReport(tester, 'Denunciar reseña');
+
+    await tester.enterText(find.byType(TextFormField), 'Spam');
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.text('Enviar denuncia'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text('No se pudo enviar la denuncia. Inténtalo de nuevo.'),
+        findsOneWidget,
+      );
+      expect(find.text('Spam'), findsOneWidget);
+    }
+    await tester.tap(find.text('Enviar denuncia'));
+    await tester.pumpAndSettle();
+    expect(reasons, ['Spam', 'Spam', 'Spam']);
+    expect(find.text('Denuncia enviada.'), findsOneWidget);
+  });
+
+  for (final (language, report, send, unavailable, sent) in [
+    (
+      'ca',
+      'Denunciar ressenya',
+      'Enviar denúncia',
+      "L'enviament de denúncies encara no està disponible.",
+      'Denúncia enviada.',
+    ),
+    (
+      'en',
+      'Report review',
+      'Submit report',
+      'Submitting reports is not available yet.',
+      'Report submitted.',
+    ),
+  ]) {
+    testWidgets('localiza la falta de servicio en $language', (tester) async {
+      await tester.pumpWidget(
+        app(reportReviews(), accessToken: 'token-de-cuenta', language: language),
+      );
+      await tester.pumpAndSettle();
+      await openReport(tester, report);
+
+      await tester.enterText(find.byType(TextFormField), 'Spam');
+      await tester.tap(find.text(send));
+      await tester.pumpAndSettle();
+      expect(find.text(unavailable), findsOneWidget);
+      expect(find.text(sent), findsNothing);
+    });
+  }
+
   testWidgets('las reacciones propias y de invitados no son interactivas', (
     tester,
   ) async {
