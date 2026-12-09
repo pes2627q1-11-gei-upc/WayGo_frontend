@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:waygo/l10n/localizations.dart';
 
 import '../../domain/adapters/auth_login.dart';
 import '../../domain/usecases/get_user_profile.dart';
 import '../../domain/usecases/update_user_profile.dart';
+import '../controllers/app_language.dart';
 import '../controllers/consultar_perfil_bloc.dart';
 import '../widgets/common/waygo_bottom_navigation_bar.dart';
 import 'editar_perfil.dart';
@@ -43,6 +45,45 @@ class ConsultarPerfil extends StatefulWidget {
 
 class ConsultarPerfilState extends State<ConsultarPerfil> {
   ConsultarPerfilBloc? consultarPerfilBloc;
+  bool _savingLanguage = false;
+
+  Future<void> _selectLanguage() async {
+    final language = AppLanguage.of(context);
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(context.l10n.selectLanguage),
+        children: [
+          for (final option in AppLanguage.labels.entries)
+            ListTile(
+              title: Text(option.value),
+              selected: option.key == language.value.languageCode,
+              trailing: option.key == language.value.languageCode
+                  ? const Icon(Icons.check)
+                  : null,
+              onTap: () => Navigator.pop(context, option.key),
+            ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        selected == null ||
+        selected == language.value.languageCode) {
+      return;
+    }
+
+    setState(() => _savingLanguage = true);
+    try {
+      await language.select(selected);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.languageSaveError)));
+    } finally {
+      if (mounted) setState(() => _savingLanguage = false);
+    }
+  }
 
   @override
   void initState() {
@@ -76,8 +117,8 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Sesión cerrada correctamente.'),
+      SnackBar(
+        content: Text(context.l10n.loggedOut),
         backgroundColor: Color.fromRGBO(71, 172, 58, 1),
         duration: Duration(seconds: 2),
       ),
@@ -170,9 +211,10 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                               ),
                             ),
                             child: IconButton(
+                              tooltip: context.l10n.notifications,
                               onPressed: () {},
                               icon: const Icon(
-                                Icons.notifications_none,
+                                Icons.campaign_outlined,
                                 color: _primaryGreen,
                                 size: 28,
                               ),
@@ -194,12 +236,12 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                               listenable: profileBloc,
                               builder: (context, child) {
                                 if (widget.isGuest) {
-                                  return const Column(
+                                  return Column(
                                     crossAxisAlignment:
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        'Invitado',
+                                        context.l10n.guest,
                                         style: TextStyle(
                                           fontSize: 20,
                                           fontFamily: 'Lexend',
@@ -208,7 +250,7 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                                         ),
                                       ),
                                       Text(
-                                        'Estás usando una sesión de invitado.',
+                                        context.l10n.guestSession,
                                         style: TextStyle(
                                           fontSize: 14,
                                           fontFamily: 'Inter',
@@ -219,7 +261,7 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                                   );
                                 }
                                 if (profileBloc.isLoading) {
-                                  return const Row(
+                                  return Row(
                                     children: [
                                       SizedBox(
                                         width: 20,
@@ -230,7 +272,9 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                                       ),
                                       SizedBox(width: 10),
                                       Flexible(
-                                        child: Text('Cargando perfil...'),
+                                        child: Text(
+                                          context.l10n.loadingProfile,
+                                        ),
                                       ),
                                     ],
                                   );
@@ -243,8 +287,10 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                                         CrossAxisAlignment.start,
                                     children: [
                                       Text(
-                                        profileBloc.errorMessage ??
-                                            'No hay datos del perfil.',
+                                        context.localizedMessage(
+                                              profileBloc.errorMessage,
+                                            ) ??
+                                            context.l10n.noProfileData,
                                         style: const TextStyle(
                                           fontSize: 14,
                                           fontFamily: 'Inter',
@@ -256,7 +302,7 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                                         TextButton(
                                           onPressed: () => profileBloc
                                               .loadProfile(widget.accessToken),
-                                          child: const Text('Reintentar'),
+                                          child: Text(context.l10n.retry),
                                         ),
                                     ],
                                   );
@@ -286,8 +332,8 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                                         color: _grayText,
                                       ),
                                     ),
-                                    const Text(
-                                      'Nivel: Oro',
+                                    Text(
+                                      context.l10n.goldLevel,
                                       style: TextStyle(
                                         fontSize: 16,
                                         fontFamily: 'Inter',
@@ -308,8 +354,8 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                           final currentProfile = profileBloc.profile;
                           return _ProfileMenuButton(
                             icon: Icons.person_outline,
-                            title: 'Datos personales',
-                            subtitle: 'Edita tu información personal',
+                            title: context.l10n.personalDetails,
+                            subtitle: context.l10n.editPersonalDetails,
                             onPressed: currentProfile == null
                                 ? null
                                 : () async {
@@ -336,8 +382,8 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                       const SizedBox(height: 16),
                       _ProfileMenuButton(
                         icon: Icons.security,
-                        title: 'Seguridad',
-                        subtitle: 'Cambia tu contraseña',
+                        title: context.l10n.security,
+                        subtitle: context.l10n.changeYourPassword,
                         onPressed: () {
                           if (widget.isGuest) return;
                           Navigator.push(
@@ -359,24 +405,20 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                         },
                       ),
                       const SizedBox(height: 16),
-                      ListenableBuilder(
-                        listenable: profileBloc,
-                        builder: (context, child) => _ProfileMenuButton(
-                          icon: Icons.language,
-                          title: 'Idioma',
-                          subtitle:
-                              profileBloc.profile?.languageDisplay ??
-                              'Idioma de la cuenta',
-                          onPressed: () {
-                            // Configurar idioma
-                          },
-                        ),
+                      _ProfileMenuButton(
+                        icon: Icons.language,
+                        title: context.l10n.language,
+                        subtitle:
+                            AppLanguage.labels[AppLanguage.of(context)
+                                .value
+                                .languageCode]!,
+                        onPressed: _savingLanguage ? null : _selectLanguage,
                       ),
                       const SizedBox(height: 16),
                       _ProfileMenuButton(
                         icon: Icons.help,
-                        title: 'Ayuda',
-                        subtitle: 'Ayuda y soporte, sobre WayGo',
+                        title: context.l10n.help,
+                        subtitle: context.l10n.wayGoSupport,
                         onPressed: () {
                           // Ayuda
                         },
@@ -417,20 +459,20 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                                       strokeWidth: 2,
                                     ),
                                   )
-                                : const Row(
+                                : Row(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      Icon(
+                                      const Icon(
                                         Icons.logout,
                                         color: Colors.red,
                                         size: 24,
                                       ),
-                                      SizedBox(width: 8),
+                                      const SizedBox(width: 8),
                                       Flexible(
                                         child: Text(
-                                          'Cerrar Sesión',
+                                          context.l10n.signOut,
                                           textAlign: TextAlign.center,
-                                          style: TextStyle(
+                                          style: const TextStyle(
                                             fontSize: 16,
                                             fontFamily: 'Inter',
                                             fontWeight: FontWeight.bold,

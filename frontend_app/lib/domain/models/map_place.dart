@@ -29,10 +29,10 @@ class MapPlace {
   // Null si no se conoce el recuento completo del detalle.
   final int? availableBikes;
 
-  bool get canRequestAvailability =>
-      kind == PlaceKind.bikeStation &&
-      const ['bicing', 'ambici'].contains(bikeSystem?.toLowerCase()) &&
-      availableBikes == 0;
+  bool get canRequestAvailability => switch (kind) {
+    PlaceKind.bikeStation => availableBikes == 0,
+    PlaceKind.charger => available != null,
+  };
   final String? availabilityText;
   final String? summary;
   final String? description;

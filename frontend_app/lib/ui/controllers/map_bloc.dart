@@ -165,11 +165,15 @@ class MapBloc extends ChangeNotifier {
       } else {
         result = await source.getPlaces(viewport);
       }
-      if (disposed || request != mapRequest) return;
+      if (disposed || request != mapRequest || this.viewport != viewport) {
+        return;
+      }
       places = List.unmodifiable(result);
       mapState = places.isEmpty ? MapLoadState.empty : MapLoadState.ready;
     } catch (_) {
-      if (disposed || request != mapRequest) return;
+      if (disposed || request != mapRequest || this.viewport != viewport) {
+        return;
+      }
       mapState = MapLoadState.error;
     }
     hasLoaded = true;

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:waygo/l10n/localizations.dart';
 
 class EmailVerificationDialog extends StatefulWidget {
   const EmailVerificationDialog({
@@ -50,7 +51,7 @@ class _EmailVerificationDialogState extends State<EmailVerificationDialog> {
     final code = _codeController.text.trim();
     if (code.isEmpty) {
       setState(() {
-        _errorMessage = 'Introduce el código de verificación.';
+        _errorMessage = context.l10n.enterVerificationCode;
       });
       return;
     }
@@ -70,7 +71,7 @@ class _EmailVerificationDialogState extends State<EmailVerificationDialog> {
     } else {
       setState(() {
         _isLoading = false;
-        _errorMessage = 'Código incorrecto o caducado.';
+        _errorMessage = context.l10n.invalidVerificationCode;
       });
     }
   }
@@ -89,9 +90,9 @@ class _EmailVerificationDialogState extends State<EmailVerificationDialog> {
     setState(() {
       _isResending = false;
       if (success) {
-        _infoMessage = 'Se ha reenviado un nuevo código a tu correo.';
+        _infoMessage = context.l10n.verificationCodeResent;
       } else {
-        _errorMessage = 'No se pudo reenviar el código. Inténtalo más tarde.';
+        _errorMessage = context.l10n.verificationResendError;
       }
     });
   }
@@ -117,7 +118,7 @@ class _EmailVerificationDialogState extends State<EmailVerificationDialog> {
           children: [
             // Header Text
             Text(
-              'Te enviamos un código a',
+              context.l10n.codeSentTo,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 16,
@@ -138,7 +139,7 @@ class _EmailVerificationDialogState extends State<EmailVerificationDialog> {
             ),
             const SizedBox(height: 2),
             Text(
-              'Introdúcelo para continuar.',
+              context.l10n.codeContinueHelp,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 16,
@@ -169,8 +170,8 @@ class _EmailVerificationDialogState extends State<EmailVerificationDialog> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text(
-                    'Cód.',
+                  Text(
+                    context.l10n.codeAbbreviation,
                     style: TextStyle(
                       fontSize: 12,
                       fontFamily: 'Inter',
@@ -199,8 +200,8 @@ class _EmailVerificationDialogState extends State<EmailVerificationDialog> {
                             }
                           },
                           onSubmitted: (_) => _handleVerify(),
-                          decoration: const InputDecoration(
-                            hintText: 'Introduce el código',
+                          decoration: InputDecoration(
+                            hintText: context.l10n.enterCode,
                             hintStyle: TextStyle(
                               fontFamily: 'Inter',
                               fontSize: 16,
@@ -271,7 +272,9 @@ class _EmailVerificationDialogState extends State<EmailVerificationDialog> {
               child: GestureDetector(
                 onTap: _isResending || _isLoading ? null : _handleResend,
                 child: Text(
-                  _isResending ? 'Enviando código...' : '¿No has recibido el código? Reenviar',
+                  _isResending
+                      ? context.l10n.sendingCode
+                      : context.l10n.resendCode,
                   style: TextStyle(
                     fontSize: 13,
                     fontFamily: 'Inter',
@@ -299,8 +302,8 @@ class _EmailVerificationDialogState extends State<EmailVerificationDialog> {
                       vertical: 8,
                     ),
                   ),
-                  child: const Text(
-                    'Cancelar',
+                  child: Text(
+                    context.l10n.cancel,
                     style: TextStyle(
                       fontSize: 16,
                       fontFamily: 'Inter',
@@ -328,8 +331,8 @@ class _EmailVerificationDialogState extends State<EmailVerificationDialog> {
                             color: accentGreen,
                           ),
                         )
-                      : const Text(
-                          'Aceptar',
+                      : Text(
+                          context.l10n.accept,
                           style: TextStyle(
                             fontSize: 16,
                             fontFamily: 'Inter',

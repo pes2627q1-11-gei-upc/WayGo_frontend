@@ -85,6 +85,6 @@ void main() {
     await tester.tap(find.text('Aceptar'));
     await tester.pumpAndSettle();
     expect(calls, 2);
-    expect(find.text('Todavía no tienes avisos de disponibilidad.'), findsOneWidget);
+    expect(find.text('Todavía no tienes avisos activos'), findsOneWidget);
   });
 }

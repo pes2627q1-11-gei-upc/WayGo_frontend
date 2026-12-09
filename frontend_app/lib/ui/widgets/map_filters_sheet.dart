@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:waygo/l10n/localizations.dart';
 
 import '../../domain/models/map_filters.dart';
 import '../../domain/models/map_place.dart';
@@ -173,7 +174,7 @@ class MapFiltersSheetState extends State<MapFiltersSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Filtros del mapa',
+              context.l10n.mapFilters,
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 12),
@@ -187,14 +188,14 @@ class MapFiltersSheetState extends State<MapFiltersSheet> {
                   return Colors.white;
                 }),
               ),
-              segments: const [
+              segments: [
                 ButtonSegment(
                   value: MapFilterSection.chargers,
-                  label: Text('Cargadores'),
+                  label: Text(context.l10n.chargers),
                 ),
                 ButtonSegment(
                   value: MapFilterSection.bikes,
-                  label: Text('Bicicletas'),
+                  label: Text(context.l10n.bikes),
                 ),
               ],
               selected: {section},
@@ -228,14 +229,14 @@ class MapFiltersSheetState extends State<MapFiltersSheet> {
               children: [
                 TextButton(
                   onPressed: resetFilters,
-                  child: const Text('Restablecer filtros'),
+                  child: Text(context.l10n.resetFilters),
                 ),
                 FilledButton(
                   onPressed: applySelection,
                   style: FilledButton.styleFrom(
                     backgroundColor: const Color(0xFF174C3A),
                   ),
-                  child: const Text('Aplicar filtros'),
+                  child: Text(context.l10n.applyFilters),
                 ),
               ],
             ),
@@ -279,7 +280,7 @@ class MapFiltersSheetState extends State<MapFiltersSheet> {
         Align(
           alignment: Alignment.centerLeft,
           child: FilterChip(
-            label: const Text('Usar vehículo activo'),
+            label: Text(context.l10n.useActiveVehicle),
             selected: withActiveVehicle,
             onSelected: bloc.canUseActiveVehicle ? setVehicleFilter : null,
           ),
@@ -287,7 +288,7 @@ class MapFiltersSheetState extends State<MapFiltersSheet> {
         Text(vehicleFilterDescription()),
         const SizedBox(height: 12),
         filterOptions(
-          title: 'Tipo de corriente',
+          title: context.l10n.currentType,
           options: const {
             MapCurrentType.ac: 'AC',
             MapCurrentType.dc: 'DC',
@@ -297,38 +298,38 @@ class MapFiltersSheetState extends State<MapFiltersSheet> {
           enabled: !withActiveVehicle,
         ),
         filterOptions(
-          title: 'Velocidad de carga',
-          options: const {
-            MapChargeSpeed.semiFast: 'Semirrápida',
-            MapChargeSpeed.fast: 'Rápida',
-            MapChargeSpeed.superFast: 'Ultrarrápida',
+          title: context.l10n.chargingSpeed,
+          options: {
+            MapChargeSpeed.semiFast: context.l10n.semiFastCharging,
+            MapChargeSpeed.fast: context.l10n.fastCharging,
+            MapChargeSpeed.superFast: context.l10n.ultraFastCharging,
           },
           selected: speeds,
         ),
         filterOptions(
-          title: 'Estado del punto',
-          options: const {
-            MapPointStatus.open: 'Abierto',
-            MapPointStatus.closed: 'Cerrado',
-            MapPointStatus.unknown: 'Desconocido',
+          title: context.l10n.locationStatus,
+          options: {
+            MapPointStatus.open: context.l10n.openLocation,
+            MapPointStatus.closed: context.l10n.closedLocation,
+            MapPointStatus.unknown: context.l10n.unknown,
           },
           selected: pointStatuses,
         ),
         connectorOptions(),
         filterOptions(
-          title: 'Estado del cargador',
-          options: const {
-            MapChargerStatus.available: 'Disponible',
-            MapChargerStatus.occupied: 'Ocupado',
-            MapChargerStatus.reserved: 'Reservado',
-            MapChargerStatus.outOfOrder: 'Fuera de servicio',
-            MapChargerStatus.unknown: 'Desconocido',
+          title: context.l10n.chargerStatus,
+          options: {
+            MapChargerStatus.available: context.l10n.available,
+            MapChargerStatus.occupied: context.l10n.occupied,
+            MapChargerStatus.reserved: context.l10n.reserved,
+            MapChargerStatus.outOfOrder: context.l10n.outOfService,
+            MapChargerStatus.unknown: context.l10n.unknown,
           },
           selected: chargerStatuses,
         ),
         ...numberFields({
-          'Potencia mínima (kW)': minPower,
-          'Precio máximo': maxPrice,
+          context.l10n.minimumPower: minPower,
+          context.l10n.maximumPrice: maxPrice,
         }),
       ],
     );
@@ -339,7 +340,7 @@ class MapFiltersSheetState extends State<MapFiltersSheet> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         filterOptions(
-          title: 'Red de bicicletas',
+          title: context.l10n.bikeNetwork,
           options: const {
             MapBikeSystem.bicing: 'Bicing',
             MapBikeSystem.ambici: 'AMBici',
@@ -347,23 +348,23 @@ class MapFiltersSheetState extends State<MapFiltersSheet> {
           selected: bikeSystems,
           enabled: !withActiveVehicle,
         ),
-        const Text(
-          'Estado de la estación',
+        Text(
+          context.l10n.stationStatus,
           style: TextStyle(fontWeight: FontWeight.w600),
         ),
         Wrap(
           spacing: 8,
           children: [
-            operationalOption(true, 'Operativa'),
-            operationalOption(false, 'Fuera de servicio'),
+            operationalOption(true, context.l10n.operational),
+            operationalOption(false, context.l10n.outOfService),
           ],
         ),
         const SizedBox(height: 8),
         ...numberFields(
           {
-            'Mínimo de bicis eléctricas': minElectricBikes,
-            'Mínimo de bicis mecánicas': minMechanicalBikes,
-            'Mínimo de anclajes libres': minSlots,
+            context.l10n.minimumElectricBikes: minElectricBikes,
+            context.l10n.minimumMechanicalBikes: minMechanicalBikes,
+            context.l10n.minimumFreeDocks: minSlots,
           },
           enabled: !withActiveVehicle,
           wholeNumbers: true,
@@ -374,14 +375,14 @@ class MapFiltersSheetState extends State<MapFiltersSheet> {
 
   String vehicleFilterDescription() {
     final vehicle = bloc.activeVehicle;
-    if (vehicle == null) return 'Selecciona un vehículo en Vehículos.';
+    if (vehicle == null) return context.l10n.chooseVehicleInVehicles;
     if (!bloc.canUseActiveVehicle) {
-      return '${vehicle.name} no tiene potencia AC o DC registrada.';
+      return context.l10n.noVehiclePower(vehicle.name);
     }
     if (withActiveVehicle) {
-      return 'Se usa la corriente de ${vehicle.name}. Comprueba el conector en la ficha.';
+      return context.l10n.checkVehicleConnector(vehicle.name);
     }
-    return 'Usa la corriente de ${vehicle.name} para buscar puntos de recarga.';
+    return context.l10n.matchVehicleCurrent(vehicle.name);
   }
 
   Widget connectorOptions() {
@@ -389,17 +390,15 @@ class MapFiltersSheetState extends State<MapFiltersSheet> {
       future: chargerTypes,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Padding(
+          return Padding(
             padding: EdgeInsets.only(bottom: 8),
-            child: Text('Cargando tipos de conector…'),
+            child: Text(context.l10n.loadingConnectorTypes),
           );
         }
         if (snapshot.hasError) {
           return Row(
             children: [
-              const Expanded(
-                child: Text('No se pudieron cargar los conectores.'),
-              ),
+              Expanded(child: Text(context.l10n.connectorLoadError)),
               TextButton(
                 onPressed: withActiveVehicle
                     ? null
@@ -408,17 +407,17 @@ class MapFiltersSheetState extends State<MapFiltersSheet> {
                           chargerTypes = bloc.getChargerTypes();
                         });
                       },
-                child: const Text('Reintentar'),
+                child: Text(context.l10n.retry),
               ),
             ],
           );
         }
         final connectors = snapshot.data ?? [];
         if (connectors.isEmpty) {
-          return const Text('No hay tipos de conector en el catálogo.');
+          return Text(context.l10n.noConnectorTypes);
         }
         return filterOptions(
-          title: 'Tipo de conector',
+          title: context.l10n.connectorType,
           options: {
             for (final connector in connectors) connector.id: connector.name,
           },
@@ -511,9 +510,9 @@ class MapFiltersSheetState extends State<MapFiltersSheet> {
               final number = readNumber(value, wholeNumbers);
               if (number == null || !number.isFinite || number < 0) {
                 if (wholeNumbers) {
-                  return 'Introduce un entero mayor o igual que 0.';
+                  return context.l10n.nonNegativeInteger;
                 }
-                return 'Introduce un número mayor o igual que 0.';
+                return context.l10n.nonNegativeNumber;
               }
               return null;
             },

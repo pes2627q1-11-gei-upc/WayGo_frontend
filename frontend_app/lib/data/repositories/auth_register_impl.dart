@@ -27,7 +27,6 @@ class AuthRegisterImpl implements AuthRegister {
         headers: const {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
-          'Host': 'localhost:8080',
         },
         body: jsonEncode({
           'name': name,

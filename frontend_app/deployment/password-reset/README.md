@@ -16,7 +16,7 @@ La publicación sustituye el contenido web de ese sitio por los archivos de `pub
 
 - Frontend: ya está configurado `WAYGO_PASSWORD_RESET_HOST=waygo-c5637.web.app` en `android/gradle.properties`. Recompilar y reinstalar.
 - Backend: poner `FRONTEND_PASSWORD_RESET_URL=https://waygo-c5637.web.app/reset-password` en `.env` y `.env.example`. Recrear backend y celery_worker para que lean el entorno actualizado; reiniciar contenedores sin recrearlos no recarga `env_file`. El backend sigue ejecutándose en Docker local durante las pruebas del emulador.
-- Android: el JSON incluido autoriza únicamente el certificado debug del ordenador de Yanick para `com.example.waygo`. Para otras compilaciones hay que añadir sus huellas públicas o compartir una misma compilación de prueba. No compartir los keystores.
+- Android: el JSON incluye la huella de depuración que ya se usaba para recuperación y la huella de la APK de prueba de la HU #36, ambas para `com.example.waygo`. Para otras compilaciones, comprobar el SHA-256 del certificado de la APK distribuida y añadir su huella pública si es distinta.
 - Probar con un enlace nuevo: app cerrada, app abierta, enlace caducado y enlace ya utilizado. Tras el cambio, comprobar que solo funciona la contraseña nueva.
 
 Documentación: https://firebase.google.com/docs/hosting/quickstart

@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:waygo/data/repositories/api_password_reset_impl.dart';
 import 'package:waygo/domain/adapters/password_reset.dart';
+import 'package:waygo/domain/models/auth_session.dart';
 import 'package:waygo/ui/controllers/password_reset_bloc.dart';
 import 'package:waygo/ui/navigation/password_reset_route.dart';
 import 'package:waygo/ui/screens/password_reset_screen.dart';
@@ -155,7 +156,7 @@ void main() {
 
   test('Valida antes de enviar y normaliza el correo', () async {
     final source = ResetSource();
-    final bloc = PasswordResetBloc(source, finishSession: () async {});
+    final bloc = PasswordResetBloc(source, restoreSession: () async => null);
     await bloc.request('not-an-email');
     expect(source.requests, 0);
     expect(bloc.fieldErrors, contains('email'));
@@ -171,27 +172,31 @@ void main() {
     bloc.dispose();
   });
 
-  test('Evita envíos duplicados y solo termina la sesión tras éxito', () async {
-    final source = ResetSource()..pending = Completer<void>();
-    var cleared = 0;
-    final bloc = PasswordResetBloc(
-      source,
-      finishSession: () async {
-        cleared++;
-      },
-    );
-    final pending = bloc.confirm(resetLink, newPassword, newPassword);
-    await bloc.confirm(resetLink, newPassword, newPassword);
-    expect(source.confirmations, 1);
-    expect(cleared, 0);
-    source.pending!.complete();
-    await pending;
-    expect(cleared, 1);
-    expect(bloc.completed, isTrue);
-    await bloc.confirm(resetLink, newPassword, newPassword);
-    expect(source.confirmations, 1);
-    bloc.dispose();
-  });
+  test(
+    'Evita envíos duplicados y solo comprueba la sesión tras éxito',
+    () async {
+      final source = ResetSource()..pending = Completer<void>();
+      var cleared = 0;
+      final bloc = PasswordResetBloc(
+        source,
+        restoreSession: () async {
+          cleared++;
+          return null;
+        },
+      );
+      final pending = bloc.confirm(resetLink, newPassword, newPassword);
+      await bloc.confirm(resetLink, newPassword, newPassword);
+      expect(source.confirmations, 1);
+      expect(cleared, 0);
+      source.pending!.complete();
+      await pending;
+      expect(cleared, 1);
+      expect(bloc.completed, isTrue);
+      await bloc.confirm(resetLink, newPassword, newPassword);
+      expect(source.confirmations, 1);
+      bloc.dispose();
+    },
+  );
 
   test('Un error conserva la sesión y permite reintentar', () async {
     final source = ResetSource()
@@ -199,8 +204,9 @@ void main() {
     var cleared = false;
     final bloc = PasswordResetBloc(
       source,
-      finishSession: () async {
+      restoreSession: () async {
         cleared = true;
+        return null;
       },
     );
     await bloc.confirm(resetLink, newPassword, newPassword);
@@ -215,7 +221,7 @@ void main() {
 
   test('Terminar una petición después de salir de la pantalla no notifica un bloc eliminado', () async {
     final source = ResetSource()..pending = Completer<void>();
-    final bloc = PasswordResetBloc(source, finishSession: () async {});
+    final bloc = PasswordResetBloc(source, restoreSession: () async => null);
     final pending = bloc.request('test@example.com');
     bloc.dispose();
     source.pending!.complete();
@@ -251,7 +257,7 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.text('Enviar enlace'));
+      await tester.tap(find.text('Enviar correo'));
       await tester.pump();
       expect(source.requests, 0);
       expect(
@@ -259,10 +265,18 @@ void main() {
         findsOneWidget,
       );
       await tester.enterText(find.byType(TextField), 'test@example.com');
-      await tester.tap(find.text('Enviar enlace'));
+      await tester.tap(find.text('Enviar correo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Solicitud enviada'), findsOneWidget);
+      await tester.tap(find.text('Aceptar'));
       await tester.pumpAndSettle();
       expect(find.text('Revisa tu correo'), findsOneWidget);
       expect(find.textContaining('Si existe una cuenta'), findsOneWidget);
+      expect(find.text('Reenviar correo'), findsOneWidget);
+      await tester.tap(find.text('Reenviar correo'));
+      await tester.pumpAndSettle();
+      expect(find.text('Solicitud enviada'), findsOneWidget);
+      expect(source.requests, 2);
     },
   );
 
@@ -278,7 +292,7 @@ void main() {
             source: source,
             link: resetLink,
             confirmMode: true,
-            finishSession: () async {},
+            restoreSession: () async => null,
             onLogin: () {
               login = true;
             },
@@ -289,6 +303,32 @@ void main() {
         tester.widget<TextField>(find.byType(TextField).first).obscureText,
         isTrue,
       );
+      await tester.tap(find.byTooltip('Mostrar contraseña').first);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).obscureText,
+        isFalse,
+      );
+      expect(
+        tester.widget<TextField>(find.byType(TextField).last).obscureText,
+        isTrue,
+      );
+      await tester.tap(find.byTooltip('Mostrar contraseña'));
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).last).obscureText,
+        isFalse,
+      );
+      await tester.tap(find.byTooltip('Ocultar contraseña').first);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<TextField>(find.byType(TextField).first).obscureText,
+        isTrue,
+      );
+      expect(
+        tester.widget<TextField>(find.byType(TextField).last).obscureText,
+        isFalse,
+      );
       await tester.enterText(find.byType(TextField).first, newPassword);
       await tester.enterText(find.byType(TextField).last, newPassword);
       await tester.ensureVisible(find.text('Guardar nueva contraseña'));
@@ -298,6 +338,71 @@ void main() {
       expect(find.byType(TextField), findsNothing);
       await tester.tap(find.text('Ir a iniciar sesión'));
       expect(login, isTrue);
+    },
+  );
+
+  testWidgets('Con sesión iniciada conserva la sesión y permite continuar', (
+    tester,
+  ) async {
+    const active = AuthSession(
+      access: 'access',
+      refresh: 'refresh',
+      userId: 1,
+      isGuest: false,
+      loginMethod: 'password',
+    );
+    final source = ResetSource();
+    AuthSession? continued;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: PasswordResetScreen(
+          baseUrl: Uri.parse('http://localhost'),
+          source: source,
+          link: resetLink,
+          confirmMode: true,
+          restoreSession: () async => active,
+          onContinue: (value) => continued = value,
+        ),
+      ),
+    );
+    await tester.enterText(find.byType(TextField).first, newPassword);
+    await tester.enterText(find.byType(TextField).last, newPassword);
+    await tester.ensureVisible(find.text('Guardar nueva contraseña'));
+    await tester.tap(find.text('Guardar nueva contraseña'));
+    await tester.pumpAndSettle();
+    expect(find.text('Contraseña actualizada'), findsOneWidget);
+    expect(find.text('Ir a iniciar sesión'), findsNothing);
+    await tester.tap(find.text('Continuar'));
+    expect(continued, same(active));
+  });
+
+  test(
+    'Un fallo al comprobar la sesión no repite el cambio de contraseña',
+    () async {
+      final source = ResetSource();
+      var attempts = 0;
+      const active = AuthSession(
+        access: 'access',
+        refresh: 'refresh',
+        userId: 1,
+        isGuest: false,
+        loginMethod: 'password',
+      );
+      final bloc = PasswordResetBloc(
+        source,
+        restoreSession: () async {
+          if (attempts++ == 0) throw StateError('offline');
+          return active;
+        },
+      );
+      await bloc.confirm(resetLink, newPassword, newPassword);
+      expect(bloc.completed, isTrue);
+      expect(bloc.sessionCheckFailed, isTrue);
+      await bloc.retrySession();
+      expect(bloc.sessionCheckFailed, isFalse);
+      expect(bloc.retainedSession, same(active));
+      expect(source.confirmations, 1);
+      bloc.dispose();
     },
   );
 

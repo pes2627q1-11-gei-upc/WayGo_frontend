@@ -4,7 +4,8 @@
     "public": "public",
     "ignore": ["firebase.json", "**/node_modules/**"],
     "rewrites": [
-      { "source": "/reset-password", "destination": "/index.html" }
+      { "source": "/reset-password", "destination": "/index.html" },
+      { "source": "/lugares/**", "destination": "/abrir-en-waygo.html" }
     ],
     "headers": [
       {

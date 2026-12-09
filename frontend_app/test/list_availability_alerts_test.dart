@@ -44,7 +44,7 @@ void main() {
     });
     await tester.pumpAndSettle();
     expect(calls, 2);
-    expect(find.text('Todavía no tienes avisos de disponibilidad.'), findsOneWidget);
+    expect(find.text('Todavía no tienes avisos activos'), findsOneWidget);
   });
 
   testWidgets('push vuelve a consultar el aviso de la ficha abierta', (tester) async {
