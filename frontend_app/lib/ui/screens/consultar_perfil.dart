@@ -12,6 +12,9 @@ import 'vehicles_screen.dart';
 import 'favorites_screen.dart';
 import 'password_reset_screen.dart';
 
+const _primaryGreen = Color.fromRGBO(23, 76, 58, 1);
+const _grayText = Color.fromRGBO(107, 114, 128, 1);
+
 class ConsultarPerfil extends StatefulWidget {
   const ConsultarPerfil({
     super.key,
@@ -105,9 +108,7 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    const primaryGreen = Color.fromRGBO(23, 76, 58, 1);
     const accentGreen = Color.fromRGBO(71, 172, 58, 1);
-    const grayText = Color.fromRGBO(107, 114, 128, 1);
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -134,25 +135,29 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                               height: 57,
                             ),
                           ),
-                          const Text(
-                            'Way',
-                            style: TextStyle(
-                              fontSize: 24,
-                              fontFamily: 'Lexend',
-                              fontWeight: FontWeight.bold,
-                              color: primaryGreen,
+                          const Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text.rich(
+                                TextSpan(
+                                  text: 'Way',
+                                  children: [
+                                    TextSpan(
+                                      text: 'Go',
+                                      style: TextStyle(color: accentGreen),
+                                    ),
+                                  ],
+                                ),
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  fontFamily: 'Lexend',
+                                  fontWeight: FontWeight.bold,
+                                  color: _primaryGreen,
+                                ),
+                              ),
                             ),
                           ),
-                          const Text(
-                            'Go',
-                            style: TextStyle(
-                              fontSize: 24,
-                              fontFamily: 'Lexend',
-                              fontWeight: FontWeight.bold,
-                              color: accentGreen,
-                            ),
-                          ),
-                          const Spacer(),
                           Container(
                             width: 50,
                             height: 50,
@@ -168,7 +173,7 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                               onPressed: () {},
                               icon: const Icon(
                                 Icons.notifications_none,
-                                color: primaryGreen,
+                                color: _primaryGreen,
                                 size: 28,
                               ),
                             ),
@@ -181,7 +186,7 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                           const Icon(
                             Icons.account_circle,
                             size: 80,
-                            color: primaryGreen,
+                            color: _primaryGreen,
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -199,7 +204,7 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                                           fontSize: 20,
                                           fontFamily: 'Lexend',
                                           fontWeight: FontWeight.bold,
-                                          color: primaryGreen,
+                                          color: _primaryGreen,
                                         ),
                                       ),
                                       Text(
@@ -207,7 +212,7 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                                         style: TextStyle(
                                           fontSize: 14,
                                           fontFamily: 'Inter',
-                                          color: grayText,
+                                          color: _grayText,
                                         ),
                                       ),
                                     ],
@@ -224,7 +229,9 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                                         ),
                                       ),
                                       SizedBox(width: 10),
-                                      Text('Cargando perfil...'),
+                                      Flexible(
+                                        child: Text('Cargando perfil...'),
+                                      ),
                                     ],
                                   );
                                 }
@@ -241,7 +248,7 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                                         style: const TextStyle(
                                           fontSize: 14,
                                           fontFamily: 'Inter',
-                                          color: grayText,
+                                          color: _grayText,
                                         ),
                                       ),
                                       if (widget.accessToken != null &&
@@ -266,7 +273,7 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                                         fontSize: 20,
                                         fontFamily: 'Lexend',
                                         fontWeight: FontWeight.bold,
-                                        color: primaryGreen,
+                                        color: _primaryGreen,
                                       ),
                                     ),
                                     Text(
@@ -276,7 +283,7 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                                       style: const TextStyle(
                                         fontSize: 16,
                                         fontFamily: 'Inter',
-                                        color: grayText,
+                                        color: _grayText,
                                       ),
                                     ),
                                     const Text(
@@ -284,7 +291,7 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                                       style: TextStyle(
                                         fontSize: 16,
                                         fontFamily: 'Inter',
-                                        color: grayText,
+                                        color: _grayText,
                                       ),
                                     ),
                                   ],
@@ -295,300 +302,84 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                         ],
                       ),
                       const SizedBox(height: 30),
-                      SizedBox(
-                        height: 72,
-                        child: ListenableBuilder(
-                          listenable: profileBloc,
-                          builder: (context, child) {
-                            final currentProfile = profileBloc.profile;
+                      ListenableBuilder(
+                        listenable: profileBloc,
+                        builder: (context, child) {
+                          final currentProfile = profileBloc.profile;
+                          return _ProfileMenuButton(
+                            icon: Icons.person_outline,
+                            title: 'Datos personales',
+                            subtitle: 'Edita tu información personal',
+                            onPressed: currentProfile == null
+                                ? null
+                                : () async {
+                                    final saved = await Navigator.push<bool>(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) => EditarPerfil(
+                                          profile: currentProfile,
+                                          updateUserProfile:
+                                              widget.updateUserProfile,
+                                          accessToken: widget.accessToken,
+                                        ),
+                                      ),
+                                    );
 
-                            return OutlinedButton(
-                              onPressed: currentProfile == null
-                                  ? null
-                                  : () async {
-                                      final saved = await Navigator.push<bool>(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) => EditarPerfil(
-                                            profile: currentProfile,
-                                            updateUserProfile:
-                                                widget.updateUserProfile,
-                                            accessToken: widget.accessToken,
-                                          ),
-                                        ),
-                                      );
-
-                                      if (!mounted || saved != true) return;
-                                      await profileBloc.loadProfile(
-                                        widget.accessToken,
-                                      );
-                                    },
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                ),
-                                side: const BorderSide(color: Colors.black26),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
+                                    if (!mounted || saved != true) return;
+                                    await profileBloc.loadProfile(
+                                      widget.accessToken,
+                                    );
+                                  },
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      _ProfileMenuButton(
+                        icon: Icons.security,
+                        title: 'Seguridad',
+                        subtitle: 'Cambia tu contraseña',
+                        onPressed: () {
+                          if (widget.isGuest) return;
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => PasswordResetScreen(
+                                baseUrl:
+                                    widget.backendBaseUrl ??
+                                    Uri.parse(
+                                      const String.fromEnvironment(
+                                        'WAYGO_API_BASE_URL',
+                                        defaultValue: 'http://localhost:8080',
+                                      ),
+                                    ),
+                                initialEmail: profileBloc.profile?.email,
                               ),
-                              child: Row(
-                                children: [
-                                  Container(
-                                    width: 56,
-                                    height: 56,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: Colors.white,
-                                      border: Border.all(color: Colors.black26),
-                                    ),
-                                    child: const Icon(
-                                      Icons.person_outline,
-                                      size: 30,
-                                      color: primaryGreen,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 16),
-                                  const Expanded(
-                                    child: Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'Datos personales',
-                                          style: TextStyle(
-                                            fontSize: 20,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.black,
-                                          ),
-                                        ),
-                                        Text(
-                                          'Edita tu información personal',
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            color: grayText,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const Icon(
-                                    Icons.chevron_right,
-                                    color: primaryGreen,
-                                  ),
-                                ],
-                              ),
-                            );
+                            ),
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      ListenableBuilder(
+                        listenable: profileBloc,
+                        builder: (context, child) => _ProfileMenuButton(
+                          icon: Icons.language,
+                          title: 'Idioma',
+                          subtitle:
+                              profileBloc.profile?.languageDisplay ??
+                              'Idioma de la cuenta',
+                          onPressed: () {
+                            // Configurar idioma
                           },
                         ),
                       ),
                       const SizedBox(height: 16),
-                      SizedBox(
-                        height: 72,
-                        child: OutlinedButton(
-                          onPressed: () {
-                            if (widget.isGuest) return;
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => PasswordResetScreen(
-                                  baseUrl:
-                                      widget.backendBaseUrl ??
-                                      Uri.parse(
-                                        const String.fromEnvironment(
-                                          'WAYGO_API_BASE_URL',
-                                          defaultValue: 'http://localhost:8080',
-                                        ),
-                                      ),
-                                  initialEmail: profileBloc.profile?.email,
-                                ),
-                              ),
-                            );
-                          },
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            side: const BorderSide(color: Colors.black26),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 56,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Colors.white,
-                                  border: Border.all(color: Colors.black26),
-                                ),
-                                child: const Icon(
-                                  Icons.security,
-                                  size: 30,
-                                  color: primaryGreen,
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              const Expanded(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Seguridad',
-                                      style: TextStyle(
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.black,
-                                      ),
-                                    ),
-                                    Text(
-                                      'Cambia tu contraseña',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: grayText,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const Icon(
-                                Icons.chevron_right,
-                                color: primaryGreen,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        height: 72,
-                        child: OutlinedButton(
-                          onPressed: () {
-                            // Configurar seguridad
-                          },
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            side: const BorderSide(color: Colors.black26),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 56,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Colors.white,
-                                  border: Border.all(color: Colors.black26),
-                                ),
-                                child: const Icon(
-                                  Icons.language,
-                                  size: 30,
-                                  color: primaryGreen,
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'Idioma',
-                                      style: TextStyle(
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.black,
-                                      ),
-                                    ),
-                                    ListenableBuilder(
-                                      listenable: profileBloc,
-                                      builder: (context, child) => Text(
-                                        profileBloc.profile?.languageDisplay ??
-                                            'Idioma de la cuenta',
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          color: grayText,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const Icon(
-                                Icons.chevron_right,
-                                color: primaryGreen,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        height: 72,
-                        child: OutlinedButton(
-                          onPressed: () {
-                            // Ayuda
-                          },
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            side: const BorderSide(color: Colors.black26),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 56,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Colors.white,
-                                  border: Border.all(color: Colors.black26),
-                                ),
-                                child: const Icon(
-                                  Icons.help,
-                                  size: 30,
-                                  color: primaryGreen,
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              const Expanded(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Ayuda',
-                                      style: TextStyle(
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.black,
-                                      ),
-                                    ),
-                                    Text(
-                                      'Ayuda y soporte, sobre WayGo',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: grayText,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const Icon(
-                                Icons.chevron_right,
-                                color: primaryGreen,
-                              ),
-                            ],
-                          ),
-                        ),
+                      _ProfileMenuButton(
+                        icon: Icons.help,
+                        title: 'Ayuda',
+                        subtitle: 'Ayuda y soporte, sobre WayGo',
+                        onPressed: () {
+                          // Ayuda
+                        },
                       ),
 
                       const Spacer(),
@@ -598,43 +389,47 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                       ListenableBuilder(
                         listenable: profileBloc,
                         builder: (context, child) {
-                          return SizedBox(
-                            height: 56,
-                            child: OutlinedButton(
-                              onPressed: profileBloc.isLoggingOut
-                                  ? null
-                                  : _handleLogout,
-                              style: OutlinedButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                side: const BorderSide(
-                                  color: Colors.red,
-                                  width: 1.5,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
+                          return OutlinedButton(
+                            onPressed: profileBloc.isLoggingOut
+                                ? null
+                                : _handleLogout,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 56),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
                               ),
-                              child: profileBloc.isLoggingOut
-                                  ? const SizedBox(
-                                      width: 24,
-                                      height: 24,
-                                      child: CircularProgressIndicator(
+                              backgroundColor: Colors.white,
+                              side: const BorderSide(
+                                color: Colors.red,
+                                width: 1.5,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            child: profileBloc.isLoggingOut
+                                ? const SizedBox(
+                                    width: 24,
+                                    height: 24,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.red,
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : const Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Icon(
+                                        Icons.logout,
                                         color: Colors.red,
-                                        strokeWidth: 2,
+                                        size: 24,
                                       ),
-                                    )
-                                  : const Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Icon(
-                                          Icons.logout,
-                                          color: Colors.red,
-                                          size: 24,
-                                        ),
-                                        SizedBox(width: 8),
-                                        Text(
+                                      SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text(
                                           'Cerrar Sesión',
+                                          textAlign: TextAlign.center,
                                           style: TextStyle(
                                             fontSize: 16,
                                             fontFamily: 'Inter',
@@ -642,9 +437,9 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                                             color: Colors.red,
                                           ),
                                         ),
-                                      ],
-                                    ),
-                            ),
+                                      ),
+                                    ],
+                                  ),
                           );
                         },
                       ),
@@ -726,5 +521,68 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
         ),
       );
     }
+  }
+}
+
+class _ProfileMenuButton extends StatelessWidget {
+  const _ProfileMenuButton({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 72),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        side: const BorderSide(color: Colors.black26),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white,
+              border: Border.all(color: Colors.black26),
+            ),
+            child: Icon(icon, size: 30, color: _primaryGreen),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: const TextStyle(fontSize: 14, color: _grayText),
+                ),
+              ],
+            ),
+          ),
+          const Icon(Icons.chevron_right, color: _primaryGreen),
+        ],
+      ),
+    );
   }
 }
