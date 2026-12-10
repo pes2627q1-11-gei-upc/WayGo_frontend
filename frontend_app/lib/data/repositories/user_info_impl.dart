@@ -75,6 +75,7 @@ class UserInfoImpl implements UserInfoAdp {
     final username = decoded['username'];
     final language = decoded['language'];
     final languageDisplay = decoded['language_display'];
+    final gamification = decoded['gamification'];
 
     if (email is! String ||
         name is! String ||
@@ -92,6 +93,9 @@ class UserInfoImpl implements UserInfoAdp {
       username: username,
       language: language,
       languageDisplay: languageDisplay,
+      level: gamification is Map<String, dynamic>
+          ? ProfileLevel.values.asNameMap()[gamification['level']]
+          : null,
     );
   }
 }

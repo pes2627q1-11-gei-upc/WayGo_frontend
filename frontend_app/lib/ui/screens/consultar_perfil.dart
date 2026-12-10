@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:waygo/l10n/localizations.dart';
 
 import '../../domain/adapters/auth_login.dart';
+import '../../domain/entities/user_profile.dart';
 import '../../domain/usecases/get_user_profile.dart';
 import '../../domain/usecases/update_user_profile.dart';
 import '../controllers/app_language.dart';
@@ -308,6 +309,8 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                                   );
                                 }
 
+                                final level = profile.level;
+                                final l10n = context.l10n;
                                 return Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -332,14 +335,24 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                                         color: _grayText,
                                       ),
                                     ),
-                                    Text(
-                                      context.l10n.goldLevel,
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontFamily: 'Inter',
-                                        color: _grayText,
+                                    if (level != null)
+                                      Text(
+                                        switch (level) {
+                                          ProfileLevel.iron => l10n.ironLevel,
+                                          ProfileLevel.bronze =>
+                                            l10n.bronzeLevel,
+                                          ProfileLevel.silver =>
+                                            l10n.silverLevel,
+                                          ProfileLevel.gold => l10n.goldLevel,
+                                          ProfileLevel.platinum =>
+                                            l10n.platinumLevel,
+                                        },
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontFamily: 'Inter',
+                                          color: _grayText,
+                                        ),
                                       ),
-                                    ),
                                   ],
                                 );
                               },
