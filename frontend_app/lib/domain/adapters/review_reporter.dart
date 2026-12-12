@@ -1,11 +1,5 @@
-enum ReviewReportResult {
-  sent,
-  duplicate,
-  forbidden,
-  retryableFailure,
-  unavailable,
-}
+import '../models/review_report.dart';
 
-/// [ReviewReportResult.sent] requires confirmation from the reporting service.
-typedef ReviewReporter =
-    Future<ReviewReportResult> Function(String reviewId, String reason);
+abstract interface class ReviewReporter {
+  Future<ReviewReportResult> create(ReviewReportDraft report);
+}

@@ -127,12 +127,6 @@ class _ReviewCard extends StatelessWidget {
                     .formatCompactDate(review.createdAt),
                 style: const TextStyle(color: Colors.black54, fontSize: 10),
               ),
-              if (onReport != null)
-                TextButton(
-                  onPressed: onReport,
-                  style: TextButton.styleFrom(foregroundColor: _forest),
-                  child: Text(context.l10n.reportReview),
-                ),
             ],
           ),
         ),
@@ -182,10 +176,12 @@ class _ReviewCard extends StatelessWidget {
                             ? null
                             : () => onDelete!(review),
                       ),
+                      _reportAction(context),
                     ]
                   : [
                       _reactionAction(context, ReviewReaction.like),
                       _reactionAction(context, ReviewReaction.dislike),
+                      _reportAction(context),
                     ],
             ),
           ],
@@ -232,6 +228,30 @@ class _ReviewCard extends StatelessWidget {
       ),
     );
   }
+
+  Widget _reportAction(BuildContext context) => PopupMenuButton<String>(
+    tooltip: context.l10n.reviewOptions,
+    padding: EdgeInsets.zero,
+    constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+    icon: const Icon(Icons.more_vert, size: 20, color: _forest),
+    color: Colors.white,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    elevation: 4,
+    onSelected: (_) => onReport?.call(),
+    itemBuilder: (context) => [
+      PopupMenuItem<String>(
+        value: 'report',
+        enabled: onReport != null,
+        child: Row(
+          children: [
+            const Icon(Icons.flag_outlined, size: 18, color: _forest),
+            const SizedBox(width: 10),
+            Text(context.l10n.reportReview),
+          ],
+        ),
+      ),
+    ],
+  );
 
   Widget _action(String path, String label, {VoidCallback? onPressed}) =>
       IconButton(

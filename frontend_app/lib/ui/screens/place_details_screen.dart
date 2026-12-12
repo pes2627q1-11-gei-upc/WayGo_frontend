@@ -5,6 +5,9 @@ import 'package:intl/intl.dart';
 import '../../data/repositories/api_place_reviews_impl.dart';
 import '../../domain/adapters/place_reviews.dart';
 import '../../domain/adapters/review_reporter.dart';
+import '../../domain/models/review_report.dart';
+import '../../domain/use_cases/submit_review_report.dart';
+import '../controllers/review_report_bloc.dart';
 import '../../domain/models/place_review.dart';
 import '../../domain/models/review_draft.dart';
 import '../../domain/models/review_reaction.dart';
@@ -212,32 +215,59 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
   }
 
   Future<void> _reportReview(PlaceReview review) async {
-    final bloc = _reviews;
+    final reviewBloc = _reviews;
     final pointId = widget.place.id;
     bool canReport() =>
         _canReportReview &&
-        _reviews == bloc &&
+        _reviews == reviewBloc &&
         widget.place.id == pointId &&
-        bloc != null &&
-        bloc.reviews.any((item) => item.id == review.id && !item.isOwn);
+        reviewBloc != null &&
+        reviewBloc.reviews.any((item) => item.id == review.id && !item.isOwn);
 
     if (!mounted || !canReport()) return;
-    final sent = await showDialog<bool>(
+    final reporter = widget.reviewReporter;
+    if (reporter == null) {
+      final result = await showModalBottomSheet<bool>(
+        context: context,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => ReviewReportDialog(
+          reviewId: review.id,
+          submit: (_) async => ReviewReportResult.unavailable,
+        ),
+      );
+      if (result == true && mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(context.l10n.reviewReportSent)));
+      }
+      return;
+    }
+    final reportBloc = ReviewReportBloc(SubmitReviewReport(reporter));
+    final sent = await showModalBottomSheet<bool>(
       context: context,
-      barrierDismissible: false,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (_) => ReviewReportDialog(
-        submit: (reason) async {
+        reviewId: review.id,
+        submit: (draft) async {
           if (!mounted || !canReport()) return ReviewReportResult.forbidden;
-          // TG-224: connect the authenticated report endpoint once available.
-          final reporter = widget.reviewReporter;
-          if (reporter == null) return ReviewReportResult.unavailable;
-          return reporter(review.id, reason);
+          return reportBloc.send(draft);
         },
       ),
     );
+    reportBloc.dispose();
     if (!mounted || sent != true || !canReport()) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(context.l10n.reviewReportSent)),
+      SnackBar(
+        content: Row(
+          children: [
+            const Icon(Icons.check_circle_outline, color: Colors.white),
+            const SizedBox(width: 8),
+            Expanded(child: Text(context.l10n.reviewReportSent)),
+          ],
+        ),
+      ),
     );
   }
 
