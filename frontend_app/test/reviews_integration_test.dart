@@ -9,8 +9,10 @@ import 'package:waygo/domain/models/map_place.dart';
 import 'package:waygo/domain/models/place_review.dart';
 import 'package:waygo/domain/models/review_draft.dart';
 import 'package:waygo/domain/models/review_reaction.dart';
+import 'package:waygo/domain/models/review_report.dart';
 import 'package:waygo/l10n/app_localizations.dart';
 import 'package:waygo/ui/screens/place_details_screen.dart';
+import 'package:waygo/ui/widgets/reviews/review_report_dialog.dart';
 import 'package:waygo/ui/screens/write_review_screen.dart';
 
 const place = MapPlace(
@@ -19,6 +21,15 @@ const place = MapPlace(
   position: LatLng(41.4, 2.2),
   kind: PlaceKind.bikeStation,
 );
+
+class FakeReportRepository implements ReviewReporter {
+  FakeReportRepository(this.handler);
+
+  final Future<ReviewReportResult> Function(ReviewReportDraft) handler;
+  @override
+  Future<ReviewReportResult> create(ReviewReportDraft report) =>
+      handler(report);
+}
 
 class FakeReviews implements PlaceReviews {
   bool fail = false;
@@ -137,11 +148,15 @@ FakeReviews reportReviews({bool own = false}) => FakeReviews()
   );
 
 Future<void> openReport(WidgetTester tester, String label) async {
-  final action = find.widgetWithText(TextButton, label).hitTestable();
-  await tester.scrollUntilVisible(action, 100);
-  await tester.tap(action);
+  await tester.scrollUntilVisible(
+    find.text('Reseña de prueba').hitTestable(),
+    100,
+  );
+  await tester.tap(find.byTooltip('Opciones de reseña'));
   await tester.pumpAndSettle();
-  expect(find.widgetWithText(AlertDialog, label), findsOneWidget);
+  await tester.tap(find.text(label));
+  await tester.pumpAndSettle();
+  expect(find.byType(ReviewReportDialog), findsOneWidget);
 }
 
 void main() {
@@ -154,14 +169,29 @@ void main() {
       (false, false, null),
     ]) {
       await tester.pumpWidget(
-        app(reportReviews(own: own), guest: guest, accessToken: token),
+        app(
+          reportReviews(own: own),
+          guest: guest,
+          accessToken: token,
+        ),
       );
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('Reseña de prueba').hitTestable(),
         100,
       );
-      expect(find.widgetWithText(TextButton, 'Denunciar reseña'), findsNothing);
+      expect(find.byTooltip('Opciones de reseña'), findsOneWidget);
+      await tester.tap(find.byTooltip('Opciones de reseña'));
+      await tester.pumpAndSettle();
+      expect(find.text('Denunciar reseña'), findsOneWidget);
+      expect(
+        tester
+            .widget<PopupMenuItem<String>>(find.byType(PopupMenuItem))
+            .enabled,
+        isFalse,
+      );
+      await tester.pageBack();
+      await tester.pumpAndSettle();
     }
   });
 
@@ -171,25 +201,21 @@ void main() {
       app(
         reportReviews(),
         accessToken: 'token-de-cuenta',
-        reporter: (_, _) async {
+        reporter: FakeReportRepository((report) async {
           calls++;
           return ReviewReportResult.sent;
-        },
+        }),
       ),
     );
     await tester.pumpAndSettle();
     await openReport(tester, 'Denunciar reseña');
 
-    await tester.enterText(find.byType(TextFormField), '   ');
     await tester.tap(find.text('Enviar denuncia'));
     await tester.pumpAndSettle();
-    expect(
-      find.text('Escribe un motivo para enviar la denuncia.'),
-      findsOneWidget,
-    );
+    await tester.pumpAndSettle();
+    expect(find.text('Selecciona un motivo para continuar.'), findsOneWidget);
     expect(calls, 0);
 
-    await tester.enterText(find.byType(TextFormField), 'Spam');
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
@@ -198,26 +224,32 @@ void main() {
 
   testWidgets('envía una sola vez y espera la confirmación', (tester) async {
     final response = Completer<ReviewReportResult>();
-    final reports = <(String, String)>[];
+    final reports = <ReviewReportDraft>[];
     await tester.pumpWidget(
       app(
         reportReviews(),
         accessToken: 'token-de-cuenta',
-        reporter: (id, reason) {
-          reports.add((id, reason));
+        reporter: FakeReportRepository((report) {
+          reports.add(report);
           return response.future;
-        },
+        }),
       ),
     );
     await tester.pumpAndSettle();
     await openReport(tester, 'Denunciar reseña');
 
-    await tester.enterText(find.byType(TextFormField), '  Spam  ');
+    await tester.tap(find.text('Selecciona un motivo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Spam o publicidad').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), '  detalle  ');
     final send = find.widgetWithText(FilledButton, 'Enviar denuncia');
     await tester.tap(send);
     await tester.tap(send);
     await tester.pumpAndSettle();
-    expect(reports, [('2', 'Spam')]);
+    expect(reports.single.reviewId, '2');
+    expect(reports.single.reason, ReviewReportReason.spam);
+    expect(reports.single.description, 'detalle');
     final sending = find.widgetWithText(FilledButton, 'Enviando denuncia…');
     expect(tester.widget<FilledButton>(sending).onPressed, isNull);
     expect(find.text('Denuncia enviada.'), findsNothing);
@@ -242,12 +274,15 @@ void main() {
         app(
           reportReviews(),
           accessToken: 'token-de-cuenta',
-          reporter: (_, _) async => result,
+          reporter: FakeReportRepository((_) async => result),
         ),
       );
       await tester.pumpAndSettle();
       await openReport(tester, 'Denunciar reseña');
-      await tester.enterText(find.byType(TextFormField), 'Spam');
+      await tester.tap(find.text('Selecciona un motivo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Spam o publicidad').last);
+      await tester.pumpAndSettle();
       final send = find.widgetWithText(FilledButton, 'Enviar denuncia');
       await tester.tap(send);
       await tester.pumpAndSettle();
@@ -260,35 +295,45 @@ void main() {
   testWidgets('conserva el motivo tras un fallo y permite reintentar', (
     tester,
   ) async {
-    final reasons = <String>[];
+    final reports = <ReviewReportDraft>[];
     await tester.pumpWidget(
       app(
         reportReviews(),
         accessToken: 'token-de-cuenta',
-        reporter: (_, reason) async {
-          reasons.add(reason);
-          if (reasons.length == 1) throw TimeoutException('offline');
-          if (reasons.length == 2) return ReviewReportResult.retryableFailure;
+        reporter: FakeReportRepository((report) async {
+          reports.add(report);
+          if (reports.length == 1) throw TimeoutException('offline');
+          if (reports.length == 2) return ReviewReportResult.connectionError;
           return ReviewReportResult.sent;
-        },
+        }),
       ),
     );
     await tester.pumpAndSettle();
     await openReport(tester, 'Denunciar reseña');
 
-    await tester.enterText(find.byType(TextFormField), 'Spam');
+    await tester.tap(find.text('Selecciona un motivo'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Spam o publicidad').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'detalle');
     for (var i = 0; i < 2; i++) {
       await tester.tap(find.text('Enviar denuncia'));
       await tester.pumpAndSettle();
       expect(
-        find.text('No se pudo enviar la denuncia. Inténtalo de nuevo.'),
+        find.text(
+          'No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo.',
+        ),
         findsOneWidget,
       );
       expect(find.text('Spam'), findsOneWidget);
     }
     await tester.tap(find.text('Enviar denuncia'));
     await tester.pumpAndSettle();
-    expect(reasons, ['Spam', 'Spam', 'Spam']);
+    expect(reports, hasLength(3));
+    expect(
+      reports.map((report) => report.description),
+      everyElement('detalle'),
+    );
     expect(find.text('Denuncia enviada.'), findsOneWidget);
   });
 
@@ -298,24 +343,31 @@ void main() {
       'Denunciar ressenya',
       'Enviar denúncia',
       "L'enviament de denúncies encara no està disponible.",
-      'Denúncia enviada.',
+      'Denúncia enviada. Gràcies per ajudar-nos',
     ),
     (
       'en',
       'Report review',
-      'Submit report',
+      'Submit',
       'Submitting reports is not available yet.',
-      'Report submitted.',
+      'Report sent. Thanks for helping us',
     ),
   ]) {
     testWidgets('localiza la falta de servicio en $language', (tester) async {
       await tester.pumpWidget(
-        app(reportReviews(), accessToken: 'token-de-cuenta', language: language),
+        app(
+          reportReviews(),
+          accessToken: 'token-de-cuenta',
+          language: language,
+        ),
       );
       await tester.pumpAndSettle();
       await openReport(tester, report);
 
-      await tester.enterText(find.byType(TextFormField), 'Spam');
+      await tester.tap(find.text('Select a reason'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Spam or advertising').last);
+      await tester.pumpAndSettle();
       await tester.tap(find.text(send));
       await tester.pumpAndSettle();
       expect(find.text(unavailable), findsOneWidget);
