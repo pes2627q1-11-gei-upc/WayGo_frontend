@@ -8,6 +8,7 @@ class UserProfile {
     required this.username,
     required this.language,
     required this.languageDisplay,
+    this.isBlocked = false,
   });
 
   final String email;
@@ -15,4 +16,5 @@ class UserProfile {
   final String username;
   final String language;
   final String languageDisplay;
+  final bool isBlocked;
 }

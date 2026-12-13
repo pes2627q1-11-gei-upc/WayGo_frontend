@@ -39,7 +39,7 @@ class ApiVehiclesImpl implements Vehicles {
             });
             if (body != null) request.body = jsonEncode(body);
             return http.Response.fromStream(await _client.send(request));
-          })
+          }, write: method != 'GET')
           .timeout(const Duration(seconds: 20));
       if (response.statusCode >= 200 && response.statusCode < 300) {
         return response;

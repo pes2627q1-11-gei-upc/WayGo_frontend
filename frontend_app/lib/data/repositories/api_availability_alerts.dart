@@ -30,7 +30,8 @@ Future<String> availabilityInstallationId() async {
     if (permission.authorizationStatus == AuthorizationStatus.denied ||
         permission.authorizationStatus == AuthorizationStatus.notDetermined) {
       throw const AvailabilityAlertException(
-        'Activa el permiso de notificaciones para recibir el aviso.');
+        'Activa el permiso de notificaciones para recibir el aviso.',
+      );
     }
     final registration = FirebaseMessaging.instance.onRegistered
         .where((fid) => fid.trim().isNotEmpty)
@@ -45,7 +46,8 @@ Future<String> availabilityInstallationId() async {
     rethrow;
   } catch (_) {
     throw const AvailabilityAlertException(
-      'No se pudo preparar Firebase para recibir avisos. Comprueba la configuración de la aplicación.');
+      'No se pudo preparar Firebase para recibir avisos. Comprueba la configuración de la aplicación.',
+    );
   }
 }
 
@@ -87,52 +89,96 @@ class ApiAvailabilityAlerts {
   }
 
   Future<http.Response> _post(String path, Map<String, String> body) =>
-      _sessions.authorized(baseUrl, accessToken, (token) =>
-        _client.post(baseUrl.resolve(path), headers: {
-          'Authorization': 'Bearer $token',
-          'Content-Type': 'application/json',
-          'Accept': 'application/json',
-        }, body: jsonEncode(body)).timeout(const Duration(seconds: 15)));
+      _sessions.authorized(
+        baseUrl,
+        accessToken,
+        (token) => _client
+            .post(
+              baseUrl.resolve(path),
+              headers: {
+                'Authorization': 'Bearer $token',
+                'Content-Type': 'application/json',
+                'Accept': 'application/json',
+              },
+              body: jsonEncode(body),
+            )
+            .timeout(const Duration(seconds: 15)),
+        write: true,
+      );
 
   Future<void> delete(int alertId) async {
     if (isGuest || accessToken.isEmpty) {
-      throw const AvailabilityAlertException('Inicia sesión para eliminar tus avisos.');
+      throw const AvailabilityAlertException(
+        'Inicia sesión para eliminar tus avisos.',
+      );
     }
     try {
-      final response = await _sessions.authorized(baseUrl, accessToken, (token) =>
-        _client.delete(baseUrl.resolve('/api/v1/stations/availability-alerts/$alertId/'),
-          headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'})
-          .timeout(const Duration(seconds: 15)));
+      final response = await _sessions.authorized(
+        baseUrl,
+        accessToken,
+        (token) => _client
+            .delete(
+              baseUrl.resolve('/api/v1/stations/availability-alerts/$alertId/'),
+              headers: {
+                'Authorization': 'Bearer $token',
+                'Accept': 'application/json',
+              },
+            )
+            .timeout(const Duration(seconds: 15)),
+        write: true,
+      );
       // Un reintento o el envío automático pueden haber retirado ya este aviso.
       if (response.statusCode == 204 || response.statusCode == 404) return;
       throw const AvailabilityAlertException('No se pudo eliminar el aviso.');
     } on SessionRejected {
-      throw const AvailabilityAlertException('Tu sesión ha caducado. Vuelve a iniciar sesión.');
+      throw const AvailabilityAlertException(
+        'Tu sesión ha caducado. Vuelve a iniciar sesión.',
+      );
     } on TimeoutException {
-      throw const AvailabilityAlertException('La solicitud ha tardado demasiado. Reintenta.');
+      throw const AvailabilityAlertException(
+        'La solicitud ha tardado demasiado. Reintenta.',
+      );
     } on http.ClientException {
-      throw const AvailabilityAlertException('No se pudo conectar. Comprueba tu conexión.');
+      throw const AvailabilityAlertException(
+        'No se pudo conectar. Comprueba tu conexión.',
+      );
     }
   }
 
   Future<List<PendingAvailabilityAlert>> list() async {
     if (isGuest || accessToken.isEmpty) {
-      throw const AvailabilityAlertException('Inicia sesión para consultar tus avisos.');
+      throw const AvailabilityAlertException(
+        'Inicia sesión para consultar tus avisos.',
+      );
     }
     try {
-      final response = await _sessions.authorized(baseUrl, accessToken, (token) =>
-        _client.get(baseUrl.resolve('/api/v1/stations/availability-alerts/'),
-          headers: {'Authorization': 'Bearer $token', 'Accept': 'application/json'})
-          .timeout(const Duration(seconds: 15)));
+      final response = await _sessions.authorized(
+        baseUrl,
+        accessToken,
+        (token) => _client
+            .get(
+              baseUrl.resolve('/api/v1/stations/availability-alerts/'),
+              headers: {
+                'Authorization': 'Bearer $token',
+                'Accept': 'application/json',
+              },
+            )
+            .timeout(const Duration(seconds: 15)),
+      );
       if (response.statusCode != 200) {
-        throw const AvailabilityAlertException('No se pudieron consultar tus avisos.');
+        throw const AvailabilityAlertException(
+          'No se pudieron consultar tus avisos.',
+        );
       }
       final data = jsonDecode(response.body);
-      if (data is! List) throw const FormatException('Lista de avisos inválida');
+      if (data is! List) {
+        throw const FormatException('Lista de avisos inválida');
+      }
       final alerts = <PendingAvailabilityAlert>[];
       for (final row in data) {
         if (row is! Map<String, dynamic> ||
-            row['id'] is! int || row['point_id'] is! String ||
+            row['id'] is! int ||
+            row['point_id'] is! String ||
             (row['point_id'] as String).isEmpty ||
             row['point_name'] is! String ||
             !const ['bike', 'charging'].contains(row['kind']) ||
@@ -141,30 +187,42 @@ class ApiAvailabilityAlerts {
         }
         if (row['active'] == true &&
             !AvailabilityAlertEvents.instance.wasDelivered(row['id'] as int)) {
-          alerts.add(PendingAvailabilityAlert(
-            id: row['id'] as int,
-            pointId: row['point_id'] as String,
-            pointName: row['point_name'] as String,
-            kind: row['kind'] as String,
-          ));
+          alerts.add(
+            PendingAvailabilityAlert(
+              id: row['id'] as int,
+              pointId: row['point_id'] as String,
+              pointName: row['point_name'] as String,
+              kind: row['kind'] as String,
+            ),
+          );
         }
       }
       return alerts;
     } on SessionRejected {
-      throw const AvailabilityAlertException('Tu sesión ha caducado. Vuelve a iniciar sesión.');
+      throw const AvailabilityAlertException(
+        'Tu sesión ha caducado. Vuelve a iniciar sesión.',
+      );
     } on TimeoutException {
-      throw const AvailabilityAlertException('La consulta ha tardado demasiado. Reintenta.');
+      throw const AvailabilityAlertException(
+        'La consulta ha tardado demasiado. Reintenta.',
+      );
     } on http.ClientException {
-      throw const AvailabilityAlertException('No se pudo conectar. Comprueba tu conexión.');
+      throw const AvailabilityAlertException(
+        'No se pudo conectar. Comprueba tu conexión.',
+      );
     } on FormatException {
-      throw const AvailabilityAlertException('El servidor devolvió una lista de avisos inválida.');
+      throw const AvailabilityAlertException(
+        'El servidor devolvió una lista de avisos inválida.',
+      );
     }
   }
 
   /// True: aviso nuevo (201); false: aviso activo existente (200).
   Future<bool> create(MapPlace station) async {
     if (isGuest || accessToken.isEmpty) {
-      throw const AvailabilityAlertException('Inicia sesión con una cuenta para crear avisos.');
+      throw const AvailabilityAlertException(
+        'Inicia sesión con una cuenta para crear avisos.',
+      );
     }
     if (!station.canRequestAvailability) {
       throw AvailabilityAlertException(
@@ -177,44 +235,67 @@ class ApiAvailabilityAlerts {
     try {
       final fid = await _installationId().timeout(const Duration(seconds: 20));
       if (fid.trim().isEmpty) {
-        throw const AvailabilityAlertException('No se pudo identificar esta instalación.');
+        throw const AvailabilityAlertException(
+          'No se pudo identificar esta instalación.',
+        );
       }
       // Se conserva antes del POST para poder limpiar también un registro
       // aceptado por el servidor cuya respuesta se haya perdido.
       await _sessions.rememberInstallation(fid);
-      final registration = await _post('/api/auth/fcm-installation/', {'fid': fid});
+      final registration = await _post('/api/auth/fcm-installation/', {
+        'fid': fid,
+      });
       if (registration.statusCode != 201) _fail(registration);
       final response = await _post('/api/v1/stations/availability-alerts/', {
-        'kind': kind, 'point_id': station.id,
+        'kind': kind,
+        'point_id': station.id,
       });
-      if (response.statusCode != 200 && response.statusCode != 201) _fail(response);
+      if (response.statusCode != 200 && response.statusCode != 201) {
+        _fail(response);
+      }
       final result = jsonDecode(response.body);
       if (result is! Map<String, dynamic> ||
-          result['id'] == null || result['point_id'] != station.id ||
-          result['kind'] != kind || result['active'] is! bool) {
-        throw const AvailabilityAlertException('El servidor devolvió un aviso no válido.');
+          result['id'] == null ||
+          result['point_id'] != station.id ||
+          result['kind'] != kind ||
+          result['active'] is! bool) {
+        throw const AvailabilityAlertException(
+          'El servidor devolvió un aviso no válido.',
+        );
       }
       return response.statusCode == 201;
     } on TimeoutException {
       throw const AvailabilityAlertException(
-        'La solicitud ha tardado demasiado. Puedes reintentar; no se duplicará un aviso activo.');
+        'La solicitud ha tardado demasiado. Puedes reintentar; no se duplicará un aviso activo.',
+      );
     } on SessionRejected {
-      throw const AvailabilityAlertException('Tu sesión ha caducado. Vuelve a iniciar sesión.');
+      throw const AvailabilityAlertException(
+        'Tu sesión ha caducado. Vuelve a iniciar sesión.',
+      );
     } on http.ClientException {
-      throw const AvailabilityAlertException('No se pudo conectar. Comprueba tu conexión y reintenta.');
+      throw const AvailabilityAlertException(
+        'No se pudo conectar. Comprueba tu conexión y reintenta.',
+      );
     } on FormatException {
-      throw const AvailabilityAlertException('No se pudo interpretar la respuesta del servidor.');
+      throw const AvailabilityAlertException(
+        'No se pudo interpretar la respuesta del servidor.',
+      );
     }
   }
 
   Never _fail(http.Response response) {
     if (response.statusCode == 401 || response.statusCode == 403) {
-      throw const AvailabilityAlertException('Inicia sesión con una cuenta para crear avisos.');
+      throw const AvailabilityAlertException(
+        'Inicia sesión con una cuenta para crear avisos.',
+      );
     }
     if (response.statusCode == 400) {
       throw const AvailabilityAlertException(
-        'No se pudo crear el aviso. Comprueba que la estación existe y que el dispositivo está registrado.');
+        'No se pudo crear el aviso. Comprueba que la estación existe y que el dispositivo está registrado.',
+      );
     }
-    throw const AvailabilityAlertException('No se pudo crear el aviso. Inténtalo de nuevo.');
+    throw const AvailabilityAlertException(
+      'No se pudo crear el aviso. Inténtalo de nuevo.',
+    );
   }
 }
