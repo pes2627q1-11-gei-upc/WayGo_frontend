@@ -452,5 +452,16 @@
   "freeSpaceCount": "{value} de {total} lliures",
   "unknownPriceUnit": "{value} (unitat sense indicar)",
   "operatorStation": "Estació de {value}",
+  "bikeWeatherAlertTitle": "Avís meteorològic",
+  "bikeWeatherAlertAccept": "D'acord",
+  "bikeWeatherSummaryNotRecommended": "Ara no és un bon moment per anar amb bicicleta.",
+  "bikeWeatherSummaryWithCaution": "Pots anar amb bicicleta, però pren precaucions.",
+  "bikeWeatherSummaryGoodConditions": "Les condicions actuals són favorables per anar amb bicicleta.",
+  "bikeWeatherAirQualityReason": "La qualitat de l'aire pot causar problemes respiratoris, infeccions, al·lèrgies i molèsties articulars.",
+  "bikeWeatherOtherReason": "S'han detectat altres factors meteorològics adversos.",
+  "bikeWeatherNotRecommended": "No es recomana anar amb bicicleta",
+  "bikeWeatherWithCaution": "Ves amb bicicleta amb precaució",
+  "bikeWeatherGoodConditions": "Bones condicions per anar amb bicicleta",
+  "bikeWeatherReasons": "Motius",
   "favoriteDetailLoadError": "No s'han pogut carregar els detalls del preferit. Torna-ho a provar."
 }

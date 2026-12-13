@@ -452,5 +452,16 @@
   "freeSpaceCount": "{value} of {total} free",
   "unknownPriceUnit": "{value} (unit not specified)",
   "operatorStation": "{value} station",
+  "bikeWeatherAlertTitle": "Weather alert",
+  "bikeWeatherAlertAccept": "Got it",
+  "bikeWeatherSummaryNotRecommended": "Current conditions are not suitable for cycling.",
+  "bikeWeatherSummaryWithCaution": "You can cycle, but take precautions.",
+  "bikeWeatherSummaryGoodConditions": "Current conditions are favorable for cycling.",
+  "bikeWeatherAirQualityReason": "Air quality may cause respiratory problems, infections, allergies, and joint discomfort.",
+  "bikeWeatherOtherReason": "Other adverse weather factors have been detected.",
+  "bikeWeatherNotRecommended": "Cycling is not recommended",
+  "bikeWeatherWithCaution": "Cycle with caution",
+  "bikeWeatherGoodConditions": "Good conditions for cycling",
+  "bikeWeatherReasons": "Reasons",
   "favoriteDetailLoadError": "Could not load the favorite details. Try again."
 }
