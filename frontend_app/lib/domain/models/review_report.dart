@@ -1,16 +1,13 @@
 enum ReviewReportReason {
-  offensiveLanguage('offensive_language'),
-  harassment('harassment'),
-  hateSpeech('hate_speech'),
-  spam('spam'),
-  misinformation('misinformation'),
-  inappropriateContent('inappropriate_content'),
-  other('other');
+  inappropriateContent('INAPPROPRIATE_CONTENT'),
+  spam('SPAM'),
+  harassment('HARASSMENT'),
+  falseInformation('FALSE_INFORMATION'),
+  other('OTHER');
 
-  const ReviewReportReason(this.internalKey);
+  const ReviewReportReason(this.apiCode);
 
-  /// Client-side key only. Map to the backend enum after its contract is confirmed.
-  final String internalKey;
+  final String apiCode;
 }
 
 class ReviewReportDraft {
@@ -20,7 +17,7 @@ class ReviewReportDraft {
     this.description,
   });
 
-  final String reviewId;
+  final int reviewId;
   final ReviewReportReason reason;
   final String? description;
 }
@@ -29,9 +26,9 @@ enum ReviewReportResult {
   sent,
   duplicate,
   unauthenticated,
+  accountBlocked,
   forbidden,
   validationError,
   serverError,
   connectionError,
-  unavailable,
 }

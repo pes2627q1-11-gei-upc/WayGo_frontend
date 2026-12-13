@@ -14,7 +14,7 @@ class ReviewReportDialog extends StatefulWidget {
     required this.submit,
   });
 
-  final String reviewId;
+  final int reviewId;
   final ReviewReportSubmit submit;
 
   @override
@@ -37,12 +37,10 @@ class _ReviewReportDialogState extends State<ReviewReportDialog> {
   String _reasonLabel(BuildContext context, ReviewReportReason reason) {
     final l10n = context.l10n;
     return switch (reason) {
-      ReviewReportReason.offensiveLanguage => l10n.reportReasonOffensive,
-      ReviewReportReason.harassment => l10n.reportReasonHarassment,
-      ReviewReportReason.hateSpeech => l10n.reportReasonHate,
-      ReviewReportReason.spam => l10n.reportReasonSpam,
-      ReviewReportReason.misinformation => l10n.reportReasonMisinformation,
       ReviewReportReason.inappropriateContent => l10n.reportReasonInappropriate,
+      ReviewReportReason.spam => l10n.reportReasonSpam,
+      ReviewReportReason.harassment => l10n.reportReasonHarassment,
+      ReviewReportReason.falseInformation => l10n.reportReasonFalseInformation,
       ReviewReportReason.other => l10n.reportReasonOther,
     };
   }
@@ -52,11 +50,11 @@ class _ReviewReportDialogState extends State<ReviewReportDialog> {
     return switch (_result) {
       ReviewReportResult.duplicate => l10n.reviewReportDuplicate,
       ReviewReportResult.unauthenticated => l10n.reviewReportUnauthenticated,
+      ReviewReportResult.accountBlocked => l10n.accountBlockedMessage,
       ReviewReportResult.forbidden => l10n.reviewReportForbidden,
       ReviewReportResult.validationError => l10n.reviewReportValidationError,
       ReviewReportResult.serverError => l10n.reviewReportServerError,
       ReviewReportResult.connectionError => l10n.reviewReportConnectionError,
-      ReviewReportResult.unavailable => l10n.reviewReportUnavailable,
       ReviewReportResult.sent || null => null,
     };
   }
@@ -162,6 +160,7 @@ class _ReviewReportDialogState extends State<ReviewReportDialog> {
                         padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
                         children: [
                           DropdownButtonFormField<ReviewReportReason>(
+                            key: const ValueKey('review-report-reason'),
                             initialValue: _reason,
                             isExpanded: true,
                             decoration: InputDecoration(
@@ -192,7 +191,7 @@ class _ReviewReportDialogState extends State<ReviewReportDialog> {
                             readOnly: _submitting,
                             minLines: 3,
                             maxLines: 4,
-                            maxLength: 500,
+                            maxLength: 1000,
                             decoration: InputDecoration(
                               labelText: l10n.reviewReportDescription,
                               hintText: l10n.reviewReportDescriptionHint,
@@ -200,7 +199,7 @@ class _ReviewReportDialogState extends State<ReviewReportDialog> {
                               border: OutlineInputBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
-                              counterText: '${_description.text.length}/500',
+                              counterText: '${_description.text.length}/1000',
                             ),
                             onChanged: (_) => setState(() {}),
                           ),

@@ -11,7 +11,7 @@ class ReviewReportBloc extends ChangeNotifier {
   ReviewReportResult? result;
 
   Future<ReviewReportResult> send(ReviewReportDraft draft) async {
-    if (submitting) return ReviewReportResult.unavailable;
+    if (submitting) return ReviewReportResult.connectionError;
     submitting = true;
     result = null;
     notifyListeners();

@@ -34,8 +34,8 @@ void main() {
                   isScrollControlled: true,
                   backgroundColor: Colors.transparent,
                   builder: (_) => ReviewReportDialog(
-                    reviewId: 'review-1',
-                    submit: (_) async => ReviewReportResult.unavailable,
+                    reviewId: 1,
+                    submit: (_) async => ReviewReportResult.serverError,
                   ),
                 ),
                 child: const Text('Abrir denuncia'),
@@ -53,9 +53,11 @@ void main() {
     expect(initialSheetHeight, greaterThan(0));
     expect(find.text('Cancelar').hitTestable(), findsOneWidget);
 
-    await tester.tap(find.text('Selecciona un motivo'));
+    await tester.tap(find.byType(DropdownButton<ReviewReportReason>));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Spam o publicidad').last);
+    await tester.tap(
+      find.text('Spam, publicidad o enlaces no relacionados').last,
+    );
     await tester.pumpAndSettle();
     final submitButton = find
         .widgetWithText(FilledButton, 'Enviar denuncia')

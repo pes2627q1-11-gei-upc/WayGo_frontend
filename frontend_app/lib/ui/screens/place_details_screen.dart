@@ -3,6 +3,7 @@ import 'package:waygo/l10n/localizations.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/repositories/api_place_reviews_impl.dart';
+import '../../data/repositories/session_store.dart';
 import '../../domain/adapters/place_reviews.dart';
 import '../../domain/adapters/review_reporter.dart';
 import '../../domain/models/review_report.dart';
@@ -76,6 +77,7 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
     with WidgetsBindingObserver {
   PlaceReviewsBloc? _reviews;
   bool get _canReact =>
+      !SessionStore.instance.isBlocked &&
       !widget.isGuest &&
       !widget.demoData &&
       _reviews != null &&
@@ -83,6 +85,7 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
       (widget.accessToken?.isNotEmpty == true || widget.reviewSource != null);
   bool get _canWriteReview => _canReact && _reviews!.reacting.isEmpty;
   bool get _canReportReview =>
+      !SessionStore.instance.isBlocked &&
       !widget.isGuest &&
       !widget.demoData &&
       widget.accessToken?.isNotEmpty == true;
@@ -98,6 +101,7 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
     _initReviews();
     _checkAlert();
     WidgetsBinding.instance.addObserver(this);
+    SessionStore.instance.addListener(_sessionChanged);
     AvailabilityAlertEvents.instance.addListener(_checkAlert);
   }
 
@@ -105,6 +109,7 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
   void dispose() {
     _disposeReviews();
     WidgetsBinding.instance.removeObserver(this);
+    SessionStore.instance.removeListener(_sessionChanged);
     AvailabilityAlertEvents.instance.removeListener(_checkAlert);
     super.dispose();
   }
@@ -125,6 +130,10 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
   }
 
   void _reviewsChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _sessionChanged() {
     if (mounted) setState(() {});
   }
 
@@ -217,39 +226,29 @@ class _PlaceDetailsScreenState extends State<PlaceDetailsScreen>
   Future<void> _reportReview(PlaceReview review) async {
     final reviewBloc = _reviews;
     final pointId = widget.place.id;
+    final reportId = int.tryParse(review.id);
+    final source = reviewBloc?.source;
+    ReviewReporter? reporter = widget.reviewReporter;
+    if (reporter == null && source is ReviewReporter) {
+      reporter = source as ReviewReporter;
+    }
     bool canReport() =>
         _canReportReview &&
+        reportId != null &&
+        reporter != null &&
         _reviews == reviewBloc &&
         widget.place.id == pointId &&
         reviewBloc != null &&
         reviewBloc.reviews.any((item) => item.id == review.id && !item.isOwn);
 
     if (!mounted || !canReport()) return;
-    final reporter = widget.reviewReporter;
-    if (reporter == null) {
-      final result = await showModalBottomSheet<bool>(
-        context: context,
-        isScrollControlled: true,
-        backgroundColor: Colors.transparent,
-        builder: (_) => ReviewReportDialog(
-          reviewId: review.id,
-          submit: (_) async => ReviewReportResult.unavailable,
-        ),
-      );
-      if (result == true && mounted) {
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(context.l10n.reviewReportSent)));
-      }
-      return;
-    }
-    final reportBloc = ReviewReportBloc(SubmitReviewReport(reporter));
+    final reportBloc = ReviewReportBloc(SubmitReviewReport(reporter!));
     final sent = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (_) => ReviewReportDialog(
-        reviewId: review.id,
+        reviewId: reportId!,
         submit: (draft) async {
           if (!mounted || !canReport()) return ReviewReportResult.forbidden;
           return reportBloc.send(draft);

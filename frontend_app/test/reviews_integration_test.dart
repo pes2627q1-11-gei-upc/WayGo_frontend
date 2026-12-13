@@ -147,12 +147,16 @@ FakeReviews reportReviews({bool own = false}) => FakeReviews()
     ),
   );
 
-Future<void> openReport(WidgetTester tester, String label) async {
+Future<void> openReport(
+  WidgetTester tester,
+  String label, {
+  String optionsTooltip = 'Opciones de reseña',
+}) async {
   await tester.scrollUntilVisible(
     find.text('Reseña de prueba').hitTestable(),
     100,
   );
-  await tester.tap(find.byTooltip('Opciones de reseña'));
+  await tester.tap(find.byTooltip(optionsTooltip));
   await tester.pumpAndSettle();
   await tester.tap(find.text(label));
   await tester.pumpAndSettle();
@@ -180,18 +184,13 @@ void main() {
         find.text('Reseña de prueba').hitTestable(),
         100,
       );
-      expect(find.byTooltip('Opciones de reseña'), findsOneWidget);
-      await tester.tap(find.byTooltip('Opciones de reseña'));
-      await tester.pumpAndSettle();
-      expect(find.text('Denunciar reseña'), findsOneWidget);
-      expect(
-        tester
-            .widget<PopupMenuItem<String>>(find.byType(PopupMenuItem))
-            .enabled,
-        isFalse,
-      );
-      await tester.pageBack();
-      await tester.pumpAndSettle();
+      final menuFinder = find.byType(PopupMenuButton<String>);
+      final menu = tester.widget<PopupMenuButton<String>>(menuFinder);
+      final item =
+          menu.itemBuilder(tester.element(menuFinder)).single
+              as PopupMenuItem<String>;
+      expect(item.enabled, !guest && !own && token != null);
+      await tester.pumpWidget(const SizedBox.shrink());
     }
   });
 
@@ -210,10 +209,8 @@ void main() {
     await tester.pumpAndSettle();
     await openReport(tester, 'Denunciar reseña');
 
-    await tester.tap(find.text('Enviar denuncia'));
-    await tester.pumpAndSettle();
-    await tester.pumpAndSettle();
-    expect(find.text('Selecciona un motivo para continuar.'), findsOneWidget);
+    final send = find.widgetWithText(FilledButton, 'Enviar denuncia');
+    expect(tester.widget<FilledButton>(send).onPressed, isNull);
     expect(calls, 0);
 
     await tester.tap(find.text('Cancelar'));
@@ -238,26 +235,37 @@ void main() {
     await tester.pumpAndSettle();
     await openReport(tester, 'Denunciar reseña');
 
-    await tester.tap(find.text('Selecciona un motivo'));
+    await tester.tap(find.byKey(const ValueKey('review-report-reason')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Spam o publicidad').last);
+    await tester.tap(
+      find.text('Spam, publicidad o enlaces no relacionados').last,
+    );
     await tester.pumpAndSettle();
+    expect(
+      find.text('Spam, publicidad o enlaces no relacionados'),
+      findsOneWidget,
+    );
     await tester.enterText(find.byType(TextFormField), '  detalle  ');
     final send = find.widgetWithText(FilledButton, 'Enviar denuncia');
     await tester.tap(send);
     await tester.tap(send);
-    await tester.pumpAndSettle();
-    expect(reports.single.reviewId, '2');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(reports.single.reviewId, 2);
     expect(reports.single.reason, ReviewReportReason.spam);
     expect(reports.single.description, 'detalle');
-    final sending = find.widgetWithText(FilledButton, 'Enviando denuncia…');
+    final sending = find.byType(FilledButton).last;
     expect(tester.widget<FilledButton>(sending).onPressed, isNull);
-    expect(find.text('Denuncia enviada.'), findsNothing);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Denuncia enviada. Gracias por ayudarnos'), findsNothing);
 
     response.complete(ReviewReportResult.sent);
     await tester.pumpAndSettle();
     expect(find.byType(AlertDialog), findsNothing);
-    expect(find.text('Denuncia enviada.'), findsOneWidget);
+    expect(
+      find.text('Denuncia enviada. Gracias por ayudarnos'),
+      findsOneWidget,
+    );
   });
 
   for (final (result, message) in [
@@ -265,6 +273,10 @@ void main() {
     (
       ReviewReportResult.forbidden,
       'Tu sesión actual no permite denunciar esta reseña.',
+    ),
+    (
+      ReviewReportResult.accountBlocked,
+      'Tu cuenta ha sido bloqueada por incumplir las normas de la comunidad. No puedes utilizar las funcionalidades restringidas de WayGo. Si consideras que se trata de un error, contacta con el equipo de administración.',
     ),
   ]) {
     testWidgets('informa del resultado ${result.name} sin mostrar éxito', (
@@ -279,16 +291,21 @@ void main() {
       );
       await tester.pumpAndSettle();
       await openReport(tester, 'Denunciar reseña');
-      await tester.tap(find.text('Selecciona un motivo'));
+      await tester.tap(find.byKey(const ValueKey('review-report-reason')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Spam o publicidad').last);
+      await tester.tap(
+        find.text('Spam, publicidad o enlaces no relacionados').last,
+      );
       await tester.pumpAndSettle();
       final send = find.widgetWithText(FilledButton, 'Enviar denuncia');
       await tester.tap(send);
       await tester.pumpAndSettle();
       expect(find.text(message), findsOneWidget);
-      expect(find.text('Denuncia enviada.'), findsNothing);
-      expect(tester.widget<FilledButton>(send).onPressed, isNull);
+      expect(
+        find.text('Denuncia enviada. Gracias por ayudarnos'),
+        findsNothing,
+      );
+      expect(tester.widget<FilledButton>(send).onPressed, isNotNull);
     });
   }
 
@@ -311,9 +328,11 @@ void main() {
     await tester.pumpAndSettle();
     await openReport(tester, 'Denunciar reseña');
 
-    await tester.tap(find.text('Selecciona un motivo'));
+    await tester.tap(find.byKey(const ValueKey('review-report-reason')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Spam o publicidad').last);
+    await tester.tap(
+      find.text('Spam, publicidad o enlaces no relacionados').last,
+    );
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextFormField), 'detalle');
     for (var i = 0; i < 2; i++) {
@@ -325,7 +344,10 @@ void main() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Spam'), findsOneWidget);
+      expect(
+        find.text('Spam, publicidad o enlaces no relacionados'),
+        findsOneWidget,
+      );
     }
     await tester.tap(find.text('Enviar denuncia'));
     await tester.pumpAndSettle();
@@ -334,44 +356,56 @@ void main() {
       reports.map((report) => report.description),
       everyElement('detalle'),
     );
-    expect(find.text('Denuncia enviada.'), findsOneWidget);
+    expect(
+      find.text('Denuncia enviada. Gracias por ayudarnos'),
+      findsOneWidget,
+    );
   });
 
-  for (final (language, report, send, unavailable, sent) in [
+  for (final (language, report, send, reason, error) in [
     (
       'ca',
       'Denunciar ressenya',
       'Enviar denúncia',
-      "L'enviament de denúncies encara no està disponible.",
-      'Denúncia enviada. Gràcies per ajudar-nos',
+      'Correu brossa, publicitat o enllaços no relacionats',
+      'El servidor no ha pogut processar la denúncia. Torna-ho a provar més tard.',
     ),
     (
       'en',
       'Report review',
-      'Submit',
-      'Submitting reports is not available yet.',
-      'Report sent. Thanks for helping us',
+      'Submit report',
+      'Spam, advertising, or unrelated links',
+      'The server could not process the report. Try again later.',
     ),
   ]) {
-    testWidgets('localiza la falta de servicio en $language', (tester) async {
+    testWidgets('localiza el error del servidor en $language', (tester) async {
       await tester.pumpWidget(
         app(
           reportReviews(),
           accessToken: 'token-de-cuenta',
           language: language,
+          reporter: FakeReportRepository(
+            (_) async => ReviewReportResult.serverError,
+          ),
         ),
       );
       await tester.pumpAndSettle();
-      await openReport(tester, report);
+      await openReport(
+        tester,
+        report,
+        optionsTooltip: language == 'ca'
+            ? 'Opcions de la ressenya'
+            : 'Review options',
+      );
 
-      await tester.tap(find.text('Select a reason'));
+      await tester.tap(find.byKey(const ValueKey('review-report-reason')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Spam or advertising').last);
+      await tester.tap(find.text(reason).last);
       await tester.pumpAndSettle();
       await tester.tap(find.text(send));
       await tester.pumpAndSettle();
-      expect(find.text(unavailable), findsOneWidget);
-      expect(find.text(sent), findsNothing);
+      expect(find.text(error), findsOneWidget);
+      expect(find.text('Report sent. Thanks for helping us'), findsNothing);
     });
   }
 
