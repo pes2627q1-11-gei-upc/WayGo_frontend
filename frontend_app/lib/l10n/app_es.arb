@@ -87,11 +87,16 @@
   "guestSession": "Estás usando una sesión de invitado.",
   "loadingProfile": "Cargando perfil...",
   "noProfileData": "No hay datos del perfil.",
+  "ironLevel": "Nivel: Hierro",
+  "bronzeLevel": "Nivel: Bronce",
+  "silverLevel": "Nivel: Plata",
   "goldLevel": "Nivel: Oro",
+  "platinumLevel": "Nivel: Platino",
   "personalDetails": "Datos personales",
   "editPersonalDetails": "Edita tu información personal",
   "security": "Seguridad",
   "changeYourPassword": "Cambia tu contraseña",
+  "googleSessionPasswordHelp": "Gestiona tu contraseña desde tu cuenta de Google.",
   "help": "Ayuda",
   "wayGoSupport": "Ayuda y soporte, sobre WayGo",
   "signOut": "Cerrar Sesión",
@@ -635,5 +640,16 @@
       }
     }
   },
+  "bikeWeatherAlertTitle": "Aviso meteorológico",
+  "bikeWeatherAlertAccept": "Aceptar",
+  "bikeWeatherSummaryNotRecommended": "Ahora no es buen momento para ir en bicicleta.",
+  "bikeWeatherSummaryWithCaution": "Puedes ir en bicicleta, pero toma precauciones.",
+  "bikeWeatherSummaryGoodConditions": "Las condiciones actuales son favorables para ir en bicicleta.",
+  "bikeWeatherAirQualityReason": "La calidad del aire puede causar problemas respiratorios, infecciones, alergias y molestias articulares.",
+  "bikeWeatherOtherReason": "Se han detectado otros factores meteorológicos adversos.",
+  "bikeWeatherNotRecommended": "No se recomienda ir en bicicleta",
+  "bikeWeatherWithCaution": "Ve en bicicleta con precaución",
+  "bikeWeatherGoodConditions": "Buenas condiciones para ir en bicicleta",
+  "bikeWeatherReasons": "Motivos",
   "favoriteDetailLoadError": "No se pudo cargar el detalle del favorito. Inténtalo de nuevo."
 }

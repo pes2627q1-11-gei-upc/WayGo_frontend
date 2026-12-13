@@ -13,6 +13,7 @@ import '../../data/repositories/session_store.dart';
 import '../../data/repositories/demo_map_places_impl.dart';
 import '../../data/repositories/geolocator_device_location_impl.dart';
 import '../../data/repositories/user_info_impl.dart';
+import '../../domain/adapters/bike_weather.dart';
 import '../../domain/adapters/device_location.dart';
 import '../../domain/adapters/map_place_search.dart';
 import '../../domain/adapters/map_places.dart';
@@ -21,14 +22,19 @@ import '../navigation/map_route_observer.dart';
 import '../navigation/place_link.dart';
 import '../../domain/models/map_place.dart';
 import '../../domain/models/availability_alert.dart';
+import '../../domain/models/bike_suitability.dart';
+import '../../l10n/app_localizations.dart';
 import '../../domain/usecases/get_user_profile.dart';
 import '../../domain/usecases/search_map_places.dart';
 import '../../domain/usecases/update_user_profile.dart';
 import '../controllers/map_bloc.dart';
 import '../controllers/map_search_bloc.dart';
+import '../controllers/bike_weather_bloc.dart';
+import '../controllers/bike_weather_session.dart';
 import '../widgets/common/waygo_bottom_navigation_bar.dart';
 import '../widgets/common/vehicle_brand_logo.dart';
 import '../widgets/map_filters_sheet.dart';
+import '../widgets/bike_weather_banner.dart';
 import '../widgets/map_place_marker.dart';
 import '../widgets/map_search_results.dart';
 import '../widgets/map_widgets.dart';
@@ -54,6 +60,8 @@ class MapScreen extends StatefulWidget {
     this.deviceLocation,
     this.vehiclesSource,
     this.availabilityAlertsLoader,
+    this.bikeWeather,
+    this.weatherSession,
     this.isGuest = false,
   });
 
@@ -65,6 +73,8 @@ class MapScreen extends StatefulWidget {
   final DeviceLocation? deviceLocation;
   final Vehicles? vehiclesSource;
   final AvailabilityAlertsLoader? availabilityAlertsLoader;
+  final BikeWeather? bikeWeather;
+  final BikeWeatherSession? weatherSession;
   final bool isGuest;
 
   @override
@@ -78,6 +88,19 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   late final MapBloc _bloc;
   late final MapPlaces _source;
   late final MapSearchBloc _searchBloc;
+  late final BikeWeatherBloc _weatherBloc;
+  BikeWeatherSession? _weatherSession;
+  bool _weatherBannerVisible = false;
+  bool _weatherAlertScheduled = false;
+  bool _weatherAlertPresented = false;
+  bool _weatherAlertAcknowledged = false;
+  bool _weatherHintVisible = false;
+  Offset? _weatherHintPosition;
+  double _weatherHintWidth = 0;
+  Timer? _weatherHintTimer;
+  final GlobalKey _weatherOverlayStackKey = GlobalKey();
+  final GlobalKey _weatherIndicatorKey = GlobalKey();
+  final Object _weatherHintTapRegionGroup = Object();
   ApiMapPlaceSearchImpl? _searchApi;
   final _searchText = TextEditingController();
   final _searchFocus = FocusNode();
@@ -269,11 +292,26 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         widget.placeSearch ??
         (_searchApi = ApiMapPlaceSearchImpl(baseUrl: _effectiveBaseUrl));
     _searchBloc = MapSearchBloc(SearchMapPlaces(searchSource));
+    final injectedWeather = widget.bikeWeather;
+    if (injectedWeather == null) {
+      _weatherSession = widget.weatherSession ?? BikeWeatherSession.instance;
+      _weatherBloc = _weatherSession!.controllerFor(
+        baseUrl: _effectiveBaseUrl,
+        accessToken: widget.accessToken,
+      );
+      _weatherBannerVisible = _weatherSession!.weatherAlertAcknowledged;
+    } else {
+      _weatherBloc = BikeWeatherBloc(injectedWeather);
+    }
+    _weatherBloc.addListener(_refresh);
     _bloc.addListener(_refresh);
     _loadActiveVehicle();
     AvailabilityAlertEvents.instance.addListener(_openPendingAlert);
     placeLinks.attach(_receivePlaceLink);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _openPendingAlert());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _openPendingAlert();
+      _maybeShowWeatherAlert();
+    });
   }
 
   @override
@@ -289,6 +327,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   void didPopNext() {
     // También se ejecuta si Perfil se ha reemplazado por Vehículos.
     _loadActiveVehicle();
+    _maybeShowWeatherAlert();
   }
 
   Uri get _effectiveBaseUrl =>
@@ -335,7 +374,220 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   }
 
   void _refresh() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    final session = _weatherSession;
+    _weatherBannerVisible = _weatherBloc.showBanner &&
+        (session?.weatherAlertAcknowledged ?? _weatherAlertAcknowledged);
+    setState(() {});
+    _maybeShowWeatherAlert();
+  }
+
+  void _maybeShowWeatherAlert() {
+    if (!mounted ||
+        !_weatherBloc.showBanner ||
+        _weatherBannerVisible ||
+        _weatherAlertScheduled) {
+      return;
+    }
+    _weatherAlertScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _weatherAlertScheduled = false;
+      if (!mounted ||
+          !_weatherBloc.showBanner ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+
+      final session = _weatherSession;
+      if (session != null) {
+        if (session.weatherAlertAcknowledged ||
+            !session.claimInitialAlert()) {
+          if (mounted && session.weatherAlertAcknowledged) {
+            setState(() => _weatherBannerVisible = true);
+          }
+          return;
+        }
+      } else {
+        if (_weatherAlertPresented || _weatherAlertAcknowledged) return;
+        _weatherAlertPresented = true;
+      }
+
+      final suitability = _weatherBloc.suitability;
+      if (suitability == null) return;
+      unawaited(
+        showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => PopScope(
+            canPop: false,
+            child: AlertDialog(
+              key: const ValueKey('bike-weather-alert'),
+              title: Text(context.l10n.bikeWeatherAlertTitle),
+              content: _weatherAlertContent(suitability),
+              actions: [
+                TextButton(
+                  key: const ValueKey('bike-weather-alert-accept'),
+                  onPressed: () {
+                    session?.acknowledgeInitialAlert();
+                    if (session == null) _weatherAlertAcknowledged = true;
+                    Navigator.of(dialogContext).pop();
+                    if (mounted) setState(() => _weatherBannerVisible = true);
+                  },
+                  child: Text(context.l10n.bikeWeatherAlertAccept),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    });
+  }
+
+  Widget _weatherIndicator() {
+    final suitability = _weatherBloc.suitability;
+    if (!_weatherBannerVisible ||
+        !_weatherBloc.showBanner ||
+        suitability == null) {
+      return const SizedBox.shrink();
+    }
+
+    final (label, color) = switch (suitability.level) {
+      BikeSuitabilityLevel.notRecommended => (
+        context.l10n.bikeWeatherNotRecommended,
+        const Color(0xFFC62828),
+      ),
+      BikeSuitabilityLevel.withCaution => (
+        context.l10n.bikeWeatherWithCaution,
+        const Color(0xFF9A6700),
+      ),
+      BikeSuitabilityLevel.goodConditions => (
+        context.l10n.bikeWeatherGoodConditions,
+        const Color(0xFF2E7D32),
+      ),
+    };
+
+    return TapRegion(
+      groupId: _weatherHintTapRegionGroup,
+      onTapOutside: (_) => _hideWeatherHint(),
+      child: KeyedSubtree(
+        key: _weatherIndicatorKey,
+        child: IconButton(
+          key: const ValueKey('bike-weather-indicator'),
+          tooltip: label,
+          onPressed: _toggleWeatherHint,
+          icon: Icon(Icons.pedal_bike_rounded, color: color),
+        ),
+      ),
+    );
+  }
+
+  void _toggleWeatherHint() {
+    if (_weatherHintVisible) {
+      _hideWeatherHint();
+      return;
+    }
+    final target =
+        _weatherIndicatorKey.currentContext?.findRenderObject();
+    final overlay =
+        _weatherOverlayStackKey.currentContext?.findRenderObject();
+    if (target is! RenderBox || overlay is! RenderBox) return;
+
+    final targetOffset = target.localToGlobal(
+      Offset.zero,
+      ancestor: overlay,
+    );
+    final width = (overlay.size.width - 72).clamp(0.0, 320.0).toDouble();
+    _weatherHintTimer?.cancel();
+    setState(() {
+      _weatherHintWidth = width;
+      _weatherHintPosition = Offset(
+        targetOffset.dx + target.size.width - width,
+        targetOffset.dy + target.size.height + 4,
+      );
+      _weatherHintVisible = true;
+    });
+    _weatherHintTimer = Timer(
+      const Duration(seconds: 5),
+      _hideWeatherHint,
+    );
+  }
+
+  void _hideWeatherHint() {
+    _weatherHintTimer?.cancel();
+    _weatherHintTimer = null;
+    if (!_weatherHintVisible || !mounted) return;
+    setState(() {
+      _weatherHintVisible = false;
+      _weatherHintPosition = null;
+    });
+  }
+
+  Widget _weatherAlertContent(BikeSuitability suitability) {
+    final l10n = context.l10n;
+    final (summary, color, icon) = switch (suitability.level) {
+      BikeSuitabilityLevel.notRecommended => (
+        l10n.bikeWeatherSummaryNotRecommended,
+        const Color(0xFFC62828),
+        Icons.warning_amber_rounded,
+      ),
+      BikeSuitabilityLevel.withCaution => (
+        l10n.bikeWeatherSummaryWithCaution,
+        const Color(0xFF9A6700),
+        Icons.info_outline_rounded,
+      ),
+      BikeSuitabilityLevel.goodConditions => (
+        l10n.bikeWeatherSummaryGoodConditions,
+        const Color(0xFF2E7D32),
+        Icons.pedal_bike_rounded,
+      ),
+    };
+    final reasons = suitability.reasons
+        .map((reason) => _localizedWeatherReason(reason, l10n))
+        .toSet()
+        .toList();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: color),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                summary,
+                style: TextStyle(color: color, fontWeight: FontWeight.w600),
+              ),
+            ),
+          ],
+        ),
+        if (suitability.level == BikeSuitabilityLevel.notRecommended &&
+            reasons.isNotEmpty) ...[
+          const SizedBox(height: 12),
+          Text(
+            l10n.bikeWeatherReasons,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+          for (final reason in reasons)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Text('• $reason'),
+            ),
+        ],
+      ],
+    );
+  }
+
+  String _localizedWeatherReason(String reason, AppLocalizations l10n) {
+    final normalized = reason.toLowerCase();
+    if (normalized.contains('respir') ||
+        normalized.contains('alerg') ||
+        normalized.contains('allerg') ||
+        normalized.contains('infecci')) {
+      return l10n.bikeWeatherAirQualityReason;
+    }
+    return l10n.bikeWeatherOtherReason;
   }
 
   @override
@@ -345,7 +597,10 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
     mapRouteObserver.unsubscribe(this);
     _viewportTimer?.cancel();
     _locationWarningTimer?.cancel();
+    _weatherHintTimer?.cancel();
     _searchBloc.dispose();
+    _weatherBloc.removeListener(_refresh);
+    if (_weatherSession == null) _weatherBloc.dispose();
     _searchApi?.dispose();
     _searchText.dispose();
     _searchFocus.dispose();
@@ -367,6 +622,14 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         _currentLocation = location;
         _showLocationWarning = false;
       });
+      if (initial) {
+        final session = _weatherSession;
+        if (session != null) {
+          unawaited(session.loadAtStartup(location));
+        } else if (_weatherBloc.state == BikeWeatherState.hidden) {
+          unawaited(_weatherBloc.load(location));
+        }
+      }
       // Una respuesta GPS tardía no interrumpe a quien ya está moviendo el mapa.
       if (initial && _hasMapGesture) return;
       _bloc.clearSelection();
@@ -374,6 +637,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       updateViewport(_mapController.camera);
       _reload();
     } catch (error) {
+      if (initial) _weatherSession?.skipStartupRequest();
       if (!mounted) return;
       if (error is DeviceLocationDisabledException) {
         if (!initial || !_hasInteractedWithMap) {
@@ -483,6 +747,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       backgroundColor: const Color(0xFFF7F9F6),
       body: SafeArea(
         child: Stack(
+          key: _weatherOverlayStackKey,
           fit: StackFit.expand,
           children: [
             Listener(
@@ -500,6 +765,23 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
                 right: 12,
                 bottom: 24,
                 child: _locationWarning(),
+              ),
+            if (_weatherHintVisible &&
+                _weatherHintPosition != null &&
+                _weatherBloc.showBanner &&
+                _weatherBloc.suitability != null)
+              Positioned(
+                left: _weatherHintPosition!.dx,
+                top: _weatherHintPosition!.dy,
+                child: TapRegion(
+                  groupId: _weatherHintTapRegionGroup,
+                  child: SizedBox(
+                    width: _weatherHintWidth,
+                    child: BikeWeatherBanner(
+                      suitability: _weatherBloc.suitability!,
+                    ),
+                  ),
+                ),
               ),
           ],
         ),
@@ -740,6 +1022,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
             ],
           ),
         ),
+        _weatherIndicator(),
         IconButton(
           tooltip: context.l10n.notifications,
           icon: const Icon(Icons.notifications_none, color: _darkGreen),

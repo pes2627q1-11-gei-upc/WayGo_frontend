@@ -4,17 +4,20 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:waygo/domain/adapters/bike_weather.dart';
 import 'package:waygo/domain/adapters/device_location.dart';
 import 'package:waygo/domain/adapters/map_place_search.dart';
 import 'package:waygo/domain/adapters/map_places.dart';
 import 'package:waygo/domain/adapters/vehicles.dart';
 import 'package:waygo/domain/models/vehicle.dart';
+import 'package:waygo/domain/models/bike_suitability.dart';
 import 'package:waygo/l10n/app_localizations.dart';
 import 'package:waygo/ui/navigation/map_route_observer.dart';
 import 'package:waygo/ui/screens/consultar_perfil.dart';
 import 'package:waygo/domain/models/map_filters.dart';
 import 'package:waygo/domain/models/map_place.dart';
 import 'package:waygo/ui/screens/map_screen.dart';
+import 'package:waygo/ui/controllers/bike_weather_session.dart';
 import 'package:waygo/ui/screens/place_details_screen.dart';
 import 'package:waygo/ui/screens/vehicles_screen.dart';
 import 'package:waygo/ui/screens/availability_notifications_screen.dart';
@@ -78,6 +81,19 @@ class _Location implements DeviceLocation {
   }
 }
 
+class _Weather implements BikeWeather {
+  _Weather(this.response);
+
+  final Future<BikeSuitability> Function(LatLng) response;
+  final positions = <LatLng>[];
+
+  @override
+  Future<BikeSuitability> getSuitability(LatLng position) {
+    positions.add(position);
+    return response(position);
+  }
+}
+
 class _ActiveVehicles implements Vehicles {
   List<Vehicle> rows = [];
   int requests = 0;
@@ -93,6 +109,216 @@ class _ActiveVehicles implements Vehicles {
 }
 
 void main() {
+  testWidgets('consulta el tiempo con la ubicación GPS del mapa', (tester) async {
+    const position = LatLng(41.387437, 2.168650);
+    final weather = _Weather(
+      (_) async => BikeSuitability(
+        level: BikeSuitabilityLevel.goodConditions,
+        description:
+            'La idoneïtat per anar en bicicleta és bona segons les condicions actuals.',
+        reasons: const [],
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          isGuest: true,
+          mapPlaces: _Response(() async => []),
+          deviceLocation: _Location(() async => position),
+          bikeWeather: weather,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(weather.positions, [position]);
+    expect(find.byKey(const ValueKey('bike-weather-alert')), findsOneWidget);
+    expect(find.text('Condiciones estables.'), findsNothing);
+    expect(
+      find.text('Las condiciones actuales son favorables para ir en bicicleta.'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('La idoneïtat per anar en bicicleta'),
+      findsNothing,
+    );
+    expect(find.byKey(const ValueKey('bike-weather-banner')), findsNothing);
+    expect(find.byType(FlutterMap), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('bike-weather-alert-accept')));
+    await tester.pumpAndSettle();
+    final indicator = find.byKey(const ValueKey('bike-weather-indicator'));
+    final hint = find.byKey(const ValueKey('bike-weather-banner'));
+    expect(indicator, findsOneWidget);
+    expect(hint, findsNothing);
+
+    await tester.tap(indicator);
+    await tester.pump();
+    expect(hint, findsOneWidget);
+    final indicatorRect = tester.getRect(indicator);
+    final hintRect = tester.getRect(hint);
+    expect(hintRect.top, greaterThanOrEqualTo(indicatorRect.bottom));
+    expect(hintRect.left, greaterThanOrEqualTo(0));
+    expect(
+      hintRect.right,
+      lessThanOrEqualTo(tester.getSize(find.byType(Scaffold)).width),
+    );
+    await tester.pump(const Duration(seconds: 4));
+    expect(hint, findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(hint, findsNothing);
+
+    await tester.tap(indicator);
+    await tester.pump();
+    expect(hint, findsOneWidget);
+    await tester.tap(find.byType(FlutterMap));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(hint, findsNothing);
+  });
+
+  for (final (locale, title, summary, accept) in [
+    (
+      'es',
+      'Aviso meteorológico',
+      'Puedes ir en bicicleta, pero toma precauciones.',
+      'Aceptar',
+    ),
+    (
+      'ca',
+      'Avís meteorològic',
+      'Pots anar amb bicicleta, però pren precaucions.',
+      "D'acord",
+    ),
+    (
+      'en',
+      'Weather alert',
+      'You can cycle, but take precautions.',
+      'Got it',
+    ),
+  ]) {
+    testWidgets('traduce el aviso meteorológico al idioma $locale', (
+      tester,
+    ) async {
+      final weather = _Weather(
+        (_) async => BikeSuitability(
+          level: BikeSuitabilityLevel.withCaution,
+          description: 'La idoneïtat és moderada.',
+          reasons: const [],
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(locale),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MapScreen(
+            isGuest: true,
+            mapPlaces: _Response(() async => []),
+            deviceLocation: _Location(
+              () async => const LatLng(41.387, 2.168),
+            ),
+            bikeWeather: weather,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(title), findsOneWidget);
+      expect(find.text(summary), findsOneWidget);
+      expect(find.text(accept), findsOneWidget);
+      expect(find.text('La idoneïtat és moderada.'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('bike-weather-alert-accept')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('bike-weather-indicator')), findsOneWidget);
+      expect(find.byKey(const ValueKey('bike-weather-banner')), findsNothing);
+    });
+  }
+
+  testWidgets('muestra el aviso una vez y reutiliza la consulta al volver al mapa', (tester) async {
+    const position = LatLng(41.387437, 2.168650);
+    final weather = _Weather(
+      (_) async => BikeSuitability(
+        level: BikeSuitabilityLevel.goodConditions,
+        description: 'Condiciones estables.',
+        reasons: const [],
+      ),
+    );
+    final session = BikeWeatherSession(
+      weatherFactory: (_, _) => weather,
+    );
+    Widget map(Key key) => MaterialApp(
+      home: MapScreen(
+        key: key,
+        isGuest: true,
+        accessToken: 'test-token',
+        mapPlaces: _Response(() async => []),
+        deviceLocation: _Location(() async => position),
+        weatherSession: session,
+      ),
+    );
+
+    await tester.pumpWidget(map(const ValueKey('first-map')));
+    await tester.pumpAndSettle();
+    expect(weather.positions, [position]);
+    expect(find.byKey(const ValueKey('bike-weather-alert')), findsOneWidget);
+    expect(find.byKey(const ValueKey('bike-weather-banner')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('bike-weather-alert-accept')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('bike-weather-indicator')), findsOneWidget);
+
+    await tester.pumpWidget(map(const ValueKey('second-map')));
+    await tester.pumpAndSettle();
+    expect(weather.positions, [position]);
+    expect(find.byKey(const ValueKey('bike-weather-alert')), findsNothing);
+    expect(find.byKey(const ValueKey('bike-weather-indicator')), findsOneWidget);
+    expect(find.byKey(const ValueKey('bike-weather-banner')), findsNothing);
+  });
+
+  testWidgets('mantiene el mapa si falla el servicio meteorológico', (tester) async {
+    final weather = _Weather((_) async => throw StateError('offline'));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          isGuest: true,
+          mapPlaces: _Response(() async => []),
+          deviceLocation: _Location(() async => const LatLng(41.387, 2.168)),
+          bikeWeather: weather,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(weather.positions, hasLength(1));
+    expect(find.byKey(const ValueKey('bike-weather-banner')), findsNothing);
+    expect(find.byType(FlutterMap), findsOneWidget);
+  });
+
+  testWidgets('omite el tiempo si la ubicación no está disponible', (tester) async {
+    final weather = _Weather(
+      (_) async => BikeSuitability(
+        level: BikeSuitabilityLevel.goodConditions,
+        description: 'Condiciones estables.',
+        reasons: const [],
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          isGuest: true,
+          mapPlaces: _Response(() async => []),
+          deviceLocation: _Location(
+            () async => throw const DeviceLocationDisabledException(),
+          ),
+          bikeWeather: weather,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(weather.positions, isEmpty);
+    expect(find.byKey(const ValueKey('bike-weather-banner')), findsNothing);
+    expect(find.byType(FlutterMap), findsOneWidget);
+  });
+
   testWidgets('busca desde tres caracteres e ignora respuestas anteriores', (
     tester,
   ) async {
