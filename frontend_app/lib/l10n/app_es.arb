@@ -66,6 +66,7 @@
   "editPersonalDetails": "Edita tu información personal",
   "security": "Seguridad",
   "changeYourPassword": "Cambia tu contraseña",
+  "googleSessionPasswordHelp": "Gestiona tu contraseña desde tu cuenta de Google.",
   "help": "Ayuda",
   "wayGoSupport": "Ayuda y soporte, sobre WayGo",
   "signOut": "Cerrar Sesión",
