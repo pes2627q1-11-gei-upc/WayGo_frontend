@@ -1,3 +1,5 @@
+enum ProfileLevel { iron, bronze, silver, gold, platinum }
+
 /// Datos del perfil de un usuario registrado.
 ///
 /// Representa los campos que devuelve `GET /api/auth/profile/`.
@@ -8,6 +10,7 @@ class UserProfile {
     required this.username,
     required this.language,
     required this.languageDisplay,
+    this.level,
   });
 
   final String email;
@@ -15,4 +18,5 @@ class UserProfile {
   final String username;
   final String language;
   final String languageDisplay;
+  final ProfileLevel? level;
 }
