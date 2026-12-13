@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:waygo/l10n/localizations.dart';
 
+import '../../data/repositories/session_store.dart';
 import '../../domain/adapters/auth_login.dart';
 import '../../domain/entities/user_profile.dart';
 import '../../domain/usecases/get_user_profile.dart';
@@ -47,6 +48,23 @@ class ConsultarPerfil extends StatefulWidget {
 class ConsultarPerfilState extends State<ConsultarPerfil> {
   ConsultarPerfilBloc? consultarPerfilBloc;
   bool _savingLanguage = false;
+
+  Future<void> _showGooglePasswordHelp() {
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(context.l10n.security),
+        content: Text(context.l10n.googleSessionPasswordHelp),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(context.l10n.accept),
+          ),
+        ],
+      ),
+    );
+  }
 
   Future<void> _selectLanguage() async {
     final language = AppLanguage.of(context);
@@ -151,6 +169,8 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
     }
 
     const accentGreen = Color.fromRGBO(71, 172, 58, 1);
+    final isGoogleSession =
+        SessionStore.instance.session?.loginMethod == 'google';
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -396,26 +416,34 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                       _ProfileMenuButton(
                         icon: Icons.security,
                         title: context.l10n.security,
-                        subtitle: context.l10n.changeYourPassword,
-                        onPressed: () {
-                          if (widget.isGuest) return;
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => PasswordResetScreen(
-                                baseUrl:
-                                    widget.backendBaseUrl ??
-                                    Uri.parse(
-                                      const String.fromEnvironment(
-                                        'WAYGO_API_BASE_URL',
-                                        defaultValue: 'http://localhost:8080',
-                                      ),
+                        subtitle: isGoogleSession
+                            ? context.l10n.googleSessionPasswordHelp
+                            : context.l10n.changeYourPassword,
+                        onPressed: !widget.isGuest
+                            ? () {
+                                if (isGoogleSession) {
+                                  _showGooglePasswordHelp();
+                                  return;
+                                }
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => PasswordResetScreen(
+                                      baseUrl:
+                                          widget.backendBaseUrl ??
+                                          Uri.parse(
+                                            const String.fromEnvironment(
+                                              'WAYGO_API_BASE_URL',
+                                              defaultValue:
+                                                  'http://localhost:8080',
+                                            ),
+                                          ),
+                                      initialEmail: profileBloc.profile?.email,
                                     ),
-                                initialEmail: profileBloc.profile?.email,
-                              ),
-                            ),
-                          );
-                        },
+                                  ),
+                                );
+                              }
+                            : null,
                       ),
                       const SizedBox(height: 16),
                       _ProfileMenuButton(
@@ -635,7 +663,8 @@ class _ProfileMenuButton extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Icons.chevron_right, color: _primaryGreen),
+          if (onPressed != null)
+            const Icon(Icons.chevron_right, color: _primaryGreen),
         ],
       ),
     );

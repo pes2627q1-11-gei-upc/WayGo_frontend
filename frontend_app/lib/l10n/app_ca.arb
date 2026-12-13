@@ -68,6 +68,7 @@
   "editPersonalDetails": "Edita la teva informació personal",
   "security": "Seguretat",
   "changeYourPassword": "Canvia la contrasenya",
+  "googleSessionPasswordHelp": "Gestiona la contrasenya des del teu compte de Google.",
   "help": "Ajuda",
   "wayGoSupport": "Ajuda i assistència de WayGo",
   "signOut": "Tanca la sessió",
