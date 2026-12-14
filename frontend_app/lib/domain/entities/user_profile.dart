@@ -1,4 +1,17 @@
-enum ProfileLevel { iron, bronze, silver, gold, platinum }
+enum ProfileLevel {
+  iron(0),
+  bronze(100),
+  silver(400),
+  gold(1000),
+  platinum(2500);
+
+  const ProfileLevel(this.minimumPoints);
+
+  final int minimumPoints;
+
+  ProfileLevel? get next =>
+      index + 1 < values.length ? values[index + 1] : null;
+}
 
 /// Datos del perfil de un usuario registrado.
 ///
@@ -12,6 +25,7 @@ class UserProfile {
     required this.languageDisplay,
     this.isBlocked = false,
     this.level,
+    this.points,
   });
 
   final String email;
@@ -21,4 +35,5 @@ class UserProfile {
   final String languageDisplay;
   final bool isBlocked;
   final ProfileLevel? level;
+  final int? points;
 }

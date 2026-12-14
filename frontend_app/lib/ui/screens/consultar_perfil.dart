@@ -49,6 +49,23 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
   ConsultarPerfilBloc? consultarPerfilBloc;
   bool _savingLanguage = false;
 
+  Future<void> _showProfilePointsHelp() {
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(context.l10n.profilePointsTitle),
+        content: Text(context.l10n.profilePointsHelp),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(context.l10n.close),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _showGooglePasswordHelp() {
     return showDialog<void>(
       context: context,
@@ -220,165 +237,41 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                               ),
                             ),
                           ),
-                          Container(
-                            width: 50,
-                            height: 50,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: Colors.black12,
-                                width: 1.5,
-                              ),
-                            ),
-                            child: IconButton(
-                              tooltip: context.l10n.notifications,
-                              onPressed: () {},
-                              icon: const Icon(
-                                Icons.campaign_outlined,
-                                color: _primaryGreen,
-                                size: 28,
-                              ),
-                            ),
-                          ),
                         ],
                       ),
                       const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.account_circle,
-                            size: 80,
-                            color: _primaryGreen,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: ListenableBuilder(
-                              listenable: profileBloc,
-                              builder: (context, child) {
-                                if (widget.isGuest) {
-                                  return Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        context.l10n.guest,
-                                        style: TextStyle(
-                                          fontSize: 20,
-                                          fontFamily: 'Lexend',
-                                          fontWeight: FontWeight.bold,
-                                          color: _primaryGreen,
-                                        ),
-                                      ),
-                                      Text(
-                                        context.l10n.guestSession,
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontFamily: 'Inter',
-                                          color: _grayText,
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                }
-                                if (profileBloc.isLoading) {
-                                  return Row(
-                                    children: [
-                                      SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      ),
-                                      SizedBox(width: 10),
-                                      Flexible(
-                                        child: Text(
-                                          context.l10n.loadingProfile,
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                }
-
-                                final profile = profileBloc.profile;
-                                if (profile == null) {
-                                  return Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        context.localizedMessage(
-                                              profileBloc.errorMessage,
-                                            ) ??
-                                            context.l10n.noProfileData,
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontFamily: 'Inter',
-                                          color: _grayText,
-                                        ),
-                                      ),
-                                      if (widget.accessToken != null &&
-                                          widget.accessToken!.trim().isNotEmpty)
-                                        TextButton(
-                                          onPressed: () => profileBloc
-                                              .loadProfile(widget.accessToken),
-                                          child: Text(context.l10n.retry),
-                                        ),
-                                    ],
-                                  );
-                                }
-
-                                final level = profile.level;
-                                final l10n = context.l10n;
-                                return Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      profile.name.isEmpty
-                                          ? profile.username
-                                          : profile.name,
-                                      style: const TextStyle(
-                                        fontSize: 20,
-                                        fontFamily: 'Lexend',
-                                        fontWeight: FontWeight.bold,
-                                        color: _primaryGreen,
-                                      ),
+                      ListenableBuilder(
+                        listenable: profileBloc,
+                        builder: (context, child) {
+                          final profile =
+                              widget.isGuest || profileBloc.isLoading
+                              ? null
+                              : profileBloc.profile;
+                          final level = profile?.level;
+                          final points = profile?.points;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  _profileAvatar(level),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: _profileIdentity(
+                                      context,
+                                      profileBloc,
+                                      profile,
                                     ),
-                                    Text(
-                                      profile.email,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontFamily: 'Inter',
-                                        color: _grayText,
-                                      ),
-                                    ),
-                                    if (level != null)
-                                      Text(
-                                        switch (level) {
-                                          ProfileLevel.iron => l10n.ironLevel,
-                                          ProfileLevel.bronze =>
-                                            l10n.bronzeLevel,
-                                          ProfileLevel.silver =>
-                                            l10n.silverLevel,
-                                          ProfileLevel.gold => l10n.goldLevel,
-                                          ProfileLevel.platinum =>
-                                            l10n.platinumLevel,
-                                        },
-                                        style: const TextStyle(
-                                          fontSize: 16,
-                                          fontFamily: 'Inter',
-                                          color: _grayText,
-                                        ),
-                                      ),
-                                  ],
-                                );
-                              },
-                            ),
-                          ),
-                        ],
+                                  ),
+                                ],
+                              ),
+                              if (level != null && points != null) ...[
+                                const SizedBox(height: 12),
+                                _rankProgress(context, level, points),
+                              ],
+                            ],
+                          );
+                        },
                       ),
                       const SizedBox(height: 30),
                       ListenableBuilder(
@@ -455,16 +348,6 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                                 .languageCode]!,
                         onPressed: _savingLanguage ? null : _selectLanguage,
                       ),
-                      const SizedBox(height: 16),
-                      _ProfileMenuButton(
-                        icon: Icons.help,
-                        title: context.l10n.help,
-                        subtitle: context.l10n.wayGoSupport,
-                        onPressed: () {
-                          // Ayuda
-                        },
-                      ),
-
                       const Spacer(),
                       const SizedBox(height: 24),
 
@@ -539,6 +422,208 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
         selectedIndex: 3,
         onDestinationSelected: _navigateFromProfile,
       ),
+    );
+  }
+
+  Color _rankColor(ProfileLevel level) => switch (level) {
+    ProfileLevel.iron => const Color(0xFF58646E),
+    ProfileLevel.bronze => const Color(0xFFAE6033),
+    ProfileLevel.silver => const Color(0xFF758A9E),
+    ProfileLevel.gold => const Color(0xFFAD7900),
+    ProfileLevel.platinum => const Color(0xFF2C807B),
+  };
+
+  Widget _profileAvatar(ProfileLevel? level) {
+    if (level == null) {
+      return const Icon(Icons.account_circle, size: 80, color: _primaryGreen);
+    }
+
+    final color = _rankColor(level);
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: SweepGradient(
+          colors: [color, Color.lerp(color, Colors.white, 0.45)!, color],
+        ),
+      ),
+      child: const DecoratedBox(
+        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+        child: Padding(
+          padding: EdgeInsets.all(2),
+          child: CircleAvatar(
+            radius: 35,
+            backgroundColor: _primaryGreen,
+            foregroundColor: Colors.white,
+            child: Icon(Icons.person, size: 48),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _rankProgress(BuildContext context, ProfileLevel level, int points) {
+    final next = level.next;
+    final color = _rankColor(level);
+    final progress = next == null
+        ? 1.0
+        : ((points - level.minimumPoints) /
+                  (next.minimumPoints - level.minimumPoints))
+              .clamp(0.0, 1.0)
+              .toDouble();
+    final l10n = context.l10n;
+    final status = next == null
+        ? l10n.profileMaxRank
+        : l10n.profilePointsToNext(
+            (next.minimumPoints - points).clamp(0, next.minimumPoints),
+          );
+    const textStyle = TextStyle(color: _grayText, fontSize: 13);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LinearProgressIndicator(
+          value: progress,
+          color: color,
+          backgroundColor: color.withValues(alpha: 0.16),
+          minHeight: 8,
+          borderRadius: BorderRadius.circular(4),
+          semanticsLabel: status,
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 12,
+          runSpacing: 4,
+          children: [
+            Text(l10n.profilePointsTotal(points), style: textStyle),
+            Text(status, style: textStyle),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _profileIdentity(
+    BuildContext context,
+    ConsultarPerfilBloc profileBloc,
+    UserProfile? profile,
+  ) {
+    if (widget.isGuest) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.l10n.guest,
+            style: TextStyle(
+              fontSize: 20,
+              fontFamily: 'Lexend',
+              fontWeight: FontWeight.bold,
+              color: _primaryGreen,
+            ),
+          ),
+          Text(
+            context.l10n.guestSession,
+            style: TextStyle(
+              fontSize: 14,
+              fontFamily: 'Inter',
+              color: _grayText,
+            ),
+          ),
+        ],
+      );
+    }
+    if (profileBloc.isLoading) {
+      return Row(
+        children: [
+          SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          SizedBox(width: 10),
+          Flexible(child: Text(context.l10n.loadingProfile)),
+        ],
+      );
+    }
+
+    if (profile == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.localizedMessage(profileBloc.errorMessage) ??
+                context.l10n.noProfileData,
+            style: const TextStyle(
+              fontSize: 14,
+              fontFamily: 'Inter',
+              color: _grayText,
+            ),
+          ),
+          if (widget.accessToken != null &&
+              widget.accessToken!.trim().isNotEmpty)
+            TextButton(
+              onPressed: () => profileBloc.loadProfile(widget.accessToken),
+              child: Text(context.l10n.retry),
+            ),
+        ],
+      );
+    }
+
+    final level = profile.level;
+    final l10n = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          profile.name.isEmpty ? profile.username : profile.name,
+          style: const TextStyle(
+            fontSize: 20,
+            fontFamily: 'Lexend',
+            fontWeight: FontWeight.bold,
+            color: _primaryGreen,
+          ),
+        ),
+        Text(
+          profile.email,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 16,
+            fontFamily: 'Inter',
+            color: _grayText,
+          ),
+        ),
+        if (level != null)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  switch (level) {
+                    ProfileLevel.iron => l10n.ironLevel,
+                    ProfileLevel.bronze => l10n.bronzeLevel,
+                    ProfileLevel.silver => l10n.silverLevel,
+                    ProfileLevel.gold => l10n.goldLevel,
+                    ProfileLevel.platinum => l10n.platinumLevel,
+                  },
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontFamily: 'Inter',
+                    color: _grayText,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: l10n.profilePointsTitle,
+                onPressed: _showProfilePointsHelp,
+                icon: const Icon(Icons.info_outline),
+                iconSize: 18,
+                color: _primaryGreen,
+              ),
+            ],
+          ),
+      ],
     );
   }
 
