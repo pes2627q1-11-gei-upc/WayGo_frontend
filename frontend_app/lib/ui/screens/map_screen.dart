@@ -23,7 +23,6 @@ import '../navigation/place_link.dart';
 import '../../domain/models/map_place.dart';
 import '../../domain/models/availability_alert.dart';
 import '../../domain/models/bike_suitability.dart';
-import '../../l10n/app_localizations.dart';
 import '../../domain/usecases/get_user_profile.dart';
 import '../../domain/usecases/search_map_places.dart';
 import '../../domain/usecases/update_user_profile.dart';
@@ -157,7 +156,16 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       isGuest: widget.isGuest,
     );
     try {
-      return (await api.list()).map(AvailabilityAlert.pending).toList();
+      return (await api.list())
+          .map(
+            (alert) => AvailabilityAlert.pending(
+              alert,
+              status: alert.delivered
+                  ? AvailabilityAlertStatus.available
+                  : AvailabilityAlertStatus.waiting,
+            ),
+          )
+          .toList();
     } finally {
       api.dispose();
     }
@@ -231,6 +239,32 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(context.l10n.openStationError)));
+      }
+    } finally {
+      api.dispose();
+      _openingAlertStation = false;
+      if (mounted) _openPendingAlert();
+    }
+  }
+
+  Future<void> _openAlertDirections(PendingAvailabilityAlert alert) async {
+    if (_openingAlertStation) return;
+    _openingAlertStation = true;
+    final session = SessionStore.instance.session;
+    final api = ApiMapPlacesImpl(baseUrl: _effectiveBaseUrl);
+    try {
+      final place = await api.getById(
+        alert.pointId,
+        alert.kind == 'bike' ? PlaceKind.bikeStation : PlaceKind.charger,
+      );
+      if (!mounted || SessionStore.instance.session != session) return;
+      if (place == null) throw StateError(context.l10n.stationUnavailable);
+      await _openDirections(place);
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.googleMapsOpenRetry)),
+        );
       }
     } finally {
       api.dispose();
@@ -542,7 +576,8 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       ),
     };
     final reasons = suitability.reasons
-        .map((reason) => _localizedWeatherReason(reason, l10n))
+        .map((reason) => reason.trim())
+        .where((reason) => reason.isNotEmpty)
         .toSet()
         .toList();
     return Column(
@@ -562,32 +597,40 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
             ),
           ],
         ),
-        if (suitability.level == BikeSuitabilityLevel.notRecommended &&
-            reasons.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          Text(
-            l10n.bikeWeatherReasons,
-            style: const TextStyle(fontWeight: FontWeight.w700),
-          ),
-          for (final reason in reasons)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text('• $reason'),
+        const SizedBox(height: 18),
+        Text(
+          l10n.bikeWeatherReasons,
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        const SizedBox(height: 6),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 220),
+          child: Scrollbar(
+            thumbVisibility: reasons.length > 3,
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: reasons.isEmpty
+                    ? [Text('• ${l10n.bikeWeatherNoReasons}')]
+                    : [
+                        for (final reason in reasons)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Text('• '),
+                                Expanded(child: Text(reason)),
+                              ],
+                            ),
+                          ),
+                      ],
+              ),
             ),
-        ],
+          ),
+        ),
       ],
     );
-  }
-
-  String _localizedWeatherReason(String reason, AppLocalizations l10n) {
-    final normalized = reason.toLowerCase();
-    if (normalized.contains('respir') ||
-        normalized.contains('alerg') ||
-        normalized.contains('allerg') ||
-        normalized.contains('infecci')) {
-      return l10n.bikeWeatherAirQualityReason;
-    }
-    return l10n.bikeWeatherOtherReason;
   }
 
   @override
@@ -1032,6 +1075,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
               builder: (_) => NotificationsScreen(
                 loadAlerts: _loadAvailabilityAlerts,
                 onViewReference: _openAlertStation,
+                onDirectionsReference: _openAlertDirections,
                 onDeleteAlert: _deleteAvailabilityAlert,
                 onViewStation: _showDetails,
               ),

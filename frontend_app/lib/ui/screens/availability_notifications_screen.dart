@@ -17,10 +17,11 @@ class AvailabilityAlert {
   }) : reference = null;
   final MapPlace? station;
   final PendingAvailabilityAlert? reference;
-  const AvailabilityAlert.pending(PendingAvailabilityAlert alert)
-    : reference = alert,
-      station = null,
-      status = AvailabilityAlertStatus.waiting;
+  const AvailabilityAlert.pending(
+    PendingAvailabilityAlert alert, {
+    this.status = AvailabilityAlertStatus.waiting,
+  }) : reference = alert,
+       station = null;
   final AvailabilityAlertStatus status;
 }
 
@@ -32,11 +33,13 @@ class NotificationsScreen extends StatefulWidget {
     required this.onViewStation,
     this.loadAlerts,
     this.onViewReference,
+    this.onDirectionsReference,
     this.onDeleteAlert,
   });
 
   final FutureOr<void> Function(MapPlace) onViewStation;
   final Future<void> Function(PendingAvailabilityAlert)? onViewReference;
+  final Future<void> Function(PendingAvailabilityAlert)? onDirectionsReference;
   final AvailabilityAlertsLoader? loadAlerts;
   final Future<void> Function(PendingAvailabilityAlert)? onDeleteAlert;
   @override
@@ -49,10 +52,18 @@ class _NotificationsScreenState extends State<NotificationsScreen>
   final Set<int> _removedIds = {};
   bool _confirmingRemoval = false;
 
-  Future<void> _removeAlert(PendingAvailabilityAlert alert) async {
+  Future<void> _removeAlert(
+    PendingAvailabilityAlert alert, {
+    required bool received,
+  }) async {
     if (_confirmingRemoval) return;
     _confirmingRemoval = true;
     try {
+      if (received) {
+        await widget.onDeleteAlert!(alert);
+        if (mounted) setState(() => _removedIds.add(alert.id));
+        return;
+      }
       final removed = await confirmAvailabilityAlertRemoval(
         context,
         stationName: alert.pointName,
@@ -60,6 +71,12 @@ class _NotificationsScreenState extends State<NotificationsScreen>
       );
       if (mounted && removed == true) {
         setState(() => _removedIds.add(alert.id));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.alertDeleteError)),
+        );
       }
     } finally {
       _confirmingRemoval = false;
@@ -221,40 +238,121 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                                 if (alert.reference != null &&
                                     widget.onDeleteAlert != null)
                                   IconButton(
-                                    tooltip: context.l10n.deleteAlert,
-                                    icon: const Icon(
-                                      Icons.delete_outline,
+                                    tooltip: alert.status ==
+                                            AvailabilityAlertStatus.waiting
+                                        ? context.l10n.disableAlert
+                                        : context.l10n.deleteAlert,
+                                    icon: Icon(
+                                      alert.status ==
+                                              AvailabilityAlertStatus.waiting
+                                          ? Icons.notifications_active_outlined
+                                          : Icons.delete_outline,
                                       size: 20,
                                     ),
-                                    onPressed: () =>
-                                        _removeAlert(alert.reference!),
+                                    onPressed: () => _removeAlert(
+                                      alert.reference!,
+                                      received: alert.status ==
+                                          AvailabilityAlertStatus.available,
+                                    ),
                                   ),
                               ],
                             ),
                             const SizedBox(height: 16),
-                            Text(
-                              alert.status == AvailabilityAlertStatus.waiting
-                                  ? (alert.reference?.kind == 'charging'
-                                        ? context.l10n.waitingForAvailability
-                                        : context.l10n.waitingForBikes)
-                                  : context.l10n.bikesAlreadyAvailable,
-                            ),
-                            const Divider(height: 24),
-                            Align(
-                              alignment: Alignment.centerRight,
-                              child: TextButton(
-                                onPressed: () async {
-                                  if (alert.station != null) {
-                                    await widget.onViewStation(alert.station!);
-                                  } else {
-                                    await widget.onViewReference?.call(
-                                      alert.reference!,
-                                    );
-                                  }
-                                  if (mounted) _retry();
-                                },
-                                child: Text(context.l10n.viewStationLink),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
                               ),
+                              decoration: BoxDecoration(
+                                color: alert.status ==
+                                        AvailabilityAlertStatus.waiting
+                                    ? const Color(0xFFEAF4E8)
+                                    : const Color(0xFFFFF3CD),
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                alert.status == AvailabilityAlertStatus.waiting
+                                    ? (alert.reference?.kind == 'charging'
+                                          ? context.l10n.waitingForAvailability
+                                          : context.l10n.waitingForBikes)
+                                    : context.l10n.receivedAlert,
+                                style: TextStyle(
+                                  color: alert.status ==
+                                          AvailabilityAlertStatus.waiting
+                                      ? const Color(0xFF2B4E3E)
+                                      : const Color(0xFF7A5A00),
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                            const Divider(height: 22, color: Color(0xFFE9EDE7)),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerLeft,
+                                      child: TextButton(
+                                        onPressed: () async {
+                                          if (alert.station != null) {
+                                            await widget.onViewStation(
+                                              alert.station!,
+                                            );
+                                          } else {
+                                            await widget.onViewReference?.call(
+                                              alert.reference!,
+                                            );
+                                          }
+                                          if (mounted) _retry();
+                                        },
+                                        child: Text(
+                                          context.l10n.viewDetailsLink,
+                                          maxLines: 1,
+                                          softWrap: false,
+                                          style: const TextStyle(
+                                            color: Color(0xFF2B4E3E),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Align(
+                                    alignment: Alignment.centerRight,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      alignment: Alignment.centerRight,
+                                      child: FilledButton(
+                                        onPressed: () async {
+                                          if (alert.station != null) {
+                                            await widget.onViewStation(
+                                              alert.station!,
+                                            );
+                                          } else {
+                                            await widget.onDirectionsReference
+                                                ?.call(alert.reference!);
+                                          }
+                                          if (mounted) _retry();
+                                        },
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor: const Color(
+                                            0xFF6BA747,
+                                          ),
+                                          foregroundColor: Colors.white,
+                                        ),
+                                        child: Text(
+                                          context.l10n.directions,
+                                          maxLines: 1,
+                                          softWrap: false,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),

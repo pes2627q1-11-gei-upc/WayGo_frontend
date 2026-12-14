@@ -185,14 +185,17 @@ class ApiAvailabilityAlerts {
             row['active'] is! bool) {
           throw const FormatException('Aviso inválido');
         }
-        if (row['active'] == true &&
-            !AvailabilityAlertEvents.instance.wasDelivered(row['id'] as int)) {
+        final delivered = AvailabilityAlertEvents.instance.wasDelivered(
+          row['id'] as int,
+        );
+        if (row['active'] == true || delivered) {
           alerts.add(
             PendingAvailabilityAlert(
               id: row['id'] as int,
               pointId: row['point_id'] as String,
               pointName: row['point_name'] as String,
               kind: row['kind'] as String,
+              delivered: delivered,
             ),
           );
         }
