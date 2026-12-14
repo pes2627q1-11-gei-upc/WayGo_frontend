@@ -91,11 +91,6 @@ class SessionStore extends ChangeNotifier {
     return next;
   }
 
-  void beginGuestSession() {
-    if (session != null) return;
-    _ended = false;
-  }
-
   Future<void> save(AuthSession value) async {
     if (value.isGuest || value.access.isEmpty || value.refresh.isEmpty) {
       throw const FormatException('Sesión incompleta');

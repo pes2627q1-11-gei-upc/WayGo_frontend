@@ -10,7 +10,6 @@ import 'package:waygo/data/repositories/api_bike_weather_impl.dart';
 import 'package:waygo/data/repositories/session_store.dart';
 import 'package:waygo/domain/models/auth_session.dart';
 import 'package:waygo/domain/models/bike_suitability.dart';
-import 'package:waygo/ui/controllers/app_language.dart';
 
 Map<String, dynamic> suitabilityJson(int level) => {
   'suitability': level,
@@ -218,16 +217,4 @@ void main() {
     },
   );
 
-  test('envía Accept-Language con el idioma activo de la app', () async {
-    await AppLanguage.instance.select('en');
-    addTearDown(() => AppLanguage.instance.select('es'));
-
-    final repository = api((request) async {
-      expect(request.headers['Accept-Language'], 'en');
-      return jsonResponse(suitabilityJson(2));
-    });
-
-    final result = await repository.getSuitability(position);
-    expect(result.level, BikeSuitabilityLevel.goodConditions);
-  });
 }

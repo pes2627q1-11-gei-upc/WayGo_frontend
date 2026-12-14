@@ -321,29 +321,4 @@ void main() {
     ) as Map<String, dynamic>;
     expect(AuthSession.fromJson(saved).isBlocked, isFalse);
   });
-
-  test('beginGuestSession permite peticiones de invitado tras cerrar sesión', () async {
-    final store = SessionStore(
-      unregisterNotifications: () async {},
-      client: MockClient((_) async => http.Response('', 204)),
-    );
-    await store.save(pair(jwt(3600)));
-    await store.logout(url, 'refresh', null);
-
-    await expectLater(
-      store.authorized(url, 'guest-jwt', (_) async => http.Response('{}', 200)),
-      throwsA(isA<SessionRejected>()),
-    );
-
-    store.beginGuestSession();
-    final response = await store.authorized(
-      url,
-      'guest-jwt',
-      (token) async {
-        expect(token, 'guest-jwt');
-        return http.Response('{}', 200);
-      },
-    );
-    expect(response.statusCode, 200);
-  });
 }
