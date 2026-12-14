@@ -450,8 +450,13 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
       child: const DecoratedBox(
         decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white),
         child: Padding(
-          padding: EdgeInsets.all(3),
-          child: Icon(Icons.account_circle, size: 68, color: _primaryGreen),
+          padding: EdgeInsets.all(2),
+          child: CircleAvatar(
+            radius: 35,
+            backgroundColor: _primaryGreen,
+            foregroundColor: Colors.white,
+            child: Icon(Icons.person, size: 48),
+          ),
         ),
       ),
     );
