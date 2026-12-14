@@ -588,7 +588,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Notificaciones'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ver estación ›'));
+    await tester.tap(find.text('Ver detalles ›'));
     await tester.pumpAndSettle();
     hasAlert = false; // Simula la retirada del aviso mientras se consulta la ficha.
     await tester.pageBack();
@@ -616,13 +616,13 @@ void main() {
     expect(tester.state(find.byType(MapScreen)), same(map));
     await tester.tap(find.byTooltip('Notificaciones'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ver estación ›'));
+    await tester.tap(find.text('Ver detalles ›'));
     await tester.pumpAndSettle();
     expect(tester.widget<PlaceDetailsScreen>(find.byType(PlaceDetailsScreen)).place.id, station.id);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Avisos de disponibilidad'), findsOneWidget);
-    await tester.tap(find.text('Ver estación ›'));
+    await tester.tap(find.text('Ver detalles ›'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mapa'));
     await tester.pumpAndSettle();

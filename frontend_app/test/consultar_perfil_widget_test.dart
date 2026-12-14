@@ -14,6 +14,8 @@ import 'package:waygo/ui/screens/home_screen.dart';
 import 'package:waygo/ui/widgets/common/waygo_bottom_navigation_bar.dart';
 
 class UserInfoTest implements UserInfoAdp {
+  final updatedLanguages = <String?>[];
+
   @override
   Future<UserProfile> getProfile(String accessToken) async {
     return const UserProfile(
@@ -29,9 +31,17 @@ class UserInfoTest implements UserInfoAdp {
   Future<UserProfile> updateProfile(
     String accessToken,
     String? name,
-    String? username,
-  ) async {
-    return getProfile(accessToken);
+    String? username, {
+    String? language,
+  }) async {
+    updatedLanguages.add(language);
+    return UserProfile(
+      email: 'usuario@waygo.com',
+      name: name ?? 'Usuario Test',
+      username: username ?? 'usuario_test',
+      language: language ?? 'es',
+      languageDisplay: language ?? 'Español',
+    );
   }
 }
 
@@ -118,6 +128,7 @@ void main() {
     await tapLanguage('Idioma');
     await tapLanguage('Català');
     expect(find.text('Dades personals'), findsOneWidget);
+    expect(userInfo.updatedLanguages, ['en', 'es', 'ca']);
 
     await tester.pumpWidget(const SizedBox.shrink());
     final restoredLanguage = AppLanguage();

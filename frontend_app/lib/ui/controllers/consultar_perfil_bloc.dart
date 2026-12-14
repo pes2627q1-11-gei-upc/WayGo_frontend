@@ -40,6 +40,11 @@ class ConsultarPerfilBloc extends ChangeNotifier {
     }
   }
 
+  void setProfile(UserProfile updated) {
+    profile = updated;
+    notifyListeners();
+  }
+
   Future<bool> logout({
     required String? refreshToken,
     required String? accessToken,

@@ -158,7 +158,11 @@ class SessionStore extends ChangeNotifier {
       return null;
     }
     try {
-      await access(baseUrl);
+      final token = await access(baseUrl);
+      if (session!.isBlocked) {
+        await _syncBlockedStatus(baseUrl, token, generation, notify: false);
+        if (generation != _generation || session == null) return null;
+      }
       notifyListeners();
       return session;
     } on SessionRejected {
@@ -167,6 +171,51 @@ class SessionStore extends ChangeNotifier {
       // A pending session must not authenticate requests until restoration succeeds.
       session = null;
       rethrow;
+    }
+  }
+
+  /// Refreshes a cached blocked flag against the server when unblocked remotely.
+  Future<void> refreshBlockedStatus(Uri baseUrl) async {
+    final current = session;
+    if (current == null || current.isGuest || !current.isBlocked) return;
+    final generation = _generation;
+    try {
+      final token = await access(baseUrl);
+      if (generation != _generation || session == null) return;
+      await _syncBlockedStatus(baseUrl, token, generation, notify: true);
+    } catch (_) {
+      // Keep the cached flag if the server is temporarily unreachable.
+    }
+  }
+
+  Future<void> _syncBlockedStatus(
+    Uri baseUrl,
+    String token,
+    int generation, {
+    required bool notify,
+  }) async {
+    try {
+      final response = await _client
+          .get(
+            baseUrl.resolve('/api/auth/me/'),
+            headers: {
+              'Accept': 'application/json',
+              'Authorization': 'Bearer $token',
+            },
+          )
+          .timeout(const Duration(seconds: 15));
+      if (generation != _generation || session == null) return;
+      if (response.statusCode != 200) return;
+      final data = jsonDecode(utf8.decode(response.bodyBytes));
+      if (data is! Map || data['is_blocked'] is! bool) return;
+      final blocked = data['is_blocked'] as bool;
+      if (session!.isBlocked == blocked) return;
+      session = session!.copyWith(isBlocked: blocked);
+      if (!blocked) accountBlockedMessage = null;
+      await _write(jsonEncode(session!.toJson()));
+      if (notify) notifyListeners();
+    } catch (_) {
+      // Keep the cached flag if the server is temporarily unreachable.
     }
   }
 

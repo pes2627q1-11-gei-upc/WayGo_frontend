@@ -1,7 +1,9 @@
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:waygo/domain/adapters/bike_weather.dart';
 import 'package:waygo/domain/models/bike_suitability.dart';
+import 'package:waygo/ui/controllers/app_language.dart';
 import 'package:waygo/ui/controllers/bike_weather_session.dart';
 
 class _Weather implements BikeWeather {
@@ -73,5 +75,47 @@ void main() {
     expect(identical(first, second), isFalse);
     expect(session.claimInitialAlert(), isTrue);
     expect(session.weatherAlertAcknowledged, isFalse);
+  });
+
+  test('sincroniza el idioma antes de consultar y recarga tras cambio de idioma', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    FlutterSecureStorage.setMockInitialValues({});
+    await AppLanguage.instance.select('es');
+    addTearDown(() => AppLanguage.instance.select('es'));
+
+    final source = _Weather();
+    final synced = <String>[];
+    final session = BikeWeatherSession(
+      weatherFactory: (_, _) => source,
+      syncLanguage: (_, _, language) async {
+        synced.add(language);
+      },
+    );
+    session.controllerFor(
+      baseUrl: Uri.parse(baseUrl),
+      accessToken: 'session-token',
+    );
+
+    await session.loadAtStartup(position);
+    expect(synced, ['es']);
+    expect(source.positions, [position]);
+
+    session.acknowledgeInitialAlert();
+    await AppLanguage.instance.select('en');
+    session.markLanguageSynced('en');
+    session.invalidateWeather();
+    expect(session.needsReload, isTrue);
+
+    await session.loadAtStartup(position);
+    expect(session.needsReload, isFalse);
+    expect(session.weatherAlertAcknowledged, isTrue);
+    expect(source.positions, [position, position]);
+    expect(synced, ['es']);
+
+    await AppLanguage.instance.select('ca');
+    session.invalidateWeather();
+    await session.loadAtStartup(position);
+    expect(synced, ['es', 'ca']);
+    expect(source.positions, [position, position, position]);
   });
 }

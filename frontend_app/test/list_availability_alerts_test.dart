@@ -100,7 +100,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(station.name), findsOneWidget);
     expect(find.textContaining('Esperando bicicletas'), findsOneWidget);
-    await tester.tap(find.text('Ver estación ›'));
+    await tester.tap(find.text('Ver detalles ›'));
     expect(opened, station.id);
   });
 

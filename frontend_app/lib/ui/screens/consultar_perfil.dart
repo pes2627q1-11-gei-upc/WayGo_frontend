@@ -7,6 +7,7 @@ import '../../domain/entities/user_profile.dart';
 import '../../domain/usecases/get_user_profile.dart';
 import '../../domain/usecases/update_user_profile.dart';
 import '../controllers/app_language.dart';
+import '../controllers/bike_weather_session.dart';
 import '../controllers/consultar_perfil_bloc.dart';
 import '../widgets/common/waygo_bottom_navigation_bar.dart';
 import 'editar_perfil.dart';
@@ -110,7 +111,22 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
 
     setState(() => _savingLanguage = true);
     try {
+      if (!widget.isGuest &&
+          widget.accessToken?.trim().isNotEmpty == true &&
+          !SessionStore.instance.isBlocked) {
+        final updated = await widget.updateUserProfile.execute(
+          widget.accessToken!,
+          null,
+          null,
+          language: selected,
+        );
+        consultarPerfilBloc?.setProfile(updated);
+        BikeWeatherSession.instance.markLanguageSynced(selected);
+      }
       await language.select(selected);
+      if (!widget.isGuest) {
+        BikeWeatherSession.instance.invalidateWeather();
+      }
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(
