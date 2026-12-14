@@ -52,6 +52,9 @@ void main() {
         find.descendant(of: banner, matching: find.byType(Icon)),
       );
       expect(icon.color, color);
+      final container = tester.widget<Container>(banner);
+      final decoration = container.decoration! as BoxDecoration;
+      expect(decoration.color!.a, 1);
     });
   }
 

@@ -156,7 +156,7 @@ void main() {
     expect(hint, findsOneWidget);
     final indicatorRect = tester.getRect(indicator);
     final hintRect = tester.getRect(hint);
-    expect(hintRect.top, greaterThanOrEqualTo(indicatorRect.bottom));
+    expect(hintRect.right, lessThanOrEqualTo(indicatorRect.left));
     expect(hintRect.left, greaterThanOrEqualTo(0));
     expect(
       hintRect.right,

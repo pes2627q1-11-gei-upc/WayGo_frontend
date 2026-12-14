@@ -496,13 +496,13 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       Offset.zero,
       ancestor: overlay,
     );
-    final width = (overlay.size.width - 72).clamp(0.0, 320.0).toDouble();
+    final width = (targetOffset.dx - 20).clamp(0.0, 320.0).toDouble();
     _weatherHintTimer?.cancel();
     setState(() {
       _weatherHintWidth = width;
       _weatherHintPosition = Offset(
-        targetOffset.dx + target.size.width - width,
-        targetOffset.dy + target.size.height + 4,
+        targetOffset.dx - width - 8,
+        targetOffset.dy,
       );
       _weatherHintVisible = true;
     });
