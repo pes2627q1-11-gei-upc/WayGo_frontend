@@ -69,6 +69,7 @@
   "retry": "Retry",
   "noAlerts": "You have no active alerts yet",
   "deleteAlert": "Delete alert",
+  "receivedAlert": "Received",
   "waitingForAvailability": "Alert active · Waiting for availability",
   "waitingForBikes": "Alert active · Waiting for bikes",
   "bikesAlreadyAvailable": "Bikes are already available at this station",
@@ -489,5 +490,6 @@
   "bikeWeatherWithCaution": "Cycle with caution",
   "bikeWeatherGoodConditions": "Good conditions for cycling",
   "bikeWeatherReasons": "Reasons",
+  "bikeWeatherNoReasons": "No specific reasons were provided for this status.",
   "favoriteDetailLoadError": "Could not load the favorite details. Try again."
 }

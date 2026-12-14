@@ -43,12 +43,14 @@ class PendingAvailabilityAlert {
     required this.pointId,
     required this.pointName,
     required this.kind,
+    this.delivered = false,
   });
 
   final int id;
   final String pointId;
   final String pointName;
   final String kind;
+  final bool delivered;
 
   bool matchesPlace(MapPlace place) =>
       pointId == place.id &&

@@ -69,6 +69,7 @@
   "retry": "Torna-ho a provar",
   "noAlerts": "Encara no tens avisos actius",
   "deleteAlert": "Elimina l'avís",
+  "receivedAlert": "Rebut",
   "waitingForAvailability": "Avís actiu · Esperant disponibilitat",
   "waitingForBikes": "Avís actiu · Esperant bicicletes disponibles",
   "bikesAlreadyAvailable": "Ja hi ha bicicletes disponibles en aquesta estació",
@@ -489,5 +490,6 @@
   "bikeWeatherWithCaution": "Ves amb bicicleta amb precaució",
   "bikeWeatherGoodConditions": "Bones condicions per anar amb bicicleta",
   "bikeWeatherReasons": "Motius",
+  "bikeWeatherNoReasons": "No s'han rebut motius específics per a aquest estat.",
   "favoriteDetailLoadError": "No s'han pogut carregar els detalls del preferit. Torna-ho a provar."
 }

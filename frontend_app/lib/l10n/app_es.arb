@@ -71,6 +71,7 @@
   "retry": "Reintentar",
   "noAlerts": "Todavía no tienes avisos activos",
   "deleteAlert": "Eliminar aviso",
+  "receivedAlert": "Recibido",
   "waitingForAvailability": "Aviso activo · Esperando disponibilidad",
   "waitingForBikes": "Aviso activo · Esperando bicicletas disponibles",
   "bikesAlreadyAvailable": "Ya hay bicicletas disponibles en esta estación",
@@ -651,5 +652,6 @@
   "bikeWeatherWithCaution": "Ve en bicicleta con precaución",
   "bikeWeatherGoodConditions": "Buenas condiciones para ir en bicicleta",
   "bikeWeatherReasons": "Motivos",
+  "bikeWeatherNoReasons": "No se han recibido motivos específicos para este estado.",
   "favoriteDetailLoadError": "No se pudo cargar el detalle del favorito. Inténtalo de nuevo."
 }
