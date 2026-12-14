@@ -1,13 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:waygo/domain/adapters/place_reviews.dart';
+import 'package:waygo/domain/adapters/review_reporter.dart';
 import 'package:waygo/domain/models/map_place.dart';
 import 'package:waygo/domain/models/place_review.dart';
 import 'package:waygo/domain/models/review_draft.dart';
 import 'package:waygo/domain/models/review_reaction.dart';
+import 'package:waygo/domain/models/review_report.dart';
 import 'package:waygo/l10n/app_localizations.dart';
 import 'package:waygo/ui/screens/place_details_screen.dart';
+import 'package:waygo/ui/widgets/reviews/review_report_dialog.dart';
 import 'package:waygo/ui/screens/write_review_screen.dart';
 
 const place = MapPlace(
@@ -16,6 +21,15 @@ const place = MapPlace(
   position: LatLng(41.4, 2.2),
   kind: PlaceKind.bikeStation,
 );
+
+class FakeReportRepository implements ReviewReporter {
+  FakeReportRepository(this.handler);
+
+  final Future<ReviewReportResult> Function(ReviewReportDraft) handler;
+  @override
+  Future<ReviewReportResult> create(ReviewReportDraft report) =>
+      handler(report);
+}
 
 class FakeReviews implements PlaceReviews {
   bool fail = false;
@@ -100,21 +114,301 @@ class FakeReviews implements PlaceReviews {
   void dispose() {}
 }
 
-Widget app(FakeReviews source, {String language = 'es', bool guest = false}) =>
-    MaterialApp(
-      locale: Locale(language),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: PlaceDetailsScreen(
-        place: place,
-        reviewSource: source,
-        isGuest: guest,
-        onDirections: () {},
-        onDestinationSelected: (_) {},
-      ),
-    );
+Widget app(
+  FakeReviews source, {
+  String language = 'es',
+  bool guest = false,
+  String? accessToken,
+  ReviewReporter? reporter,
+}) => MaterialApp(
+  locale: Locale(language),
+  localizationsDelegates: AppLocalizations.localizationsDelegates,
+  supportedLocales: AppLocalizations.supportedLocales,
+  home: PlaceDetailsScreen(
+    place: place,
+    reviewSource: source,
+    reviewReporter: reporter,
+    isGuest: guest,
+    accessToken: accessToken,
+    onDirections: () {},
+    onDestinationSelected: (_) {},
+  ),
+);
+
+FakeReviews reportReviews({bool own = false}) => FakeReviews()
+  ..rows.add(
+    PlaceReview(
+      id: '2',
+      author: 'other',
+      rating: 3,
+      comment: 'Reseña de prueba',
+      createdAt: DateTime(2026, 12, 2),
+      isOwn: own,
+    ),
+  );
+
+Future<void> openReport(
+  WidgetTester tester,
+  String label, {
+  String optionsTooltip = 'Opciones de reseña',
+}) async {
+  await tester.scrollUntilVisible(
+    find.text('Reseña de prueba').hitTestable(),
+    100,
+  );
+  await tester.tap(find.byTooltip(optionsTooltip));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label));
+  await tester.pumpAndSettle();
+  expect(find.byType(ReviewReportDialog), findsOneWidget);
+}
 
 void main() {
+  testWidgets('la denuncia requiere una cuenta y una reseña ajena', (
+    tester,
+  ) async {
+    for (final (guest, own, token) in [
+      (true, false, 'token-de-invitado'),
+      (false, true, 'token-de-cuenta'),
+      (false, false, null),
+    ]) {
+      await tester.pumpWidget(
+        app(
+          reportReviews(own: own),
+          guest: guest,
+          accessToken: token,
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Reseña de prueba').hitTestable(),
+        100,
+      );
+      final menuFinder = find.byType(PopupMenuButton<String>);
+      final menu = tester.widget<PopupMenuButton<String>>(menuFinder);
+      final item =
+          menu.itemBuilder(tester.element(menuFinder)).single
+              as PopupMenuItem<String>;
+      expect(item.enabled, !guest && !own && token != null);
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
+  testWidgets('valida el motivo y permite cancelar sin enviar', (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(
+      app(
+        reportReviews(),
+        accessToken: 'token-de-cuenta',
+        reporter: FakeReportRepository((report) async {
+          calls++;
+          return ReviewReportResult.sent;
+        }),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openReport(tester, 'Denunciar reseña');
+
+    final send = find.widgetWithText(FilledButton, 'Enviar denuncia');
+    expect(tester.widget<FilledButton>(send).onPressed, isNull);
+    expect(calls, 0);
+
+    await tester.tap(find.text('Cancelar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(calls, 0);
+  });
+
+  testWidgets('envía una sola vez y espera la confirmación', (tester) async {
+    final response = Completer<ReviewReportResult>();
+    final reports = <ReviewReportDraft>[];
+    await tester.pumpWidget(
+      app(
+        reportReviews(),
+        accessToken: 'token-de-cuenta',
+        reporter: FakeReportRepository((report) {
+          reports.add(report);
+          return response.future;
+        }),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openReport(tester, 'Denunciar reseña');
+
+    await tester.tap(find.byKey(const ValueKey('review-report-reason')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.text('Spam, publicidad o enlaces no relacionados').last,
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Spam, publicidad o enlaces no relacionados'),
+      findsOneWidget,
+    );
+    await tester.enterText(find.byType(TextFormField), '  detalle  ');
+    final send = find.widgetWithText(FilledButton, 'Enviar denuncia');
+    await tester.tap(send);
+    await tester.tap(send);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(reports.single.reviewId, 2);
+    expect(reports.single.reason, ReviewReportReason.spam);
+    expect(reports.single.description, 'detalle');
+    final sending = find.byType(FilledButton).last;
+    expect(tester.widget<FilledButton>(sending).onPressed, isNull);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    expect(find.text('Denuncia enviada. Gracias por ayudarnos'), findsNothing);
+
+    response.complete(ReviewReportResult.sent);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(
+      find.text('Denuncia enviada. Gracias por ayudarnos'),
+      findsOneWidget,
+    );
+  });
+
+  for (final (result, message) in [
+    (ReviewReportResult.duplicate, 'Ya has denunciado esta reseña.'),
+    (
+      ReviewReportResult.forbidden,
+      'Tu sesión actual no permite denunciar esta reseña.',
+    ),
+    (
+      ReviewReportResult.accountBlocked,
+      'Tu cuenta ha sido bloqueada por incumplir las normas de la comunidad. No puedes utilizar las funcionalidades restringidas de WayGo. Si consideras que se trata de un error, contacta con el equipo de administración.',
+    ),
+  ]) {
+    testWidgets('informa del resultado ${result.name} sin mostrar éxito', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        app(
+          reportReviews(),
+          accessToken: 'token-de-cuenta',
+          reporter: FakeReportRepository((_) async => result),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openReport(tester, 'Denunciar reseña');
+      await tester.tap(find.byKey(const ValueKey('review-report-reason')));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.text('Spam, publicidad o enlaces no relacionados').last,
+      );
+      await tester.pumpAndSettle();
+      final send = find.widgetWithText(FilledButton, 'Enviar denuncia');
+      await tester.tap(send);
+      await tester.pumpAndSettle();
+      expect(find.text(message), findsOneWidget);
+      expect(
+        find.text('Denuncia enviada. Gracias por ayudarnos'),
+        findsNothing,
+      );
+      expect(tester.widget<FilledButton>(send).onPressed, isNotNull);
+    });
+  }
+
+  testWidgets('conserva el motivo tras un fallo y permite reintentar', (
+    tester,
+  ) async {
+    final reports = <ReviewReportDraft>[];
+    await tester.pumpWidget(
+      app(
+        reportReviews(),
+        accessToken: 'token-de-cuenta',
+        reporter: FakeReportRepository((report) async {
+          reports.add(report);
+          if (reports.length == 1) throw TimeoutException('offline');
+          if (reports.length == 2) return ReviewReportResult.connectionError;
+          return ReviewReportResult.sent;
+        }),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await openReport(tester, 'Denunciar reseña');
+
+    await tester.tap(find.byKey(const ValueKey('review-report-reason')));
+    await tester.pumpAndSettle();
+    await tester.tap(
+      find.text('Spam, publicidad o enlaces no relacionados').last,
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextFormField), 'detalle');
+    for (var i = 0; i < 2; i++) {
+      await tester.tap(find.text('Enviar denuncia'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'No se pudo conectar. Comprueba tu conexión e inténtalo de nuevo.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Spam, publicidad o enlaces no relacionados'),
+        findsOneWidget,
+      );
+    }
+    await tester.tap(find.text('Enviar denuncia'));
+    await tester.pumpAndSettle();
+    expect(reports, hasLength(3));
+    expect(
+      reports.map((report) => report.description),
+      everyElement('detalle'),
+    );
+    expect(
+      find.text('Denuncia enviada. Gracias por ayudarnos'),
+      findsOneWidget,
+    );
+  });
+
+  for (final (language, report, send, reason, error) in [
+    (
+      'ca',
+      'Denunciar ressenya',
+      'Enviar denúncia',
+      'Correu brossa, publicitat o enllaços no relacionats',
+      'El servidor no ha pogut processar la denúncia. Torna-ho a provar més tard.',
+    ),
+    (
+      'en',
+      'Report review',
+      'Submit report',
+      'Spam, advertising, or unrelated links',
+      'The server could not process the report. Try again later.',
+    ),
+  ]) {
+    testWidgets('localiza el error del servidor en $language', (tester) async {
+      await tester.pumpWidget(
+        app(
+          reportReviews(),
+          accessToken: 'token-de-cuenta',
+          language: language,
+          reporter: FakeReportRepository(
+            (_) async => ReviewReportResult.serverError,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await openReport(
+        tester,
+        report,
+        optionsTooltip: language == 'ca'
+            ? 'Opcions de la ressenya'
+            : 'Review options',
+      );
+
+      await tester.tap(find.byKey(const ValueKey('review-report-reason')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(reason).last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(send));
+      await tester.pumpAndSettle();
+      expect(find.text(error), findsOneWidget);
+      expect(find.text('Report sent. Thanks for helping us'), findsNothing);
+    });
+  }
+
   testWidgets('las reacciones propias y de invitados no son interactivas', (
     tester,
   ) async {

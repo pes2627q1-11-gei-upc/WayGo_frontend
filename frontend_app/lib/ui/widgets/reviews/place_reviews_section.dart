@@ -25,6 +25,7 @@ class PlaceReviewsSection extends StatelessWidget {
     this.onDelete,
     this.onReaction,
     this.reacting = const {},
+    this.onReport,
   });
 
   final List<PlaceReview> reviews;
@@ -33,6 +34,7 @@ class PlaceReviewsSection extends StatelessWidget {
   final ValueChanged<PlaceReview>? onDelete;
   final void Function(PlaceReview, ReviewReaction)? onReaction;
   final Set<String> reacting;
+  final ValueChanged<PlaceReview>? onReport;
 
   @override
   Widget build(BuildContext context) => Column(
@@ -67,6 +69,9 @@ class PlaceReviewsSection extends StatelessWidget {
             onEdit: onEdit,
             onDelete: onDelete,
             onReaction: reacting.contains(review.id) ? null : onReaction,
+            onReport: review.isOwn || onReport == null
+                ? null
+                : () => onReport!(review),
           ),
     ],
   );
@@ -78,9 +83,11 @@ class _ReviewCard extends StatelessWidget {
     this.onEdit,
     this.onDelete,
     this.onReaction,
+    this.onReport,
   });
 
   final PlaceReview review;
+  final VoidCallback? onReport;
   final ValueChanged<PlaceReview>? onEdit;
   final ValueChanged<PlaceReview>? onDelete;
   final void Function(PlaceReview, ReviewReaction)? onReaction;
@@ -169,10 +176,12 @@ class _ReviewCard extends StatelessWidget {
                             ? null
                             : () => onDelete!(review),
                       ),
+                      _reportAction(context),
                     ]
                   : [
                       _reactionAction(context, ReviewReaction.like),
                       _reactionAction(context, ReviewReaction.dislike),
+                      _reportAction(context),
                     ],
             ),
           ],
@@ -219,6 +228,30 @@ class _ReviewCard extends StatelessWidget {
       ),
     );
   }
+
+  Widget _reportAction(BuildContext context) => PopupMenuButton<String>(
+    tooltip: context.l10n.reviewOptions,
+    padding: EdgeInsets.zero,
+    constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+    icon: const Icon(Icons.more_vert, size: 20, color: _forest),
+    color: Colors.white,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    elevation: 4,
+    onSelected: (_) => onReport?.call(),
+    itemBuilder: (context) => [
+      PopupMenuItem<String>(
+        value: 'report',
+        enabled: onReport != null,
+        child: Row(
+          children: [
+            const Icon(Icons.flag_outlined, size: 18, color: _forest),
+            const SizedBox(width: 10),
+            Text(context.l10n.reportReview),
+          ],
+        ),
+      ),
+    ],
+  );
 
   Widget _action(String path, String label, {VoidCallback? onPressed}) =>
       IconButton(

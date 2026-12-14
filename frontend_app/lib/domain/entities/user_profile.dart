@@ -10,6 +10,7 @@ class UserProfile {
     required this.username,
     required this.language,
     required this.languageDisplay,
+    this.isBlocked = false,
     this.level,
   });
 
@@ -18,5 +19,6 @@ class UserProfile {
   final String username;
   final String language;
   final String languageDisplay;
+  final bool isBlocked;
   final ProfileLevel? level;
 }

@@ -1,20 +1,28 @@
 import 'dart:convert';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+
 import '../../domain/models/availability_alert.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
+
 import '../../domain/models/auth_session.dart';
+import 'account_blocked_response.dart';
 
 class SessionRejected implements Exception {}
 
 class SessionStore extends ChangeNotifier {
-  SessionStore({FlutterSecureStorage? storage, http.Client? client,
-    Future<void> Function()? unregisterNotifications})
-      : _storage = storage ?? const FlutterSecureStorage(),
-        _client = client ?? http.Client(),
-        _unregisterNotifications = unregisterNotifications ?? _unregisterFirebase;
+  SessionStore({
+    FlutterSecureStorage? storage,
+    http.Client? client,
+    Future<void> Function()? unregisterNotifications,
+  }) : _storage = storage ?? const FlutterSecureStorage(),
+       _client = client ?? http.Client(),
+       _unregisterNotifications =
+           unregisterNotifications ?? _unregisterFirebase;
   static final instance = SessionStore();
   final FlutterSecureStorage _storage;
   final http.Client _client;
@@ -24,20 +32,29 @@ class SessionStore extends ChangeNotifier {
 
   static Future<void> _unregisterFirebase() async {
     if (Firebase.apps.isNotEmpty) {
-      await FirebaseMessaging.instance.unregister().timeout(const Duration(seconds: 15));
+      await FirebaseMessaging.instance.unregister().timeout(
+        const Duration(seconds: 15),
+      );
     }
   }
 
-  Future<void> rememberInstallation(String fid) => _storage.write(key: _fidKey, value: fid);
+  Future<void> rememberInstallation(String fid) =>
+      _storage.write(key: _fidKey, value: fid);
 
   Future<void> _removeInstallation(Uri baseUrl, String? token) async {
     try {
       final fid = await _storage.read(key: _fidKey);
       if (fid != null && token?.isNotEmpty == true) {
-        final response = await _client.delete(baseUrl.resolve('/api/auth/fcm-installation/'),
-          headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer $token'},
-          body: jsonEncode({'fid': fid}),
-        ).timeout(const Duration(seconds: 15));
+        final response = await _client
+            .delete(
+              baseUrl.resolve('/api/auth/fcm-installation/'),
+              headers: {
+                'Content-Type': 'application/json',
+                'Authorization': 'Bearer $token',
+              },
+              body: jsonEncode({'fid': fid}),
+            )
+            .timeout(const Duration(seconds: 15));
         if (response.statusCode == 204) await _storage.delete(key: _fidKey);
       }
     } catch (error) {
@@ -45,11 +62,17 @@ class SessionStore extends ChangeNotifier {
     } finally {
       // También corta la recepción si no hay red o la instalación es anterior
       // a la persistencia del FID. No impide cerrar la sesión local.
-      try { await _unregisterNotifications(); }
-      catch (error) { debugPrint('No se pudo desregistrar Firebase: $error'); }
+      try {
+        await _unregisterNotifications();
+      } catch (error) {
+        debugPrint('No se pudo desregistrar Firebase: $error');
+      }
     }
   }
+
   AuthSession? session;
+  String? accountBlockedMessage;
+  bool get isBlocked => session?.isBlocked ?? false;
   int _generation = 0;
   Future<void> _writes = Future.value();
   Future<String>? _refreshing;
@@ -59,9 +82,11 @@ class SessionStore extends ChangeNotifier {
   Map<String, dynamic>? _rotatedDuringLogout;
 
   Future<void> _write(String? value) {
-    final next = _writes.then((_) => value == null
-        ? _storage.delete(key: _key)
-        : _storage.write(key: _key, value: value));
+    final next = _writes.then(
+      (_) => value == null
+          ? _storage.delete(key: _key)
+          : _storage.write(key: _key, value: value),
+    );
     _writes = next.catchError((Object _) {});
     return next;
   }
@@ -74,7 +99,25 @@ class SessionStore extends ChangeNotifier {
     AvailabilityAlertEvents.instance.clear();
     _ended = false;
     session = value;
+    accountBlockedMessage = null;
     await _write(jsonEncode(value.toJson()));
+    notifyListeners();
+  }
+
+  Future<void> updateBlocked(bool value, {String? message}) async {
+    final current = session;
+    if (current == null || current.isBlocked == value) {
+      if (value && message?.trim().isNotEmpty == true) {
+        accountBlockedMessage = message!.trim();
+      }
+      return;
+    }
+    session = current.copyWith(isBlocked: value);
+    accountBlockedMessage = value && message?.trim().isNotEmpty == true
+        ? message!.trim()
+        : null;
+    await _write(jsonEncode(session!.toJson()));
+    notifyListeners();
   }
 
   Future<void> clear({bool rejected = false}) async {
@@ -82,6 +125,7 @@ class SessionStore extends ChangeNotifier {
     _ended = true;
     AvailabilityAlertEvents.instance.clear();
     session = null;
+    accountBlockedMessage = null;
     _refreshing = null;
     await _write(null);
     if (rejected) notifyListeners();
@@ -89,12 +133,14 @@ class SessionStore extends ChangeNotifier {
 
   static bool expired(String token) {
     try {
-      final payload = jsonDecode(utf8.decode(base64Url.decode(
-        base64Url.normalize(token.split('.')[1]),
-      ))) as Map<String, dynamic>;
+      final payload = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(token.split('.')[1]))),
+      ) as Map<String, dynamic>;
       return (payload['exp'] as num) * 1000 <=
           DateTime.now().millisecondsSinceEpoch + 10000;
-    } catch (_) { return true; }
+    } catch (_) {
+      return true;
+    }
   }
 
   Future<AuthSession?> restore(Uri baseUrl) async {
@@ -113,6 +159,7 @@ class SessionStore extends ChangeNotifier {
     }
     try {
       await access(baseUrl);
+      notifyListeners();
       return session;
     } on SessionRejected {
       return null;
@@ -131,21 +178,25 @@ class SessionStore extends ChangeNotifier {
     if (pending != null) return pending;
     final future = _refresh(baseUrl, current, _generation);
     _refreshing = future;
-    try { return await future; }
-    finally {
+    try {
+      return await future;
+    } finally {
       if (identical(_refreshing, future)) _refreshing = null;
     }
   }
 
   Future<String> _refresh(Uri baseUrl, AuthSession old, int generation) async {
-    final response = await _client.post(
-      baseUrl.resolve('/api/auth/token/refresh/'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'refresh': old.refresh}),
-    ).timeout(const Duration(seconds: 15));
+    final response = await _client
+        .post(
+          baseUrl.resolve('/api/auth/token/refresh/'),
+          headers: {'Content-Type': 'application/json'},
+          body: jsonEncode({'refresh': old.refresh}),
+        )
+        .timeout(const Duration(seconds: 15));
     if (generation != _generation) {
       if (_loggingOut && response.statusCode == 200) {
-        _rotatedDuringLogout = jsonDecode(response.body) as Map<String, dynamic>;
+        _rotatedDuringLogout =
+            jsonDecode(response.body) as Map<String, dynamic>;
       }
       throw SessionRejected();
     }
@@ -159,9 +210,9 @@ class SessionStore extends ChangeNotifier {
     final data = jsonDecode(response.body) as Map<String, dynamic>;
     final token = data['access'] as String;
     if (token.isEmpty) throw const FormatException('Token vacío');
-    session = AuthSession(
-      access: token, refresh: data['refresh'] as String? ?? old.refresh,
-      userId: old.userId, isGuest: old.isGuest, loginMethod: old.loginMethod,
+    session = old.copyWith(
+      access: token,
+      refresh: data['refresh'] as String? ?? old.refresh,
     );
     await _write(jsonEncode(session!.toJson()));
     if (generation != _generation) throw SessionRejected();
@@ -169,25 +220,57 @@ class SessionStore extends ChangeNotifier {
   }
 
   /// Uses the latest pair even when a screen still holds an older token.
-  Future<http.Response> authorized(Uri baseUrl, String fallback,
-      Future<http.Response> Function(String) send) async {
-    if (session == null) {
+  Future<http.Response> authorized(
+    Uri baseUrl,
+    String fallback,
+    Future<http.Response> Function(String) send, {
+    bool write = false,
+  }) async {
+    final current = session;
+    if (write && current?.isBlocked == true) {
+      return http.Response(
+        jsonEncode({
+          'code': 'ACCOUNT_BLOCKED',
+          'detail': accountBlockedMessage ?? 'Your account has been blocked.',
+        }),
+        403,
+        headers: const {'content-type': 'application/json'},
+      );
+    }
+    if (current == null) {
       if (_ended) throw SessionRejected();
-      return send(fallback);
+      final response = await send(fallback);
+      await _observeBlockedResponse(response);
+      return response;
     }
     final generation = _generation;
     final token = await access(baseUrl);
-    final response = await send(token).timeout(const Duration(seconds: 15));
-    if (response.statusCode != 401 || generation != _generation) return response;
+    var response = await send(token).timeout(const Duration(seconds: 15));
+    await _observeBlockedResponse(response);
+    if (response.statusCode != 401 || generation != _generation) {
+      return response;
+    }
     try {
       final data = jsonDecode(response.body) as Map<String, dynamic>;
       if (data['code'] != 'token_not_valid') return response;
-    } catch (_) { return response; }
+    } catch (_) {
+      return response;
+    }
     final latest = session;
     if (latest == null) throw SessionRejected();
     final renewed = latest.access != token
-        ? latest.access : await access(baseUrl, force: true);
-    return send(renewed).timeout(const Duration(seconds: 15));
+        ? latest.access
+        : await access(baseUrl, force: true);
+    response = await send(renewed).timeout(const Duration(seconds: 15));
+    await _observeBlockedResponse(response);
+    return response;
+  }
+
+  Future<void> _observeBlockedResponse(http.Response response) async {
+    final blocked = accountBlockedFromResponse(response);
+    if (blocked != null) {
+      await updateBlocked(true, message: blocked.message);
+    }
   }
 
   /// Fence refresh first, then revoke the latest pair (including any rotation
@@ -201,36 +284,51 @@ class SessionStore extends ChangeNotifier {
     _ended = true;
     AvailabilityAlertEvents.instance.clear();
     session = null;
+    accountBlockedMessage = null;
     _refreshing = null;
     await _write(null);
     if (pending != null) {
-      try { await pending; } catch (_) {}
+      try {
+        await pending;
+      } catch (_) {}
     }
-    var revokeAccess = _rotatedDuringLogout?['access'] as String? ?? old?.access ?? accessToken;
-    var revokeRefresh = _rotatedDuringLogout?['refresh'] as String? ?? old?.refresh ?? refresh;
+    var revokeAccess =
+        _rotatedDuringLogout?['access'] as String? ??
+        old?.access ??
+        accessToken;
+    var revokeRefresh =
+        _rotatedDuringLogout?['refresh'] as String? ?? old?.refresh ?? refresh;
     _loggingOut = false;
     _rotatedDuringLogout = null;
     if (revokeAccess != null && expired(revokeAccess)) {
       try {
-        final renewed = await _client.post(baseUrl.resolve('/api/auth/token/refresh/'),
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({'refresh': revokeRefresh}),
-        ).timeout(const Duration(seconds: 15));
+        final renewed = await _client
+            .post(
+              baseUrl.resolve('/api/auth/token/refresh/'),
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({'refresh': revokeRefresh}),
+            )
+            .timeout(const Duration(seconds: 15));
         if (renewed.statusCode == 200) {
           final data = jsonDecode(renewed.body) as Map<String, dynamic>;
           revokeAccess = data['access'] as String;
           revokeRefresh = data['refresh'] as String? ?? revokeRefresh;
         }
-      } catch (_) { /* Still attempt the existing invalidation endpoint. */ }
+      } catch (_) {
+        /* Still attempt the existing invalidation endpoint. */
+      }
     }
     await _removeInstallation(baseUrl, revokeAccess);
-    await _client.post(baseUrl.resolve('/api/auth/logout/'),
-      headers: {
-        'Content-Type': 'application/json',
-        if (revokeAccess?.isNotEmpty == true)
-          'Authorization': 'Bearer $revokeAccess',
-      },
-      body: jsonEncode({'refresh': revokeRefresh}),
-    ).timeout(const Duration(seconds: 15));
+    await _client
+        .post(
+          baseUrl.resolve('/api/auth/logout/'),
+          headers: {
+            'Content-Type': 'application/json',
+            if (revokeAccess?.isNotEmpty == true)
+              'Authorization': 'Bearer $revokeAccess',
+          },
+          body: jsonEncode({'refresh': revokeRefresh}),
+        )
+        .timeout(const Duration(seconds: 15));
   }
 }

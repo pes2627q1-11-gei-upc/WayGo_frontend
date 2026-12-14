@@ -48,7 +48,7 @@ class ApiFavoritesImpl implements Favorites {
               });
             if (point != null) request.body = jsonEncode({'point': point});
             return http.Response.fromStream(await _client.send(request));
-          })
+          }, write: method != 'GET')
           .timeout(const Duration(seconds: 20));
       if (response.statusCode == 401) throw SessionRejected();
       if (response.statusCode == 403) {
@@ -139,10 +139,7 @@ class ApiFavoritesImpl implements Favorites {
       }
       try {
         // El listado no incluye coordenadas. Reutilizamos el detalle real del mapa.
-        final place = await points.getById(
-          value['point_id'] as String,
-          kind,
-        );
+        final place = await points.getById(value['point_id'] as String, kind);
         if (place == null) {
           throw const FavoritesException(
             'Uno de los puntos guardados ya no está disponible. Actualiza la lista.',

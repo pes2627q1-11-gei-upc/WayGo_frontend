@@ -1,14 +1,18 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
 
 import '../../domain/adapters/place_reviews.dart';
+import '../../domain/adapters/review_reporter.dart';
+import '../../domain/adapters/account_blocked.dart';
 import '../../domain/models/place_review.dart';
 import '../../domain/models/review_draft.dart';
 import '../../domain/models/review_reaction.dart';
+import '../../domain/models/review_report.dart';
 import 'session_store.dart';
 
-class ApiPlaceReviewsImpl implements PlaceReviews {
+class ApiPlaceReviewsImpl implements PlaceReviews, ReviewReporter {
   ApiPlaceReviewsImpl({
     required this.baseUrl,
     this.accessToken,
@@ -53,7 +57,7 @@ class ApiPlaceReviewsImpl implements PlaceReviews {
     if (authenticated) {
       if (accessToken?.isNotEmpty != true) throw SessionRejected();
       return _session
-          .authorized(baseUrl, accessToken!, send)
+          .authorized(baseUrl, accessToken!, send, write: method != 'GET')
           .timeout(const Duration(seconds: 20));
     }
     return send(null).timeout(const Duration(seconds: 20));
@@ -73,6 +77,9 @@ class ApiPlaceReviewsImpl implements PlaceReviews {
     final value = _json(response);
     if (value is! Map || value['username'] is! String) {
       throw const FormatException();
+    }
+    if (value['is_blocked'] is bool) {
+      await _session.updateBlocked(value['is_blocked'] as bool);
     }
     return value['username'] as String;
   }
@@ -192,6 +199,51 @@ class ApiPlaceReviewsImpl implements PlaceReviews {
       authenticated: true,
     );
     if (response.statusCode != 204) throw StateError('Review not deleted');
+  }
+
+  @override
+  Future<ReviewReportResult> create(ReviewReportDraft report) async {
+    if (accessToken?.isNotEmpty != true) {
+      return ReviewReportResult.unauthenticated;
+    }
+    try {
+      final response = await _request(
+        'POST',
+        baseUrl.resolve('/api/v1/reviews/reports/'),
+        authenticated: true,
+        body: {
+          'review': report.reviewId,
+          'reason': report.reason.apiCode,
+          'description': report.description ?? '',
+        },
+      );
+      if (response.statusCode == 201) return ReviewReportResult.sent;
+      if (response.statusCode == 400) return ReviewReportResult.validationError;
+      if (response.statusCode == 401) return ReviewReportResult.unauthenticated;
+      if (response.statusCode == 403) {
+        final value = _json(response);
+        return value is Map && value['code'] == 'ACCOUNT_BLOCKED'
+            ? ReviewReportResult.accountBlocked
+            : ReviewReportResult.forbidden;
+      }
+      if (response.statusCode == 409) {
+        final value = _json(response);
+        return value is Map && value['code'] == 'DUPLICATE_REPORT'
+            ? ReviewReportResult.duplicate
+            : ReviewReportResult.serverError;
+      }
+      return ReviewReportResult.serverError;
+    } on AccountBlockedException {
+      return ReviewReportResult.accountBlocked;
+    } on SessionRejected {
+      return ReviewReportResult.unauthenticated;
+    } on TimeoutException {
+      return ReviewReportResult.connectionError;
+    } on http.ClientException {
+      return ReviewReportResult.connectionError;
+    } catch (_) {
+      return ReviewReportResult.connectionError;
+    }
   }
 
   @override

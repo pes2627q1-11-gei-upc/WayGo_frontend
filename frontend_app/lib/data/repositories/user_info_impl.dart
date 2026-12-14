@@ -1,4 +1,5 @@
 import 'dart:convert';
+
 import 'session_store.dart';
 
 import 'package:http/http.dart' as http;
@@ -7,19 +8,26 @@ import '../../domain/adapters/user_info_adp.dart';
 import '../../domain/entities/user_profile.dart';
 
 class UserInfoImpl implements UserInfoAdp {
-  const UserInfoImpl({required this.baseUrl});
+  const UserInfoImpl({required this.baseUrl, this.client, this.sessionStore});
 
   final Uri baseUrl;
+  final http.Client? client;
+  final SessionStore? sessionStore;
+  SessionStore get _session => sessionStore ?? SessionStore.instance;
 
   @override
   Future<UserProfile> getProfile(String accessToken) async {
-    final response = await SessionStore.instance.authorized(baseUrl, accessToken, (token) => http.get(
-      baseUrl.resolve("/api/auth/profile/"),
-      headers: {
-        'Accept': 'application/json',
-        "Authorization": 'Bearer $token',
-      },
-    ));
+    final response = await _session.authorized(
+      baseUrl,
+      accessToken,
+      (token) => (client?.get ?? http.get)(
+        baseUrl.resolve("/api/auth/profile/"),
+        headers: {
+          'Accept': 'application/json',
+          "Authorization": 'Bearer $token',
+        },
+      ),
+    );
 
     if (response.statusCode != 200) {
       throw Exception(
@@ -27,7 +35,9 @@ class UserInfoImpl implements UserInfoAdp {
       );
     }
 
-    return _decodeProfile(response.body);
+    final profile = _decodeProfile(response.body);
+    await _session.updateBlocked(profile.isBlocked);
+    return profile;
   }
 
   @override
@@ -45,15 +55,20 @@ class UserInfoImpl implements UserInfoAdp {
       throw ArgumentError('Debes indicar al menos un campo para actualizar.');
     }
 
-    final response = await SessionStore.instance.authorized(baseUrl, accessToken, (token) => http.patch(
-      baseUrl.resolve("/api/auth/profile/"),
-      headers: {
-        'Accept': 'application/json',
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      },
-      body: jsonEncode(data),
-    ));
+    final response = await _session.authorized(
+      baseUrl,
+      accessToken,
+      (token) => (client?.patch ?? http.patch)(
+        baseUrl.resolve("/api/auth/profile/"),
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $token',
+        },
+        body: jsonEncode(data),
+      ),
+      write: true,
+    );
 
     if (response.statusCode != 200) {
       throw Exception(
@@ -61,7 +76,9 @@ class UserInfoImpl implements UserInfoAdp {
       );
     }
 
-    return _decodeProfile(response.body);
+    final profile = _decodeProfile(response.body);
+    await _session.updateBlocked(profile.isBlocked);
+    return profile;
   }
 
   UserProfile _decodeProfile(String body) {
@@ -75,13 +92,15 @@ class UserInfoImpl implements UserInfoAdp {
     final username = decoded['username'];
     final language = decoded['language'];
     final languageDisplay = decoded['language_display'];
+    final isBlocked = decoded['is_blocked'];
     final gamification = decoded['gamification'];
 
     if (email is! String ||
         name is! String ||
         username is! String ||
         language is! String ||
-        languageDisplay is! String) {
+        languageDisplay is! String ||
+        (isBlocked != null && isBlocked is! bool)) {
       throw const FormatException(
         "La respuesta del perfil no es la manera esperada.",
       );
@@ -93,6 +112,7 @@ class UserInfoImpl implements UserInfoAdp {
       username: username,
       language: language,
       languageDisplay: languageDisplay,
+      isBlocked: isBlocked as bool? ?? _session.isBlocked,
       level: gamification is Map<String, dynamic>
           ? ProfileLevel.values.asNameMap()[gamification['level']]
           : null,

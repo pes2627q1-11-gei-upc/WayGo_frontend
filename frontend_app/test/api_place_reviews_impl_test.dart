@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -8,6 +9,8 @@ import 'package:waygo/data/repositories/session_store.dart';
 import 'package:waygo/domain/models/map_place.dart';
 import 'package:waygo/domain/models/review_draft.dart';
 import 'package:waygo/domain/models/review_reaction.dart';
+import 'package:waygo/domain/models/review_report.dart';
+import 'package:waygo/domain/models/auth_session.dart';
 
 Map<String, dynamic> review(int id, String username, int rating) => {
   'id': id,
@@ -21,7 +24,22 @@ Map<String, dynamic> review(int id, String username, int rating) => {
   'my_reaction': username == 'other' ? 'like' : null,
 };
 
+String validJwt() {
+  final payload = base64Url
+      .encode(
+        utf8.encode(
+          jsonEncode({
+            'exp': DateTime.now().millisecondsSinceEpoch ~/ 1000 + 3600,
+          }),
+        ),
+      )
+      .replaceAll('=', '');
+  return 'header.$payload.signature';
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  setUp(() => FlutterSecureStorage.setMockInitialValues({}));
   final base = Uri.parse('http://localhost:8080');
   const draft = ReviewDraft(
     placeId: 'bicing_2',
@@ -160,6 +178,111 @@ void main() {
       throwsA(isA<SessionRejected>()),
     );
     expect(calls, 1);
+  });
+
+  test(
+    'envía los cinco códigos de motivo y descripción de hasta 1000 caracteres',
+    () async {
+      final longDescription = List.filled(1000, 'x').join();
+      for (final (index, reason) in ReviewReportReason.values.indexed) {
+        final token = validJwt();
+        final session = SessionStore(
+          client: MockClient(
+            (_) async => throw StateError('unexpired token must not refresh'),
+          ),
+        );
+        await session.save(
+          AuthSession(
+            access: token,
+            refresh: 'refresh-token',
+            userId: 7,
+            isGuest: false,
+            loginMethod: 'password',
+          ),
+        );
+        final description = index == 0 ? null : longDescription;
+        final api = ApiPlaceReviewsImpl(
+          baseUrl: base,
+          accessToken: token,
+          sessionStore: session,
+          client: MockClient((request) async {
+            expect(request.method, 'POST');
+            expect(request.url.path, '/api/v1/reviews/reports/');
+            expect(request.headers['Authorization'], 'Bearer $token');
+            expect(jsonDecode(request.body), {
+              'review': 123,
+              'reason': reason.apiCode,
+              'description': description ?? '',
+            });
+            return http.Response('', 201);
+          }),
+        );
+        expect(
+          await api.create(
+            ReviewReportDraft(
+              reviewId: 123,
+              reason: reason,
+              description: description,
+            ),
+          ),
+          ReviewReportResult.sent,
+        );
+        expect(session.isBlocked, isFalse);
+      }
+    },
+  );
+
+  test('interpreta los códigos HTTP del contrato de denuncia', () async {
+    final token = validJwt();
+    final session = SessionStore(
+      client: MockClient(
+        (_) async => throw StateError('unexpired token must not refresh'),
+      ),
+    );
+    await session.save(
+      AuthSession(
+        access: token,
+        refresh: 'refresh-token',
+        userId: 7,
+        isGuest: false,
+        loginMethod: 'password',
+      ),
+    );
+    var calls = 0;
+    final api = ApiPlaceReviewsImpl(
+      baseUrl: base,
+      accessToken: token,
+      sessionStore: session,
+      client: MockClient((request) async {
+        calls++;
+        expect(request.url.path, '/api/v1/reviews/reports/');
+        return switch (calls) {
+          1 => http.Response('{"review":["invalid"]}', 400),
+          2 => http.Response('{"detail":"invalid token"}', 401),
+          3 => http.Response('{"code":"PERMISSION_DENIED"}', 403),
+          4 => http.Response('{"code":"DUPLICATE_REPORT"}', 409),
+          5 => http.Response(
+            '{"code":"ACCOUNT_BLOCKED","detail":"blocked"}',
+            403,
+          ),
+          _ => http.Response('', 201),
+        };
+      }),
+    );
+    final report = ReviewReportDraft(
+      reviewId: 123,
+      reason: ReviewReportReason.other,
+    );
+    expect(await api.create(report), ReviewReportResult.validationError);
+    expect(await api.create(report), ReviewReportResult.unauthenticated);
+    expect(await api.create(report), ReviewReportResult.forbidden);
+    expect(await api.create(report), ReviewReportResult.duplicate);
+    expect(await api.create(report), ReviewReportResult.accountBlocked);
+    expect(session.isBlocked, isTrue);
+    expect(session.session?.access, token);
+    expect(session.session?.refresh, 'refresh-token');
+    expect(await api.create(report), ReviewReportResult.accountBlocked);
+    expect(calls, 5);
   });
 
   test('rechaza errores y respuestas que no corresponden al punto', () async {
