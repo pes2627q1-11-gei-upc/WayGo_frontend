@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:waygo/domain/models/map_place.dart';
+import 'package:waygo/domain/models/availability_alert.dart';
 import 'package:waygo/ui/screens/availability_notifications_screen.dart';
 import 'package:waygo/ui/screens/place_details_screen.dart';
 
@@ -110,7 +111,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(calls, 2);
     expect(find.textContaining('Esperando bicicletas'), findsOneWidget);
-    await tester.tap(find.text('Ver estación ›'));
+    await tester.tap(find.text('Ver detalles ›'));
     expect(selected, same(place));
   });
   testWidgets('vacío y pendiente son distintos', (tester) async {
@@ -123,5 +124,23 @@ void main() {
       key: const ValueKey('pending'), onViewStation: (_) {})));
     await tester.pumpAndSettle();
     expect(find.textContaining('estará disponible próximamente'), findsOneWidget);
+  });
+  testWidgets('botón cómo llegar e información de aviso recibido', (tester) async {
+    PendingAvailabilityAlert? directionsAlert;
+    final alertDelivered = const AvailabilityAlert.pending(
+      PendingAvailabilityAlert(id: 10, pointId: 'st_1', pointName: 'Estación Recibida', kind: 'bike', delivered: true),
+      status: AvailabilityAlertStatus.available,
+    );
+    await tester.pumpWidget(MaterialApp(home: NotificationsScreen(
+      loadAlerts: () async => [alertDelivered],
+      onViewStation: (_) {},
+      onDirectionsReference: (ref) async { directionsAlert = ref; },
+    )));
+    await tester.pumpAndSettle();
+    expect(find.text('Estación Recibida'), findsOneWidget);
+    expect(find.text('Recibido'), findsOneWidget);
+    await tester.tap(find.text('Cómo llegar'));
+    await tester.pumpAndSettle();
+    expect(directionsAlert?.id, 10);
   });
 }
