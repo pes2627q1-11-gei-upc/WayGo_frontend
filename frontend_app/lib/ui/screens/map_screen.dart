@@ -332,6 +332,7 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
       _weatherBloc = _weatherSession!.controllerFor(
         baseUrl: _effectiveBaseUrl,
         accessToken: widget.accessToken,
+        isGuest: widget.isGuest,
       );
       _weatherBannerVisible = _weatherSession!.weatherAlertAcknowledged;
     } else {
@@ -361,6 +362,15 @@ class _MapScreenState extends State<MapScreen> with RouteAware {
   void didPopNext() {
     // También se ejecuta si Perfil se ha reemplazado por Vehículos.
     _loadActiveVehicle();
+    if (!widget.isGuest &&
+        widget.baseUrl != null &&
+        SessionStore.instance.isBlocked) {
+      unawaited(SessionStore.instance.refreshBlockedStatus(_effectiveBaseUrl));
+    }
+    final session = _weatherSession;
+    if (session != null && session.needsReload && _currentLocation != null) {
+      unawaited(session.loadAtStartup(_currentLocation!));
+    }
     _maybeShowWeatherAlert();
   }
 

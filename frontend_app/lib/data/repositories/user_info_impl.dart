@@ -44,12 +44,16 @@ class UserInfoImpl implements UserInfoAdp {
   Future<UserProfile> updateProfile(
     String accessToken,
     String? name,
-    String? username,
-  ) async {
+    String? username, {
+    String? language,
+  }) async {
     final data = <String, dynamic>{};
 
     if (name != null) data['name'] = name;
     if (username != null) data['username'] = username;
+    if (language != null && language.trim().isNotEmpty) {
+      data['language'] = language.trim();
+    }
 
     if (data.isEmpty) {
       throw ArgumentError('Debes indicar al menos un campo para actualizar.');

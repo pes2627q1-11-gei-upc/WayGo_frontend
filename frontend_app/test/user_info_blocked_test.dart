@@ -107,4 +107,47 @@ void main() {
     expect(session.session?.access, token);
     expect(session.session?.refresh, 'refresh-token');
   });
+
+  test('updateProfile envía el idioma en PATCH /api/auth/profile/', () async {
+    final token = validJwt();
+    final session = SessionStore(
+      client: MockClient(
+        (_) async => throw StateError('token should be valid'),
+      ),
+    );
+    await session.save(
+      AuthSession(
+        access: token,
+        refresh: 'refresh-token',
+        userId: 7,
+        isGuest: false,
+        loginMethod: 'password',
+      ),
+    );
+    final api = UserInfoImpl(
+      baseUrl: baseUrl,
+      sessionStore: session,
+      client: MockClient((request) async {
+        expect(request.method, 'PATCH');
+        expect(request.url.path, '/api/auth/profile/');
+        expect(request.headers['Authorization'], 'Bearer $token');
+        expect(jsonDecode(request.body), {'language': 'en'});
+        return http.Response(
+          jsonEncode({
+            'email': 'user@waygo.test',
+            'name': 'User',
+            'username': 'waygo-user',
+            'language': 'en',
+            'language_display': 'English',
+            'is_blocked': false,
+          }),
+          200,
+        );
+      }),
+    );
+
+    final updated = await api.updateProfile(token, null, null, language: 'en');
+    expect(updated.language, 'en');
+    expect(updated.languageDisplay, 'English');
+  });
 }

@@ -5,6 +5,7 @@ import 'package:latlong2/latlong.dart';
 
 import '../../domain/adapters/bike_weather.dart';
 import '../../domain/models/bike_suitability.dart';
+import '../../ui/controllers/app_language.dart';
 import 'session_store.dart';
 
 class ApiBikeWeatherImpl implements BikeWeather {
@@ -55,6 +56,7 @@ class ApiBikeWeatherImpl implements BikeWeather {
             url,
             headers: {
               'Accept': 'application/json',
+              'Accept-Language': AppLanguage.instance.value.languageCode,
               'Authorization': 'Bearer $token',
             },
           ),
