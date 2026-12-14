@@ -1,3 +1,5 @@
+import 'package:intl/intl.dart';
+
 import 'app_localizations.dart';
 
 extension PlaceLocalizations on AppLocalizations {
@@ -17,6 +19,12 @@ extension PlaceLocalizations on AppLocalizations {
     'Potencia' => power,
     'Horario' => hours,
     'Precio' => price,
+    'Precio por kWh' => pricePerKwh,
+    'Precio por minuto' => pricePerMinute,
+    'Coste de conexión' => connectionFee,
+    'Aparcamiento por hora' => parkingPricePerHour,
+    'Tiempo de cortesía' => parkingGracePeriod,
+    'Recarga gratuita' => freeCharging,
     'Bicicletas mecánicas' => mechanicalBikes,
     'Bicicletas eléctricas' => electricBikes,
     'Anclajes disponibles' => availableDocks,
@@ -39,6 +47,15 @@ extension PlaceLocalizations on AppLocalizations {
   };
 
   String _placeQuantity(String text) {
+    final money = _money.firstMatch(text);
+    if (money != null) {
+      final format = NumberFormat.simpleCurrency(
+        locale: localeName,
+        name: money[2],
+        decimalDigits: 4,
+      )..minimumFractionDigits = 2;
+      return format.format(double.parse(money[1]!));
+    }
     final price = _price.firstMatch(text);
     if (price != null) return unknownPriceUnit(price[1]!);
 
@@ -79,3 +96,4 @@ final _quantity = RegExp(
 final _freeSpaces = RegExp(r'^(\d+) de (\d+) libres$');
 final _chargerNumber = RegExp(r'^Cargador (\d+)$');
 final _price = RegExp(r'^(\d+(?:[.,]\d+)?) \(unidad no indicada\)$');
+final _money = RegExp(r'^(\d+(?:\.\d+)?) ([A-Z]{3})$');

@@ -92,6 +92,21 @@
   "silverLevel": "Nivel: Plata",
   "goldLevel": "Nivel: Oro",
   "platinumLevel": "Nivel: Platino",
+  "profilePointsTitle": "Cómo se calculan tus puntos",
+  "profilePointsTotal": "{points, plural, one{1 punto} other{{points} puntos}}",
+  "@profilePointsTotal": {
+    "placeholders": {
+      "points": { "type": "int" }
+    }
+  },
+  "profilePointsToNext": "{points, plural, one{Falta 1 punto para el siguiente rango} other{Faltan {points} puntos para el siguiente rango}}",
+  "@profilePointsToNext": {
+    "placeholders": {
+      "points": { "type": "int" }
+    }
+  },
+  "profileMaxRank": "Rango máximo",
+  "profilePointsHelp": "+10 puntos por cada reseña que publicas.\n\n+5 puntos por cada Me gusta que reciben tus reseñas.\n\n−2 puntos por cada No me gusta que reciben tus reseñas.",
   "personalDetails": "Datos personales",
   "editPersonalDetails": "Edita tu información personal",
   "security": "Seguridad",
@@ -557,6 +572,12 @@
   "power": "Potencia",
   "hours": "Horario",
   "price": "Precio",
+  "pricePerKwh": "Precio por kWh",
+  "pricePerMinute": "Precio por minuto",
+  "connectionFee": "Coste de conexión",
+  "parkingPricePerHour": "Aparcamiento por hora",
+  "parkingGracePeriod": "Tiempo de cortesía",
+  "freeCharging": "Recarga gratuita",
   "mechanicalBikes": "Bicicletas mecánicas",
   "electricBikes": "Bicicletas eléctricas",
   "availableDocks": "Anclajes disponibles",

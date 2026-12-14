@@ -773,7 +773,7 @@ class _InfoCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            context.localizedPlaceText(field.value)!,
+                            _fieldValue(context, field),
                             style: const TextStyle(
                               color: _forest,
                               fontSize: 15,
@@ -792,6 +792,24 @@ class _InfoCard extends StatelessWidget {
     ),
   );
 
+  String _fieldValue(BuildContext context, MapEntry<String, String> field) {
+    if (field.key != 'Actualizado') {
+      return context.localizedPlaceText(field.value)!;
+    }
+
+    final timestamp = DateTime.tryParse(field.value);
+    if (timestamp == null) return context.l10n.unavailable;
+
+    final localTime = timestamp.toLocal();
+    final formats = MaterialLocalizations.of(context);
+    final date = formats.formatCompactDate(localTime);
+    final time = formats.formatTimeOfDay(
+      TimeOfDay.fromDateTime(localTime),
+      alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+    );
+    return '$date · $time';
+  }
+
   IconData _fieldIcon(String field) => switch (field) {
     'Bicicletas mecánicas' => Icons.pedal_bike_outlined,
     'Bicicletas eléctricas' => Icons.electric_bike_outlined,
@@ -801,8 +819,14 @@ class _InfoCard extends StatelessWidget {
     'Velocidad' => Icons.speed_outlined,
     'Cargadores' => Icons.ev_station_outlined,
     'Estado' => Icons.info_outline,
-    'Horario' || 'Actualizado' => Icons.schedule_outlined,
-    'Precio' => Icons.payments_outlined,
+    'Horario' ||
+    'Actualizado' ||
+    'Tiempo de cortesía' => Icons.schedule_outlined,
+    'Precio' ||
+    'Precio por kWh' ||
+    'Precio por minuto' ||
+    'Coste de conexión' ||
+    'Aparcamiento por hora' => Icons.payments_outlined,
     'Red' => Icons.hub_outlined,
     _ => Icons.info_outline,
   };

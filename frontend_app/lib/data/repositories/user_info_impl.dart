@@ -94,6 +94,8 @@ class UserInfoImpl implements UserInfoAdp {
     final languageDisplay = decoded['language_display'];
     final isBlocked = decoded['is_blocked'];
     final gamification = decoded['gamification'];
+    final rankData = gamification is Map<String, dynamic> ? gamification : null;
+    final points = rankData?['points'];
 
     if (email is! String ||
         name is! String ||
@@ -113,9 +115,8 @@ class UserInfoImpl implements UserInfoAdp {
       language: language,
       languageDisplay: languageDisplay,
       isBlocked: isBlocked as bool? ?? _session.isBlocked,
-      level: gamification is Map<String, dynamic>
-          ? ProfileLevel.values.asNameMap()[gamification['level']]
-          : null,
+      level: ProfileLevel.values.asNameMap()[rankData?['level']],
+      points: points is int && points >= 0 ? points : null,
     );
   }
 }
