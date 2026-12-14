@@ -3,6 +3,7 @@ import 'package:waygo/l10n/localizations.dart';
 import 'package:waygo/data/repositories/auth_guest_impl.dart';
 
 import '../../data/repositories/auth_login_impl.dart';
+import '../../data/repositories/session_store.dart';
 import '../controllers/login_bloc.dart';
 import '../widgets/google_logo_icon.dart';
 import '../controllers/guest_sesion_bloc.dart';
@@ -88,6 +89,8 @@ class _HomeScreenState extends State<HomeScreen> {
       );
       return;
     }
+
+    SessionStore.instance.beginGuestSession();
 
     Navigator.pushReplacement(
       context,

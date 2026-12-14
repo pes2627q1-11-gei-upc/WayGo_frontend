@@ -278,4 +278,72 @@ void main() {
     expect(store.session, isNotNull);
     expect(store.session?.isBlocked, isFalse);
   });
+
+  test('restore refresca is_blocked desde /api/auth/me/ si la cuenta ya fue desbloqueada', () async {
+    final access = jwt(3600);
+    final writer = SessionStore();
+    await writer.save(
+      AuthSession(
+        access: access,
+        refresh: 'refresh',
+        userId: 1,
+        isGuest: false,
+        loginMethod: 'password',
+        isBlocked: true,
+      ),
+    );
+
+    var notifications = 0;
+    bool? notifiedBlocked;
+    final reader = SessionStore(
+      client: MockClient((request) async {
+        expect(request.url.path, '/api/auth/me/');
+        expect(request.headers['Authorization'], 'Bearer $access');
+        return http.Response(
+          jsonEncode({'id': 1, 'is_guest': false, 'is_blocked': false}),
+          200,
+        );
+      }),
+    );
+    reader.addListener(() {
+      notifications++;
+      notifiedBlocked = reader.session?.isBlocked;
+    });
+
+    final restored = await reader.restore(url);
+    expect(restored?.isBlocked, isFalse);
+    expect(reader.isBlocked, isFalse);
+    expect(notifications, 1);
+    expect(notifiedBlocked, isFalse);
+
+    final saved = jsonDecode(
+      (await const FlutterSecureStorage().read(key: 'waygo.auth.session'))!,
+    ) as Map<String, dynamic>;
+    expect(AuthSession.fromJson(saved).isBlocked, isFalse);
+  });
+
+  test('beginGuestSession permite peticiones de invitado tras cerrar sesión', () async {
+    final store = SessionStore(
+      unregisterNotifications: () async {},
+      client: MockClient((_) async => http.Response('', 204)),
+    );
+    await store.save(pair(jwt(3600)));
+    await store.logout(url, 'refresh', null);
+
+    await expectLater(
+      store.authorized(url, 'guest-jwt', (_) async => http.Response('{}', 200)),
+      throwsA(isA<SessionRejected>()),
+    );
+
+    store.beginGuestSession();
+    final response = await store.authorized(
+      url,
+      'guest-jwt',
+      (token) async {
+        expect(token, 'guest-jwt');
+        return http.Response('{}', 200);
+      },
+    );
+    expect(response.statusCode, 200);
+  });
 }
