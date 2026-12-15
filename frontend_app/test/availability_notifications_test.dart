@@ -14,7 +14,7 @@ import 'package:waygo/ui/screens/place_details_screen.dart';
 MapPlace station(String system, int? count) => MapPlace(id: system,
   name: 'Estación $system', address: 'Barcelona',
   position: const LatLng(41.4, 2.1), kind: PlaceKind.bikeStation,
-  bikeSystem: system, availableBikes: count);
+  bikeSystem: system, availableBikes: count, available: true);
 
 void main() {
   for (final system in ['Bicing', 'AMBici']) {
@@ -83,7 +83,7 @@ void main() {
       )));
       await tester.scrollUntilVisible(find.text('Cómo llegar'), 200);
       final button = find.text('Avisar disponibilidad');
-      if (status == 'OPEN' || status == 'CLOSE') {
+      if (status == 'CLOSE') {
         await tester.scrollUntilVisible(button, 200);
         await tester.tap(button);
         await tester.pumpAndSettle();

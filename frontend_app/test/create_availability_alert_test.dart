@@ -14,7 +14,7 @@ import 'package:waygo/ui/screens/place_details_screen.dart';
 
 const station = MapPlace(id: 'bicing_1', name: 'Estación 1',
   position: LatLng(41.4, 2.1), kind: PlaceKind.bikeStation,
-  bikeSystem: 'Bicing', availableBikes: 0);
+  bikeSystem: 'Bicing', availableBikes: 0, available: true);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -103,7 +103,7 @@ void main() {
     name: 'Punto de carga',
     position: LatLng(41.4, 2.1),
     kind: PlaceKind.charger,
-    available: true,
+    available: false,
   );
   for (final (place, kind) in [
     (station, 'bike'),
