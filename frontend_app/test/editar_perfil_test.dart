@@ -148,9 +148,8 @@ void main() {
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           home: Navigator(
-            onPopPage: (route, result) {
+            onDidRemovePage: (route) {
               popped = true;
-              return route.didPop(result);
             },
             pages: [
               MaterialPage(
