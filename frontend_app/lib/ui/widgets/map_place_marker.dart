@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:waygo/l10n/localizations.dart';
 
 import '../../domain/models/map_place.dart';
 import 'map_widgets.dart';
@@ -37,7 +38,7 @@ class MapPlaceMarker extends StatelessWidget {
             width: 28,
             height: 28,
             child: Tooltip(
-              message: 'Mi ubicación',
+              message: context.l10n.myLocation,
               child: Container(
                 key: const ValueKey('current-location-marker'),
                 decoration: BoxDecoration(
@@ -52,7 +53,7 @@ class MapPlaceMarker extends StatelessWidget {
             ),
           ),
         if (camera.zoom < clusterDetailZoom)
-          ...overviewMarkers(camera)
+          ...overviewMarkers(context, camera)
         else if (camera.zoom >= (camera.maxZoom ?? double.infinity))
           for (final place in places) placeMarker(place)
         else
@@ -60,7 +61,7 @@ class MapPlaceMarker extends StatelessWidget {
             if (group.length == 1)
               placeMarker(group.single)
             else
-              clusterMarker(group),
+              clusterMarker(context, group),
       ],
     );
   }
@@ -99,11 +100,13 @@ class MapPlaceMarker extends StatelessWidget {
     ),
   );
 
-  LatLngBounds groupBounds(List<MapPlace> places) => LatLngBounds.fromPoints([
-    for (final place in places) place.position,
-  ]);
+  LatLngBounds groupBounds(List<MapPlace> places) =>
+      LatLngBounds.fromPoints([for (final place in places) place.position]);
 
-  Iterable<Marker> overviewMarkers(MapCamera camera) sync* {
+  Iterable<Marker> overviewMarkers(
+    BuildContext context,
+    MapCamera camera,
+  ) sync* {
     const gridZoom = clusterDetailZoom - 1;
     final cells = <(int, int)>{};
 
@@ -118,17 +121,17 @@ class MapPlaceMarker extends StatelessWidget {
         Offset((x + 0.5) * overviewCellSize, (y + 0.5) * overviewCellSize),
         gridZoom,
       );
-      yield overviewMarker(center, ValueKey((x, y)));
+      yield overviewMarker(context, center, ValueKey((x, y)));
     }
   }
 
-  Marker overviewMarker(LatLng center, Key key) => Marker(
+  Marker overviewMarker(BuildContext context, LatLng center, Key key) => Marker(
     key: key,
     point: center,
     width: 44,
     height: 44,
     child: Tooltip(
-      message: 'Acercar a esta zona',
+      message: context.l10n.zoomToArea,
       child: Material(
         type: MaterialType.transparency,
         child: InkWell(
@@ -148,7 +151,7 @@ class MapPlaceMarker extends StatelessWidget {
     ),
   );
 
-  Marker clusterMarker(List<MapPlace> places) {
+  Marker clusterMarker(BuildContext context, List<MapPlace> places) {
     const shape = RoundedRectangleBorder(
       borderRadius: BorderRadius.all(Radius.circular(9)),
     );
@@ -159,10 +162,12 @@ class MapPlaceMarker extends StatelessWidget {
     final label = [
       if (bikeCount > 0)
         bikeCount == 1
-            ? '1 estación de bicicletas'
-            : '$bikeCount estaciones de bicicletas',
+            ? context.l10n.oneBikeStation
+            : context.l10n.bikeStationCount(bikeCount),
       if (chargerCount > 0)
-        chargerCount == 1 ? '1 cargador' : '$chargerCount cargadores',
+        chargerCount == 1
+            ? context.l10n.oneCharger
+            : context.l10n.chargerCount(chargerCount),
     ].join(' · ');
     return Marker(
       point: places.first.position,

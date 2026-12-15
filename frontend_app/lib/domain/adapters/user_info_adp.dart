@@ -6,6 +6,7 @@ abstract class UserInfoAdp {
   Future<UserProfile> updateProfile(
     String accessToken,
     String? name,
-    String? username,
-  );
+    String? username, {
+    String? language,
+  });
 }

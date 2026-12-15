@@ -30,8 +30,8 @@ class MapPlace {
   final int? availableBikes;
 
   bool get canRequestAvailability => switch (kind) {
-    PlaceKind.bikeStation => availableBikes == 0,
-    PlaceKind.charger => available != null,
+    PlaceKind.bikeStation => available == true && availableBikes == 0,
+    PlaceKind.charger => available == false,
   };
   final String? availabilityText;
   final String? summary;

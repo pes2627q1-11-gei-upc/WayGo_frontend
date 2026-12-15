@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:waygo/l10n/localizations.dart';
 
 import '../../domain/models/map_place.dart';
 import '../navigation/place_link.dart';
@@ -27,12 +28,20 @@ class SharePlaceButton extends StatelessWidget {
       return const SizedBox.shrink();
     }
     return IconButton(
-      tooltip: 'Compartir',
+      tooltip: context.l10n.share,
       color: color,
       icon: const Icon(Icons.share),
       onPressed: () async {
         try {
-          await _channel.invokeMethod<void>('share', link.message(place.name));
+          await _channel.invokeMethod<void>(
+            'share',
+            link.message(
+              place.name,
+              typeLabel: link.type == PlaceLinkType.carga
+                  ? context.l10n.chargingPoint
+                  : null,
+            ),
+          );
         } on PlatformException {
           if (context.mounted) _showError(context);
         } on MissingPluginException {
@@ -43,8 +52,7 @@ class SharePlaceButton extends StatelessWidget {
   }
 
   void _showError(BuildContext context) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('No se pudo abrir el menú para compartir.')),
-    );
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(context.l10n.shareMenuError)));
   }
 }

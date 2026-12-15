@@ -47,12 +47,12 @@ void main() {
       },
     )));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Eliminar aviso').first);
+    await tester.tap(find.byTooltip('Desactivar aviso').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
     expect(calls, 0);
-    await tester.tap(find.byTooltip('Eliminar aviso').first);
+    await tester.tap(find.byTooltip('Desactivar aviso').first);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Aceptar'));
     await tester.pump();
@@ -63,7 +63,28 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bicing 1'), findsNothing);
     expect(find.text('AMBici 2'), findsOneWidget);
-    expect(find.text('Ver estación ›'), findsOneWidget);
+    expect(find.text('Ver detalles ›'), findsOneWidget);
+  });
+
+  testWidgets('elimina aviso recibido directamente sin diálogo', (tester) async {
+    var calls = 0;
+    const deliveredAlert = AvailabilityAlert.pending(
+      PendingAvailabilityAlert(id: 42, pointId: 'bicing_1', pointName: 'Bicing 1', kind: 'bike', delivered: true),
+      status: AvailabilityAlertStatus.available,
+    );
+    await tester.pumpWidget(MaterialApp(home: NotificationsScreen(
+      onViewStation: (_) {},
+      loadAlerts: () async => [deliveredAlert],
+      onDeleteAlert: (selected) async {
+        expect(selected.id, 42);
+        calls++;
+      },
+    )));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Eliminar aviso'));
+    await tester.pumpAndSettle();
+    expect(calls, 1);
+    expect(find.text('Todavía no tienes avisos activos'), findsOneWidget);
   });
 
   testWidgets('error conserva tarjeta y permite reintentar hasta lista vacía', (tester) async {
@@ -76,7 +97,7 @@ void main() {
       },
     )));
     await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('Eliminar aviso'));
+    await tester.tap(find.byTooltip('Desactivar aviso'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Aceptar'));
     await tester.pumpAndSettle();

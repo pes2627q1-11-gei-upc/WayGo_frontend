@@ -14,7 +14,7 @@ import 'package:waygo/ui/screens/availability_notifications_screen.dart';
 
 const station = MapPlace(id: 'ambici_7', name: 'AMBici 7',
   position: LatLng(41.4, 2.1), kind: PlaceKind.bikeStation,
-  bikeSystem: 'AMBici', availableBikes: 0);
+  bikeSystem: 'AMBici', availableBikes: 0, available: true);
 
 void main() {
   test('push valida datos y conserva la apertura hasta que exista el mapa', () {
@@ -100,7 +100,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(station.name), findsOneWidget);
     expect(find.textContaining('Esperando bicicletas'), findsOneWidget);
-    await tester.tap(find.text('Ver estación ›'));
+    await tester.tap(find.text('Ver detalles ›'));
     expect(opened, station.id);
   });
 

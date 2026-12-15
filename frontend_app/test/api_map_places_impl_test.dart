@@ -255,6 +255,13 @@ void main() {
                     'name': 'CCS2 (Combo 2)',
                   },
                 },
+                {
+                  'charger_id': 'CHG-001B',
+                  'power': 50.0,
+                  'price': 0.45,
+                  'schedule': '24/7',
+                  'charger_type': {'name': 'CCS2 (Combo 2)'},
+                },
               ],
             }),
           );
@@ -271,6 +278,8 @@ void main() {
       expect(details?.summary, contains('2 cargadores'));
       expect(details?.details, contains('CCS2 (Combo 2) · 50.0 kW · 24/7'));
       expect(details?.availabilityText, 'Punto abierto');
+      expect(details?.infoSections, hasLength(1));
+      expect(details?.infoSections.single.fields['Cargadores'], '2');
       expect(details?.infoSections.last.fields['Conector'], 'CCS2 (Combo 2)');
       expect(
         details?.infoSections.last.fields['Precio'],

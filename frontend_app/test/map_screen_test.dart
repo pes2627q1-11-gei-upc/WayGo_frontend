@@ -4,15 +4,20 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:waygo/domain/adapters/bike_weather.dart';
 import 'package:waygo/domain/adapters/device_location.dart';
+import 'package:waygo/domain/adapters/map_place_search.dart';
 import 'package:waygo/domain/adapters/map_places.dart';
 import 'package:waygo/domain/adapters/vehicles.dart';
 import 'package:waygo/domain/models/vehicle.dart';
+import 'package:waygo/domain/models/bike_suitability.dart';
+import 'package:waygo/l10n/app_localizations.dart';
 import 'package:waygo/ui/navigation/map_route_observer.dart';
 import 'package:waygo/ui/screens/consultar_perfil.dart';
 import 'package:waygo/domain/models/map_filters.dart';
 import 'package:waygo/domain/models/map_place.dart';
 import 'package:waygo/ui/screens/map_screen.dart';
+import 'package:waygo/ui/controllers/bike_weather_session.dart';
 import 'package:waygo/ui/screens/place_details_screen.dart';
 import 'package:waygo/ui/screens/vehicles_screen.dart';
 import 'package:waygo/ui/screens/availability_notifications_screen.dart';
@@ -48,13 +53,45 @@ class _DetailsResponse extends _Response {
   Future<MapPlace?> getPlace(MapPlace place) async => place;
 }
 
+class _SearchResponse implements MapPlaceSearch {
+  final requests = <String, Completer<List<MapPlace>>>{};
+
+  @override
+  Future<List<MapPlace>> search(String query) {
+    final response = Completer<List<MapPlace>>();
+    requests[query] = response;
+    return response.future;
+  }
+}
+
 class _Location implements DeviceLocation {
-  _Location(this.result);
+  _Location(this.result, {this.canOpenSettings = true});
 
   final Future<LatLng> Function() result;
+  final bool canOpenSettings;
+  int settingsOpenCount = 0;
 
   @override
   Future<LatLng> currentPosition() => result();
+
+  @override
+  Future<bool> openLocationSettings() async {
+    settingsOpenCount++;
+    return canOpenSettings;
+  }
+}
+
+class _Weather implements BikeWeather {
+  _Weather(this.response);
+
+  final Future<BikeSuitability> Function(LatLng) response;
+  final positions = <LatLng>[];
+
+  @override
+  Future<BikeSuitability> getSuitability(LatLng position) {
+    positions.add(position);
+    return response(position);
+  }
 }
 
 class _ActiveVehicles implements Vehicles {
@@ -72,6 +109,268 @@ class _ActiveVehicles implements Vehicles {
 }
 
 void main() {
+  testWidgets('consulta el tiempo con la ubicación GPS del mapa', (tester) async {
+    const position = LatLng(41.387437, 2.168650);
+    final weather = _Weather(
+      (_) async => BikeSuitability(
+        level: BikeSuitabilityLevel.goodConditions,
+        description:
+            'La idoneïtat per anar en bicicleta és bona segons les condicions actuals.',
+        reasons: const [],
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          isGuest: true,
+          mapPlaces: _Response(() async => []),
+          deviceLocation: _Location(() async => position),
+          bikeWeather: weather,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(weather.positions, [position]);
+    expect(find.byKey(const ValueKey('bike-weather-alert')), findsOneWidget);
+    expect(find.text('Condiciones estables.'), findsNothing);
+    expect(
+      find.text('Las condiciones actuales son favorables para ir en bicicleta.'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining('La idoneïtat per anar en bicicleta'),
+      findsNothing,
+    );
+    expect(find.byKey(const ValueKey('bike-weather-banner')), findsNothing);
+    expect(find.byType(FlutterMap), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('bike-weather-alert-accept')));
+    await tester.pumpAndSettle();
+    final indicator = find.byKey(const ValueKey('bike-weather-indicator'));
+    final hint = find.byKey(const ValueKey('bike-weather-banner'));
+    expect(indicator, findsOneWidget);
+    expect(hint, findsNothing);
+
+    await tester.tap(indicator);
+    await tester.pump();
+    expect(hint, findsOneWidget);
+    final indicatorRect = tester.getRect(indicator);
+    final hintRect = tester.getRect(hint);
+    expect(hintRect.right, lessThanOrEqualTo(indicatorRect.left));
+    expect(hintRect.left, greaterThanOrEqualTo(0));
+    expect(
+      hintRect.right,
+      lessThanOrEqualTo(tester.getSize(find.byType(Scaffold)).width),
+    );
+    await tester.pump(const Duration(seconds: 4));
+    expect(hint, findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+    expect(hint, findsNothing);
+
+    await tester.tap(indicator);
+    await tester.pump();
+    expect(hint, findsOneWidget);
+    await tester.tap(find.byType(FlutterMap));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(hint, findsNothing);
+  });
+
+  for (final (locale, title, summary, accept) in [
+    (
+      'es',
+      'Aviso meteorológico',
+      'Puedes ir en bicicleta, pero toma precauciones.',
+      'Aceptar',
+    ),
+    (
+      'ca',
+      'Avís meteorològic',
+      'Pots anar amb bicicleta, però pren precaucions.',
+      "D'acord",
+    ),
+    (
+      'en',
+      'Weather alert',
+      'You can cycle, but take precautions.',
+      'Got it',
+    ),
+  ]) {
+    testWidgets('traduce el aviso meteorológico al idioma $locale', (
+      tester,
+    ) async {
+      final weather = _Weather(
+        (_) async => BikeSuitability(
+          level: BikeSuitabilityLevel.withCaution,
+          description: 'La idoneïtat és moderada.',
+          reasons: const [],
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(locale),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MapScreen(
+            isGuest: true,
+            mapPlaces: _Response(() async => []),
+            deviceLocation: _Location(
+              () async => const LatLng(41.387, 2.168),
+            ),
+            bikeWeather: weather,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text(title), findsOneWidget);
+      expect(find.text(summary), findsOneWidget);
+      expect(find.text(accept), findsOneWidget);
+      expect(find.text('La idoneïtat és moderada.'), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('bike-weather-alert-accept')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('bike-weather-indicator')), findsOneWidget);
+      expect(find.byKey(const ValueKey('bike-weather-banner')), findsNothing);
+    });
+  }
+
+  testWidgets('muestra el aviso una vez y reutiliza la consulta al volver al mapa', (tester) async {
+    const position = LatLng(41.387437, 2.168650);
+    final weather = _Weather(
+      (_) async => BikeSuitability(
+        level: BikeSuitabilityLevel.goodConditions,
+        description: 'Condiciones estables.',
+        reasons: const [],
+      ),
+    );
+    final session = BikeWeatherSession(
+      weatherFactory: (_, _) => weather,
+    );
+    Widget map(Key key) => MaterialApp(
+      home: MapScreen(
+        key: key,
+        isGuest: true,
+        accessToken: 'test-token',
+        mapPlaces: _Response(() async => []),
+        deviceLocation: _Location(() async => position),
+        weatherSession: session,
+      ),
+    );
+
+    await tester.pumpWidget(map(const ValueKey('first-map')));
+    await tester.pumpAndSettle();
+    expect(weather.positions, [position]);
+    expect(find.byKey(const ValueKey('bike-weather-alert')), findsOneWidget);
+    expect(find.byKey(const ValueKey('bike-weather-banner')), findsNothing);
+    await tester.tap(find.byKey(const ValueKey('bike-weather-alert-accept')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('bike-weather-indicator')), findsOneWidget);
+
+    await tester.pumpWidget(map(const ValueKey('second-map')));
+    await tester.pumpAndSettle();
+    expect(weather.positions, [position]);
+    expect(find.byKey(const ValueKey('bike-weather-alert')), findsNothing);
+    expect(find.byKey(const ValueKey('bike-weather-indicator')), findsOneWidget);
+    expect(find.byKey(const ValueKey('bike-weather-banner')), findsNothing);
+  });
+
+  testWidgets('mantiene el mapa si falla el servicio meteorológico', (tester) async {
+    final weather = _Weather((_) async => throw StateError('offline'));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          isGuest: true,
+          mapPlaces: _Response(() async => []),
+          deviceLocation: _Location(() async => const LatLng(41.387, 2.168)),
+          bikeWeather: weather,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(weather.positions, hasLength(1));
+    expect(find.byKey(const ValueKey('bike-weather-banner')), findsNothing);
+    expect(find.byType(FlutterMap), findsOneWidget);
+  });
+
+  testWidgets('omite el tiempo si la ubicación no está disponible', (tester) async {
+    final weather = _Weather(
+      (_) async => BikeSuitability(
+        level: BikeSuitabilityLevel.goodConditions,
+        description: 'Condiciones estables.',
+        reasons: const [],
+      ),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          isGuest: true,
+          mapPlaces: _Response(() async => []),
+          deviceLocation: _Location(
+            () async => throw const DeviceLocationDisabledException(),
+          ),
+          bikeWeather: weather,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(weather.positions, isEmpty);
+    expect(find.byKey(const ValueKey('bike-weather-banner')), findsNothing);
+    expect(find.byType(FlutterMap), findsOneWidget);
+  });
+
+  testWidgets('busca desde tres caracteres e ignora respuestas anteriores', (
+    tester,
+  ) async {
+    const place = MapPlace(
+      id: 'search-bike',
+      name: 'Estación de Sants',
+      position: LatLng(41.378, 2.141),
+      kind: PlaceKind.bikeStation,
+      bikeSystem: 'Bicing',
+    );
+    final search = _SearchResponse();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          isGuest: true,
+          mapPlaces: _DetailsResponse(() async => []),
+          placeSearch: search,
+          deviceLocation: _Location(() async => const LatLng(41.3947, 2.1770)),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final input = find.byKey(const ValueKey('map-search-field'));
+
+    await tester.enterText(input, 'sa ');
+    await tester.pump(const Duration(milliseconds: 350));
+    expect(search.requests, isEmpty);
+
+    await tester.enterText(input, ' san ');
+    await tester.pump(const Duration(milliseconds: 299));
+    expect(search.requests, isEmpty);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(search.requests.keys, ['san']);
+
+    await tester.enterText(input, 'sants');
+    await tester.pump(const Duration(milliseconds: 300));
+    search.requests['sants']!.complete([place]);
+    await tester.pumpAndSettle();
+    search.requests['san']!.complete([]);
+    await tester.pumpAndSettle();
+
+    final result = find.widgetWithText(ListTile, place.name);
+    expect(result, findsOneWidget);
+    await tester.tap(result);
+    await tester.pumpAndSettle();
+
+    expect(result, findsNothing);
+    expect(find.text(place.name), findsOneWidget);
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    expect(map.mapController!.camera.center, place.position);
+  });
+
   testWidgets('agrupa más puntos con un contador por tipo y permite acercarse', (
     tester,
   ) async {
@@ -289,7 +588,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Notificaciones'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ver estación ›'));
+    await tester.tap(find.text('Ver detalles ›'));
     await tester.pumpAndSettle();
     hasAlert = false; // Simula la retirada del aviso mientras se consulta la ficha.
     await tester.pageBack();
@@ -317,13 +616,13 @@ void main() {
     expect(tester.state(find.byType(MapScreen)), same(map));
     await tester.tap(find.byTooltip('Notificaciones'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Ver estación ›'));
+    await tester.tap(find.text('Ver detalles ›'));
     await tester.pumpAndSettle();
     expect(tester.widget<PlaceDetailsScreen>(find.byType(PlaceDetailsScreen)).place.id, station.id);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.text('Avisos de disponibilidad'), findsOneWidget);
-    await tester.tap(find.text('Ver estación ›'));
+    await tester.tap(find.text('Ver detalles ›'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Mapa'));
     await tester.pumpAndSettle();
@@ -502,6 +801,61 @@ void main() {
     );
   });
 
+  testWidgets('agrupa movimientos y conserva los marcadores al actualizar', (
+    tester,
+  ) async {
+    const place = MapPlace(
+      id: 'refresh-test',
+      name: 'Cargador de prueba',
+      position: LatLng(41.3947, 2.1770),
+      kind: PlaceKind.charger,
+    );
+    final pendingRefresh = Completer<List<MapPlace>>();
+    var requests = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          mapPlaces: _Response(() async {
+            requests++;
+            if (requests == 2) return pendingRefresh.future;
+            return const [place];
+          }),
+          deviceLocation: _Location(() async => place.position),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(requests, 1);
+    final marker = find.byKey(const ValueKey('marker-refresh-test'));
+    expect(marker, findsOneWidget);
+
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    final controller = map.mapController!;
+    void moveMap(double latitude) {
+      controller.move(LatLng(latitude, 2.1770), 15);
+      map.options.onPositionChanged!(controller.camera, true);
+    }
+
+    moveMap(41.3950);
+    await tester.pump(const Duration(milliseconds: 200));
+    moveMap(41.3952);
+    await tester.pump(const Duration(milliseconds: 279));
+    expect(requests, 1);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(requests, 2);
+    expect(marker, findsOneWidget);
+
+    moveMap(41.3954);
+    pendingRefresh.complete([]);
+    await tester.pump();
+    expect(marker, findsOneWidget);
+
+    await tester.tap(find.byTooltip('Actualizar mapa'));
+    await tester.pump(const Duration(milliseconds: 280));
+    expect(requests, 3);
+    expect(marker, findsOneWidget);
+  });
+
   testWidgets('una ubicación tardía respeta el movimiento del usuario', (
     tester,
   ) async {
@@ -530,6 +884,98 @@ void main() {
         .markers;
     expect(markers.any((marker) => marker.point.latitude == 37.42), isTrue);
   });
+
+  testWidgets('oculta el aviso al mover el mapa y solo lo repite en Mi ubicación', (
+    tester,
+  ) async {
+    final location = _Location(
+      () async => throw const DeviceLocationDisabledException(),
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MapScreen(
+          mapPlaces: _Response(() async => []),
+          deviceLocation: location,
+        ),
+      ),
+    );
+    await tester.pump();
+    final warning = find.text('La ubicación del dispositivo está desactivada.');
+    expect(warning, findsOneWidget);
+
+    final mapPoint =
+        tester.getTopLeft(find.byType(FlutterMap)) + const Offset(200, 40);
+    await tester.dragFrom(mapPoint, const Offset(80, 0));
+    await tester.pump();
+    expect(warning, findsNothing);
+    await tester.pumpAndSettle();
+    expect(warning, findsNothing);
+
+    await tester.tapAt(mapPoint);
+    await tester.pump();
+    expect(warning, findsNothing);
+
+    await tester.tap(find.byTooltip('Mi ubicación'));
+    await tester.pump();
+    expect(warning, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1999));
+    expect(warning, findsOneWidget);
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(warning, findsNothing);
+
+    await tester.tap(find.byTooltip('Mi ubicación'));
+    await tester.pump();
+    expect(warning, findsOneWidget);
+    await tester.tap(find.widgetWithText(TextButton, 'Ajustes'));
+    await tester.pumpAndSettle();
+    expect(location.settingsOpenCount, 1);
+    expect(warning, findsNothing);
+
+    await tester.tapAt(mapPoint);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(warning, findsNothing);
+  });
+
+  for (final (language, warning, settings, hint) in [
+    (
+      'ca',
+      'La ubicació del dispositiu està desactivada.',
+      'Configuració',
+      'Obre Configuració i activa la ubicació del dispositiu.',
+    ),
+    (
+      'en',
+      'Device location is turned off.',
+      'Settings',
+      'Open Settings and turn on device location.',
+    ),
+  ]) {
+    testWidgets('traduce el aviso de ubicación y su alternativa en $language', (
+      tester,
+    ) async {
+      final location = _Location(
+        () async => throw const DeviceLocationDisabledException(),
+        canOpenSettings: false,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: Locale(language),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: MapScreen(
+            mapPlaces: _Response(() async => []),
+            deviceLocation: location,
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text(warning), findsOneWidget);
+      await tester.tap(find.widgetWithText(TextButton, settings));
+      await tester.pumpAndSettle();
+      expect(location.settingsOpenCount, 1);
+      expect(find.text(hint), findsOneWidget);
+    });
+  }
 
   testWidgets('mantiene el mapa si se deniega la ubicación', (tester) async {
     await tester.pumpWidget(

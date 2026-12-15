@@ -7,6 +7,15 @@ import '../../domain/adapters/map_places.dart';
 import '../../domain/models/map_filters.dart';
 import '../../domain/models/map_place.dart';
 
+typedef _ChargerTariff = ({
+  String? price,
+  String? perKwh,
+  String? perMinute,
+  String? connectionFee,
+  String? parkingFee,
+  String? parkingGrace,
+});
+
 // Traduce el GeoJSON del backend a los datos que usa la pantalla.
 class ApiMapPlacesImpl implements FilteredMapPlaces {
   ApiMapPlacesImpl({required this.baseUrl, http.Client? client})
@@ -350,19 +359,27 @@ class ApiMapPlacesImpl implements FilteredMapPlaces {
       ].join(' · ');
       if (summary.isEmpty) summary = null;
       if (detail) {
-        sections.add(
-          PlaceInfoSection('Datos de carga', {
-            'Corriente': current ?? 'No disponible',
-            'Velocidad': speedLabel ?? 'No disponible',
-            'Cargadores':
-                '${properties['number_of_chargers'] ?? 'No disponible'}',
-            'Estado': available == null
-                ? 'No disponible'
-                : available
-                ? 'Abierto'
-                : 'Cerrado',
-          }),
-        );
+        final chargeFields = <String, String>{
+          'Corriente': current ?? 'No disponible',
+          'Velocidad': speedLabel ?? 'No disponible',
+          'Cargadores':
+              '${properties['number_of_chargers'] ?? 'No disponible'}',
+          'Estado': available == null
+              ? 'No disponible'
+              : available
+              ? 'Abierto'
+              : 'Cerrado',
+        };
+        final chargerGroups =
+            <
+              ({
+                String connector,
+                String power,
+                String schedule,
+                _ChargerTariff tariff,
+              }),
+              int
+            >{};
         final chargers = properties['chargers'];
         if (chargers is List) {
           for (final charger in chargers) {
@@ -376,23 +393,56 @@ class ApiMapPlacesImpl implements FilteredMapPlaces {
               if (charger['power'] is num) '${charger['power']} kW',
               if (charger['schedule'] is String) charger['schedule'] as String,
             ].join(' · ');
-            details.add(info);
-            sections.add(
-              PlaceInfoSection('Cargador ${sections.length}', {
-                'Conector': typeName ?? 'No disponible',
-                'Potencia': charger['power'] is num
-                    ? '${charger['power']} kW'
-                    : 'No disponible',
-                'Horario': _string(charger['schedule']) ?? 'No disponible',
-                // El servidor aún no especifica la unidad del precio.
-                'Precio': charger['price'] is num
-                    ? '${charger['price']} (unidad no indicada)'
-                    : 'No disponible',
-              }),
+            final group = (
+              connector: typeName ?? 'No disponible',
+              power: charger['power'] is num
+                  ? '${charger['power']} kW'
+                  : 'No disponible',
+              schedule: _string(charger['schedule']) ?? 'No disponible',
+              tariff: _parseChargerTariff(charger),
             );
-            if (charger['price'] is num) {
-              details.add('Precio: ${charger['price']} (unidad no indicada)');
+            if (!chargerGroups.containsKey(group)) {
+              details.add(info);
+              for (final field in _tariffFields(group.tariff).entries) {
+                if (field.value != 'No disponible') {
+                  details.add('${field.key}: ${field.value}');
+                }
+              }
             }
+            chargerGroups.update(
+              group,
+              (count) => count + 1,
+              ifAbsent: () => 1,
+            );
+          }
+        }
+        Map<String, String> groupFields(
+          ({
+            String connector,
+            String power,
+            String schedule,
+            _ChargerTariff tariff,
+          })
+          group,
+        ) => {
+          'Conector': group.connector,
+          'Potencia': group.power,
+          'Horario': group.schedule,
+          ..._tariffFields(group.tariff),
+        };
+        // Los cargadores iguales comparten ficha; los distintos conservan sus datos.
+        if (chargerGroups.length == 1) {
+          chargeFields.addAll(groupFields(chargerGroups.keys.single));
+        }
+        sections.add(PlaceInfoSection('Datos de carga', chargeFields));
+        if (chargerGroups.length > 1) {
+          for (final entry in chargerGroups.entries) {
+            sections.add(
+              PlaceInfoSection(
+                '${entry.key.connector} · ${entry.value} ${entry.value == 1 ? 'cargador' : 'cargadores'}',
+                groupFields(entry.key),
+              ),
+            );
           }
         }
       }
@@ -459,13 +509,15 @@ class ApiMapPlacesImpl implements FilteredMapPlaces {
       kind: kind,
       available: available,
       bikeSystem: isCharger ? null : _string(properties['system']),
-      availableBikes: !isCharger && detail &&
+      availableBikes:
+          !isCharger &&
+              detail &&
               properties['available_electric_bikes'] is int &&
               properties['available_mechanical_bikes'] is int &&
               (properties['available_electric_bikes'] as int) >= 0 &&
               (properties['available_mechanical_bikes'] as int) >= 0
           ? (properties['available_electric_bikes'] as int) +
-              (properties['available_mechanical_bikes'] as int)
+                (properties['available_mechanical_bikes'] as int)
           : null,
       availabilityText: availabilityText,
       summary: summary,
@@ -474,6 +526,50 @@ class ApiMapPlacesImpl implements FilteredMapPlaces {
       infoSections: sections,
     );
   }
+
+  _ChargerTariff _parseChargerTariff(Map<String, dynamic> charger) {
+    final currency = _string(charger['currency'])?.toUpperCase();
+    String? amount(String field) {
+      final value = double.tryParse(charger[field]?.toString() ?? '');
+      if (value == null || !value.isFinite || value < 0) return null;
+      return currency == null ? '$value' : '$value $currency';
+    }
+
+    final perKwh = amount('price_per_kwh');
+    final perMinute = amount('price_per_minute');
+    final connectionFee = amount('connection_fee');
+    final isFree = charger['is_free'] == true;
+    final hasChargingPrice =
+        perKwh != null || perMinute != null || connectionFee != null;
+    final legacyPrice = charger['price'];
+    final parkingGrace = charger['parking_grace_minutes'];
+
+    return (
+      price: isFree
+          ? 'Recarga gratuita'
+          : hasChargingPrice
+          ? null
+          : legacyPrice is num && legacyPrice.isFinite && legacyPrice > 0
+          ? '$legacyPrice (unidad no indicada)'
+          : 'No disponible',
+      perKwh: isFree ? null : perKwh,
+      perMinute: isFree ? null : perMinute,
+      connectionFee: isFree ? null : connectionFee,
+      parkingFee: amount('parking_fee_per_hour'),
+      parkingGrace: parkingGrace is int && parkingGrace > 0
+          ? '$parkingGrace min'
+          : null,
+    );
+  }
+
+  Map<String, String> _tariffFields(_ChargerTariff tariff) => {
+    'Precio': ?tariff.price,
+    'Precio por kWh': ?tariff.perKwh,
+    'Precio por minuto': ?tariff.perMinute,
+    'Coste de conexión': ?tariff.connectionFee,
+    'Aparcamiento por hora': ?tariff.parkingFee,
+    'Tiempo de cortesía': ?tariff.parkingGrace,
+  };
 
   Map<String, dynamic> _jsonObject(String body) {
     final decoded = jsonDecode(body);

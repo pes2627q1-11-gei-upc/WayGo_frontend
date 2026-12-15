@@ -9,8 +9,14 @@ class UpdateUserProfile {
   Future<UserProfile> execute(
     String accessToken,
     String? name,
-    String? username,
-  ) {
-    return repository.updateProfile(accessToken, name, username);
+    String? username, {
+    String? language,
+  }) {
+    return repository.updateProfile(
+      accessToken,
+      name,
+      username,
+      language: language,
+    );
   }
 }

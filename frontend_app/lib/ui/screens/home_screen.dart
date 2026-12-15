@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:waygo/l10n/localizations.dart';
 import 'package:waygo/data/repositories/auth_guest_impl.dart';
 
 import '../../data/repositories/auth_login_impl.dart';
@@ -44,8 +45,8 @@ class _HomeScreenState extends State<HomeScreen> {
 
     if (session != null) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('¡Sesión iniciada con Google con éxito!'),
+        SnackBar(
+          content: Text(context.l10n.googleSignInSuccess),
           backgroundColor: Color.fromRGBO(71, 172, 58, 1),
           duration: Duration(seconds: 2),
         ),
@@ -64,7 +65,7 @@ class _HomeScreenState extends State<HomeScreen> {
     } else if (_loginBloc.errorMessage != null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(_loginBloc.errorMessage!),
+          content: Text(context.localizedMessage(_loginBloc.errorMessage)!),
           backgroundColor: Colors.red.shade700,
         ),
       );
@@ -80,8 +81,8 @@ class _HomeScreenState extends State<HomeScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            guestSessionBloc.errorMessage ??
-                'No se pudo iniciar la sesión invitada.',
+            context.localizedMessage(guestSessionBloc.errorMessage) ??
+                context.l10n.guestSignInError,
           ),
         ),
       );
@@ -160,8 +161,8 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 12),
 
                   // Subtitle
-                  const Text(
-                    'Elige tu camino más sostenible',
+                  Text(
+                    context.l10n.homeTagline,
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 18,
@@ -193,8 +194,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           borderRadius: BorderRadius.circular(16),
                         ),
                       ),
-                      child: const Text(
-                        'Log in',
+                      child: Text(
+                        context.l10n.login,
                         style: TextStyle(
                           fontSize: 16,
                           fontFamily: 'Inter',
@@ -231,8 +232,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           borderRadius: BorderRadius.circular(16),
                         ),
                       ),
-                      child: const Text(
-                        'Register',
+                      child: Text(
+                        context.l10n.register,
                         style: TextStyle(
                           fontSize: 16,
                           fontFamily: 'Inter',
@@ -249,12 +250,18 @@ class _HomeScreenState extends State<HomeScreen> {
                       width: double.infinity,
                       height: 56,
                       child: OutlinedButton(
-                        onPressed: _loginBloc.isLoading ? null : _handleGoogleLogin,
+                        onPressed: _loginBloc.isLoading
+                            ? null
+                            : _handleGoogleLogin,
                         style: OutlinedButton.styleFrom(
-                          backgroundColor: isDark ? const Color(0xFF131314) : Colors.white,
+                          backgroundColor: isDark
+                              ? const Color(0xFF131314)
+                              : Colors.white,
                           foregroundColor: isDark ? Colors.white : Colors.black,
                           side: BorderSide(
-                            color: isDark ? const Color(0xFF8E918F) : Colors.black12,
+                            color: isDark
+                                ? const Color(0xFF8E918F)
+                                : Colors.black12,
                             width: 1.5,
                           ),
                           shape: RoundedRectangleBorder(
@@ -270,25 +277,25 @@ class _HomeScreenState extends State<HomeScreen> {
                                   color: isDark ? Colors.white : Colors.black,
                                 ),
                               )
-                            : const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            GoogleLogoIcon(size: 20),
-                            SizedBox(width: 10),
-                            Flexible(
-                              child: Text(
-                                'Continuar con Google',
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontFamily: 'Inter',
-                                  fontWeight: FontWeight.bold,
-                                ),
+                            : Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  GoogleLogoIcon(size: 20),
+                                  SizedBox(width: 10),
+                                  Flexible(
+                                    child: Text(
+                                      context.l10n.continueWithGoogle,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontFamily: 'Inter',
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                          ],
-                        ),
                       ),
                     ),
                   ),
@@ -311,8 +318,8 @@ class _HomeScreenState extends State<HomeScreen> {
                               height: 20,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Text(
-                              'Continuar como invitado',
+                          : Text(
+                              context.l10n.continueAsGuest,
                               style: TextStyle(
                                 fontSize: 14,
                                 fontFamily: 'Inter',

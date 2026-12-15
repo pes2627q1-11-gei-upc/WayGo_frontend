@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:waygo/l10n/localizations.dart';
 
 import '../../../data/repositories/api_favorites_impl.dart';
 import '../../../domain/models/map_place.dart';
@@ -63,9 +64,10 @@ class _FavoritePlaceButtonState extends State<FavoritePlaceButton> {
         content: Text(
           changed
               ? saved
-                    ? 'Guardado en favoritos.'
-                    : 'Quitado de favoritos.'
-              : _bloc.error ?? 'Espera a que termine la operación.',
+                    ? context.l10n.favoriteSaved
+                    : context.l10n.favoriteRemoved
+              : context.localizedMessage(_bloc.error) ??
+                    context.l10n.waitForOperation,
         ),
       ),
     );
@@ -78,12 +80,12 @@ class _FavoritePlaceButtonState extends State<FavoritePlaceButton> {
       final saved = _bloc.contains(widget.place);
       return IconButton(
         tooltip: widget.demoData
-            ? 'Los datos de demostración no se pueden guardar'
+            ? context.l10n.cannotSaveDemoData
             : widget.isGuest
-            ? 'Inicia sesión para guardar favoritos'
+            ? context.l10n.signInToSaveFavorites
             : saved
-            ? 'Quitar de favoritos'
-            : 'Guardar en favoritos',
+            ? context.l10n.removeFavorite
+            : context.l10n.saveFavorite,
         onPressed:
             widget.isGuest ||
                 widget.demoData ||

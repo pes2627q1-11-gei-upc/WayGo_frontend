@@ -1,8 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:waygo/l10n/localizations.dart';
 
+import '../../data/repositories/session_store.dart';
 import '../../domain/adapters/auth_login.dart';
+import '../../domain/entities/user_profile.dart';
 import '../../domain/usecases/get_user_profile.dart';
 import '../../domain/usecases/update_user_profile.dart';
+import '../controllers/app_language.dart';
+import '../controllers/bike_weather_session.dart';
 import '../controllers/consultar_perfil_bloc.dart';
 import '../widgets/common/waygo_bottom_navigation_bar.dart';
 import 'editar_perfil.dart';
@@ -11,6 +16,9 @@ import 'map_screen.dart';
 import 'vehicles_screen.dart';
 import 'favorites_screen.dart';
 import 'password_reset_screen.dart';
+
+const _primaryGreen = Color.fromRGBO(23, 76, 58, 1);
+const _grayText = Color.fromRGBO(107, 114, 128, 1);
 
 class ConsultarPerfil extends StatefulWidget {
   const ConsultarPerfil({
@@ -40,6 +48,94 @@ class ConsultarPerfil extends StatefulWidget {
 
 class ConsultarPerfilState extends State<ConsultarPerfil> {
   ConsultarPerfilBloc? consultarPerfilBloc;
+  bool _savingLanguage = false;
+
+  Future<void> _showProfilePointsHelp() {
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(context.l10n.profilePointsTitle),
+        content: Text(context.l10n.profilePointsHelp),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(context.l10n.close),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showGooglePasswordHelp() {
+    return showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: Text(context.l10n.security),
+        content: Text(context.l10n.googleSessionPasswordHelp),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(context.l10n.accept),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _selectLanguage() async {
+    final language = AppLanguage.of(context);
+    final selected = await showDialog<String>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(context.l10n.selectLanguage),
+        children: [
+          for (final option in AppLanguage.labels.entries)
+            ListTile(
+              title: Text(option.value),
+              selected: option.key == language.value.languageCode,
+              trailing: option.key == language.value.languageCode
+                  ? const Icon(Icons.check)
+                  : null,
+              onTap: () => Navigator.pop(context, option.key),
+            ),
+        ],
+      ),
+    );
+    if (!mounted ||
+        selected == null ||
+        selected == language.value.languageCode) {
+      return;
+    }
+
+    setState(() => _savingLanguage = true);
+    try {
+      if (!widget.isGuest &&
+          widget.accessToken?.trim().isNotEmpty == true &&
+          !SessionStore.instance.isBlocked) {
+        final updated = await widget.updateUserProfile.execute(
+          widget.accessToken!,
+          null,
+          null,
+          language: selected,
+        );
+        consultarPerfilBloc?.setProfile(updated);
+        BikeWeatherSession.instance.markLanguageSynced(selected);
+      }
+      await language.select(selected);
+      if (!widget.isGuest) {
+        BikeWeatherSession.instance.invalidateWeather();
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(context.l10n.languageSaveError)));
+    } finally {
+      if (mounted) setState(() => _savingLanguage = false);
+    }
+  }
 
   @override
   void initState() {
@@ -73,8 +169,8 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
     if (!mounted) return;
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Sesión cerrada correctamente.'),
+      SnackBar(
+        content: Text(context.l10n.loggedOut),
         backgroundColor: Color.fromRGBO(71, 172, 58, 1),
         duration: Duration(seconds: 2),
       ),
@@ -105,9 +201,9 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
 
-    const primaryGreen = Color.fromRGBO(23, 76, 58, 1);
     const accentGreen = Color.fromRGBO(71, 172, 58, 1);
-    const grayText = Color.fromRGBO(107, 114, 128, 1);
+    final isGoogleSession =
+        SessionStore.instance.session?.loginMethod == 'google';
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -134,464 +230,140 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                               height: 57,
                             ),
                           ),
-                          const Text(
-                            'Way',
-                            style: TextStyle(
-                              fontSize: 24,
-                              fontFamily: 'Lexend',
-                              fontWeight: FontWeight.bold,
-                              color: primaryGreen,
-                            ),
-                          ),
-                          const Text(
-                            'Go',
-                            style: TextStyle(
-                              fontSize: 24,
-                              fontFamily: 'Lexend',
-                              fontWeight: FontWeight.bold,
-                              color: accentGreen,
-                            ),
-                          ),
-                          const Spacer(),
-                          Container(
-                            width: 50,
-                            height: 50,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              borderRadius: BorderRadius.circular(16),
-                              border: Border.all(
-                                color: Colors.black12,
-                                width: 1.5,
-                              ),
-                            ),
-                            child: IconButton(
-                              tooltip: 'Notificaciones',
-                              onPressed: () {},
-                              icon: const Icon(
-                                Icons.campaign_outlined,
-                                color: primaryGreen,
-                                size: 28,
+                          const Expanded(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: AlignmentDirectional.centerStart,
+                              child: Text.rich(
+                                TextSpan(
+                                  text: 'Way',
+                                  children: [
+                                    TextSpan(
+                                      text: 'Go',
+                                      style: TextStyle(color: accentGreen),
+                                    ),
+                                  ],
+                                ),
+                                style: TextStyle(
+                                  fontSize: 24,
+                                  fontFamily: 'Lexend',
+                                  fontWeight: FontWeight.bold,
+                                  color: _primaryGreen,
+                                ),
                               ),
                             ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 16),
-                      Row(
-                        children: [
-                          const Icon(
-                            Icons.account_circle,
-                            size: 80,
-                            color: primaryGreen,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: ListenableBuilder(
-                              listenable: profileBloc,
-                              builder: (context, child) {
-                                if (widget.isGuest) {
-                                  return const Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        'Invitado',
-                                        style: TextStyle(
-                                          fontSize: 20,
-                                          fontFamily: 'Lexend',
-                                          fontWeight: FontWeight.bold,
-                                          color: primaryGreen,
-                                        ),
-                                      ),
-                                      Text(
-                                        'Estás usando una sesión de invitado.',
-                                        style: TextStyle(
-                                          fontSize: 14,
-                                          fontFamily: 'Inter',
-                                          color: grayText,
-                                        ),
-                                      ),
-                                    ],
-                                  );
-                                }
-                                if (profileBloc.isLoading) {
-                                  return const Row(
-                                    children: [
-                                      SizedBox(
-                                        width: 20,
-                                        height: 20,
-                                        child: CircularProgressIndicator(
-                                          strokeWidth: 2,
-                                        ),
-                                      ),
-                                      SizedBox(width: 10),
-                                      Text('Cargando perfil...'),
-                                    ],
-                                  );
-                                }
-
-                                final profile = profileBloc.profile;
-                                if (profile == null) {
-                                  return Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        profileBloc.errorMessage ??
-                                            'No hay datos del perfil.',
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontFamily: 'Inter',
-                                          color: grayText,
-                                        ),
-                                      ),
-                                      if (widget.accessToken != null &&
-                                          widget.accessToken!.trim().isNotEmpty)
-                                        TextButton(
-                                          onPressed: () => profileBloc
-                                              .loadProfile(widget.accessToken),
-                                          child: const Text('Reintentar'),
-                                        ),
-                                    ],
-                                  );
-                                }
-
-                                return Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      profile.name.isEmpty
-                                          ? profile.username
-                                          : profile.name,
-                                      style: const TextStyle(
-                                        fontSize: 20,
-                                        fontFamily: 'Lexend',
-                                        fontWeight: FontWeight.bold,
-                                        color: primaryGreen,
-                                      ),
-                                    ),
-                                    Text(
-                                      profile.email,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontFamily: 'Inter',
-                                        color: grayText,
-                                      ),
-                                    ),
-                                    const Text(
-                                      'Nivel: Oro',
-                                      style: TextStyle(
-                                        fontSize: 16,
-                                        fontFamily: 'Inter',
-                                        color: grayText,
-                                      ),
-                                    ),
-                                  ],
-                                );
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 30),
-                      SizedBox(
-                        height: 72,
-                        child: ListenableBuilder(
-                          listenable: profileBloc,
-                          builder: (context, child) {
-                            final currentProfile = profileBloc.profile;
-
-                            return OutlinedButton(
-                              onPressed: currentProfile == null
-                                  ? null
-                                  : () async {
-                                      final saved = await Navigator.push<bool>(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) => EditarPerfil(
-                                            profile: currentProfile,
-                                            updateUserProfile:
-                                                widget.updateUserProfile,
-                                            accessToken: widget.accessToken,
-                                          ),
-                                        ),
-                                      );
-
-                                      if (!mounted || saved != true) return;
-                                      await profileBloc.loadProfile(
-                                        widget.accessToken,
-                                      );
-                                    },
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                ),
-                                side: const BorderSide(color: Colors.black26),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
-                              child: Row(
+                      ListenableBuilder(
+                        listenable: profileBloc,
+                        builder: (context, child) {
+                          final profile =
+                              widget.isGuest || profileBloc.isLoading
+                              ? null
+                              : profileBloc.profile;
+                          final level = profile?.level;
+                          final points = profile?.points;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
                                 children: [
-                                  Container(
-                                    width: 56,
-                                    height: 56,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: Colors.white,
-                                      border: Border.all(color: Colors.black26),
+                                  _profileAvatar(level),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: _profileIdentity(
+                                      context,
+                                      profileBloc,
+                                      profile,
                                     ),
-                                    child: const Icon(
-                                      Icons.person_outline,
-                                      size: 30,
-                                      color: primaryGreen,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 16),
-                                  const Expanded(
-                                    child: Column(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          'Datos personales',
-                                          style: TextStyle(
-                                            fontSize: 20,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.black,
-                                          ),
-                                        ),
-                                        Text(
-                                          'Edita tu información personal',
-                                          style: TextStyle(
-                                            fontSize: 14,
-                                            color: grayText,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  const Icon(
-                                    Icons.chevron_right,
-                                    color: primaryGreen,
                                   ),
                                 ],
                               ),
-                            );
-                          },
-                        ),
+                              if (level != null && points != null) ...[
+                                const SizedBox(height: 12),
+                                _rankProgress(context, level, points),
+                              ],
+                            ],
+                          );
+                        },
                       ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        height: 72,
-                        child: OutlinedButton(
-                          onPressed: () {
-                            if (widget.isGuest) return;
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => PasswordResetScreen(
-                                  baseUrl:
-                                      widget.backendBaseUrl ??
-                                      Uri.parse(
-                                        const String.fromEnvironment(
-                                          'WAYGO_API_BASE_URL',
-                                          defaultValue: 'http://localhost:8080',
+                      const SizedBox(height: 30),
+                      ListenableBuilder(
+                        listenable: profileBloc,
+                        builder: (context, child) {
+                          final currentProfile = profileBloc.profile;
+                          return _ProfileMenuButton(
+                            icon: Icons.person_outline,
+                            title: context.l10n.personalDetails,
+                            subtitle: context.l10n.editPersonalDetails,
+                            onPressed: currentProfile == null
+                                ? null
+                                : () async {
+                                    final saved = await Navigator.push<bool>(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) => EditarPerfil(
+                                          profile: currentProfile,
+                                          updateUserProfile:
+                                              widget.updateUserProfile,
+                                          accessToken: widget.accessToken,
                                         ),
                                       ),
-                                  initialEmail: profileBloc.profile?.email,
-                                ),
-                              ),
-                            );
-                          },
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            side: const BorderSide(color: Colors.black26),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 56,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Colors.white,
-                                  border: Border.all(color: Colors.black26),
-                                ),
-                                child: const Icon(
-                                  Icons.security,
-                                  size: 30,
-                                  color: primaryGreen,
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              const Expanded(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Seguridad',
-                                      style: TextStyle(
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.black,
-                                      ),
-                                    ),
-                                    Text(
-                                      'Cambia tu contraseña',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: grayText,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const Icon(
-                                Icons.chevron_right,
-                                color: primaryGreen,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        height: 72,
-                        child: OutlinedButton(
-                          onPressed: () {
-                            // Configurar seguridad
-                          },
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            side: const BorderSide(color: Colors.black26),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 56,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Colors.white,
-                                  border: Border.all(color: Colors.black26),
-                                ),
-                                child: const Icon(
-                                  Icons.language,
-                                  size: 30,
-                                  color: primaryGreen,
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              Expanded(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'Idioma',
-                                      style: TextStyle(
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.black,
-                                      ),
-                                    ),
-                                    ListenableBuilder(
-                                      listenable: profileBloc,
-                                      builder: (context, child) => Text(
-                                        profileBloc.profile?.languageDisplay ??
-                                            'Idioma de la cuenta',
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          color: grayText,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const Icon(
-                                Icons.chevron_right,
-                                color: primaryGreen,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      SizedBox(
-                        height: 72,
-                        child: OutlinedButton(
-                          onPressed: () {
-                            // Ayuda
-                          },
-                          style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(horizontal: 16),
-                            side: const BorderSide(color: Colors.black26),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 56,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: Colors.white,
-                                  border: Border.all(color: Colors.black26),
-                                ),
-                                child: const Icon(
-                                  Icons.help,
-                                  size: 30,
-                                  color: primaryGreen,
-                                ),
-                              ),
-                              const SizedBox(width: 16),
-                              const Expanded(
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'Ayuda',
-                                      style: TextStyle(
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.bold,
-                                        color: Colors.black,
-                                      ),
-                                    ),
-                                    Text(
-                                      'Ayuda y soporte, sobre WayGo',
-                                      style: TextStyle(
-                                        fontSize: 14,
-                                        color: grayText,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const Icon(
-                                Icons.chevron_right,
-                                color: primaryGreen,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                                    );
 
+                                    if (!mounted || saved != true) return;
+                                    await profileBloc.loadProfile(
+                                      widget.accessToken,
+                                    );
+                                  },
+                          );
+                        },
+                      ),
+                      const SizedBox(height: 16),
+                      _ProfileMenuButton(
+                        icon: Icons.security,
+                        title: context.l10n.security,
+                        subtitle: isGoogleSession
+                            ? context.l10n.googleSessionPasswordHelp
+                            : context.l10n.changeYourPassword,
+                        onPressed: !widget.isGuest
+                            ? () {
+                                if (isGoogleSession) {
+                                  _showGooglePasswordHelp();
+                                  return;
+                                }
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => PasswordResetScreen(
+                                      baseUrl:
+                                          widget.backendBaseUrl ??
+                                          Uri.parse(
+                                            const String.fromEnvironment(
+                                              'WAYGO_API_BASE_URL',
+                                              defaultValue:
+                                                  'http://localhost:8080',
+                                            ),
+                                          ),
+                                      initialEmail: profileBloc.profile?.email,
+                                    ),
+                                  ),
+                                );
+                              }
+                            : null,
+                      ),
+                      const SizedBox(height: 16),
+                      _ProfileMenuButton(
+                        icon: Icons.language,
+                        title: context.l10n.language,
+                        subtitle:
+                            AppLanguage.labels[AppLanguage.of(context)
+                                .value
+                                .languageCode]!,
+                        onPressed: _savingLanguage ? null : _selectLanguage,
+                      ),
                       const Spacer(),
                       const SizedBox(height: 24),
 
@@ -599,53 +371,57 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
                       ListenableBuilder(
                         listenable: profileBloc,
                         builder: (context, child) {
-                          return SizedBox(
-                            height: 56,
-                            child: OutlinedButton(
-                              onPressed: profileBloc.isLoggingOut
-                                  ? null
-                                  : _handleLogout,
-                              style: OutlinedButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                side: const BorderSide(
-                                  color: Colors.red,
-                                  width: 1.5,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
+                          return OutlinedButton(
+                            onPressed: profileBloc.isLoggingOut
+                                ? null
+                                : _handleLogout,
+                            style: OutlinedButton.styleFrom(
+                              minimumSize: const Size(0, 56),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 8,
                               ),
-                              child: profileBloc.isLoggingOut
-                                  ? const SizedBox(
-                                      width: 24,
-                                      height: 24,
-                                      child: CircularProgressIndicator(
+                              backgroundColor: Colors.white,
+                              side: const BorderSide(
+                                color: Colors.red,
+                                width: 1.5,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                            ),
+                            child: profileBloc.isLoggingOut
+                                ? const SizedBox(
+                                    width: 24,
+                                    height: 24,
+                                    child: CircularProgressIndicator(
+                                      color: Colors.red,
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Row(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      const Icon(
+                                        Icons.logout,
                                         color: Colors.red,
-                                        strokeWidth: 2,
+                                        size: 24,
                                       ),
-                                    )
-                                  : const Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.center,
-                                      children: [
-                                        Icon(
-                                          Icons.logout,
-                                          color: Colors.red,
-                                          size: 24,
-                                        ),
-                                        SizedBox(width: 8),
-                                        Text(
-                                          'Cerrar Sesión',
-                                          style: TextStyle(
+                                      const SizedBox(width: 8),
+                                      Flexible(
+                                        child: Text(
+                                          context.l10n.signOut,
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
                                             fontSize: 16,
                                             fontFamily: 'Inter',
                                             fontWeight: FontWeight.bold,
                                             color: Colors.red,
                                           ),
                                         ),
-                                      ],
-                                    ),
-                            ),
+                                      ),
+                                    ],
+                                  ),
                           );
                         },
                       ),
@@ -662,6 +438,208 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
         selectedIndex: 3,
         onDestinationSelected: _navigateFromProfile,
       ),
+    );
+  }
+
+  Color _rankColor(ProfileLevel level) => switch (level) {
+    ProfileLevel.iron => const Color(0xFF58646E),
+    ProfileLevel.bronze => const Color(0xFFAE6033),
+    ProfileLevel.silver => const Color(0xFF758A9E),
+    ProfileLevel.gold => const Color(0xFFAD7900),
+    ProfileLevel.platinum => const Color(0xFF2C807B),
+  };
+
+  Widget _profileAvatar(ProfileLevel? level) {
+    if (level == null) {
+      return const Icon(Icons.account_circle, size: 80, color: _primaryGreen);
+    }
+
+    final color = _rankColor(level);
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: SweepGradient(
+          colors: [color, Color.lerp(color, Colors.white, 0.45)!, color],
+        ),
+      ),
+      child: const DecoratedBox(
+        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white),
+        child: Padding(
+          padding: EdgeInsets.all(2),
+          child: CircleAvatar(
+            radius: 35,
+            backgroundColor: _primaryGreen,
+            foregroundColor: Colors.white,
+            child: Icon(Icons.person, size: 48),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _rankProgress(BuildContext context, ProfileLevel level, int points) {
+    final next = level.next;
+    final color = _rankColor(level);
+    final progress = next == null
+        ? 1.0
+        : ((points - level.minimumPoints) /
+                  (next.minimumPoints - level.minimumPoints))
+              .clamp(0.0, 1.0)
+              .toDouble();
+    final l10n = context.l10n;
+    final status = next == null
+        ? l10n.profileMaxRank
+        : l10n.profilePointsToNext(
+            (next.minimumPoints - points).clamp(0, next.minimumPoints),
+          );
+    const textStyle = TextStyle(color: _grayText, fontSize: 13);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        LinearProgressIndicator(
+          value: progress,
+          color: color,
+          backgroundColor: color.withValues(alpha: 0.16),
+          minHeight: 8,
+          borderRadius: BorderRadius.circular(4),
+          semanticsLabel: status,
+        ),
+        const SizedBox(height: 6),
+        Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          spacing: 12,
+          runSpacing: 4,
+          children: [
+            Text(l10n.profilePointsTotal(points), style: textStyle),
+            Text(status, style: textStyle),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _profileIdentity(
+    BuildContext context,
+    ConsultarPerfilBloc profileBloc,
+    UserProfile? profile,
+  ) {
+    if (widget.isGuest) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.l10n.guest,
+            style: TextStyle(
+              fontSize: 20,
+              fontFamily: 'Lexend',
+              fontWeight: FontWeight.bold,
+              color: _primaryGreen,
+            ),
+          ),
+          Text(
+            context.l10n.guestSession,
+            style: TextStyle(
+              fontSize: 14,
+              fontFamily: 'Inter',
+              color: _grayText,
+            ),
+          ),
+        ],
+      );
+    }
+    if (profileBloc.isLoading) {
+      return Row(
+        children: [
+          SizedBox(
+            width: 20,
+            height: 20,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          ),
+          SizedBox(width: 10),
+          Flexible(child: Text(context.l10n.loadingProfile)),
+        ],
+      );
+    }
+
+    if (profile == null) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            context.localizedMessage(profileBloc.errorMessage) ??
+                context.l10n.noProfileData,
+            style: const TextStyle(
+              fontSize: 14,
+              fontFamily: 'Inter',
+              color: _grayText,
+            ),
+          ),
+          if (widget.accessToken != null &&
+              widget.accessToken!.trim().isNotEmpty)
+            TextButton(
+              onPressed: () => profileBloc.loadProfile(widget.accessToken),
+              child: Text(context.l10n.retry),
+            ),
+        ],
+      );
+    }
+
+    final level = profile.level;
+    final l10n = context.l10n;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          profile.name.isEmpty ? profile.username : profile.name,
+          style: const TextStyle(
+            fontSize: 20,
+            fontFamily: 'Lexend',
+            fontWeight: FontWeight.bold,
+            color: _primaryGreen,
+          ),
+        ),
+        Text(
+          profile.email,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 16,
+            fontFamily: 'Inter',
+            color: _grayText,
+          ),
+        ),
+        if (level != null)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  switch (level) {
+                    ProfileLevel.iron => l10n.ironLevel,
+                    ProfileLevel.bronze => l10n.bronzeLevel,
+                    ProfileLevel.silver => l10n.silverLevel,
+                    ProfileLevel.gold => l10n.goldLevel,
+                    ProfileLevel.platinum => l10n.platinumLevel,
+                  },
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontFamily: 'Inter',
+                    color: _grayText,
+                  ),
+                ),
+              ),
+              IconButton(
+                tooltip: l10n.profilePointsTitle,
+                onPressed: _showProfilePointsHelp,
+                icon: const Icon(Icons.info_outline),
+                iconSize: 18,
+                color: _primaryGreen,
+              ),
+            ],
+          ),
+      ],
     );
   }
 
@@ -727,5 +705,69 @@ class ConsultarPerfilState extends State<ConsultarPerfil> {
         ),
       );
     }
+  }
+}
+
+class _ProfileMenuButton extends StatelessWidget {
+  const _ProfileMenuButton({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton(
+      onPressed: onPressed,
+      style: OutlinedButton.styleFrom(
+        minimumSize: const Size(0, 72),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        side: const BorderSide(color: Colors.black26),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 56,
+            height: 56,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white,
+              border: Border.all(color: Colors.black26),
+            ),
+            child: Icon(icon, size: 30, color: _primaryGreen),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black,
+                  ),
+                ),
+                Text(
+                  subtitle,
+                  style: const TextStyle(fontSize: 14, color: _grayText),
+                ),
+              ],
+            ),
+          ),
+          if (onPressed != null)
+            const Icon(Icons.chevron_right, color: _primaryGreen),
+        ],
+      ),
+    );
   }
 }

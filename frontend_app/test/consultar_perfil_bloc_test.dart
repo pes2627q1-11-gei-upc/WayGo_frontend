@@ -35,8 +35,9 @@ class UserInfoFalso implements UserInfoAdp {
   Future<UserProfile> updateProfile(
     String accessToken,
     String? name,
-    String? username,
-  ) async {
+    String? username, {
+    String? language,
+  }) async {
     return getProfile(accessToken);
   }
 }

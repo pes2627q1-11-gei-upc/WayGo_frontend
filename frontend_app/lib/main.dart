@@ -6,19 +6,23 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'ui/widgets/system_bars.dart';
-
-import 'package:waygo/ui/screens/home_screen.dart';
-
 import 'data/repositories/session_store.dart';
-import 'firebase_options.dart';
+import 'domain/adapters/account_blocked.dart';
 import 'domain/models/availability_alert.dart';
-import 'ui/screens/session_gate.dart';
+import 'firebase_options.dart';
+import 'l10n/app_localizations.dart';
+import 'l10n/localizations.dart';
+import 'ui/controllers/app_language.dart';
 import 'ui/navigation/map_route_observer.dart';
 import 'ui/navigation/password_reset_route.dart';
 import 'ui/navigation/place_link.dart';
+import 'ui/screens/home_screen.dart';
+import 'ui/screens/session_gate.dart';
+import 'ui/widgets/account_blocked_notice.dart';
+import 'ui/widgets/system_bars.dart';
 
 final _navigator = GlobalKey<NavigatorState>();
+bool _blockedNoticeVisible = false;
 OverlayEntry? _availabilityBanner;
 Timer? _availabilityBannerTimer;
 
@@ -98,7 +102,7 @@ void _showAvailabilityBanner({
                             ),
                           ),
                           IconButton(
-                            tooltip: 'Cerrar aviso',
+                            tooltip: context.l10n.closeAlert,
                             color: const Color(0xFF2B4E3E),
                             onPressed: _dismissAvailabilityBanner,
                             icon: const Icon(Icons.close),
@@ -115,7 +119,7 @@ void _showAvailabilityBanner({
                             _dismissAvailabilityBanner();
                             onViewStation();
                           },
-                          child: const Text('Ver estación'),
+                          child: Text(context.l10n.viewStation),
                         ),
                       ),
                     ],
@@ -181,7 +185,7 @@ Future<void> _listenForAvailabilityAlerts() async {
   }
 }
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -195,14 +199,41 @@ void main() {
   final backendBaseUrl = envUrl.isNotEmpty ? envUrl : defaultUrl;
 
   SessionStore.instance.addListener(() {
-    _dismissAvailabilityBanner();
-    _navigator.currentState?.pushAndRemoveUntil(
-      MaterialPageRoute(
-        builder: (_) => HomeScreen(backendBaseUrl: Uri.parse(backendBaseUrl)),
-      ),
-      (_) => false,
-    );
+    final session = SessionStore.instance.session;
+    if (session == null) {
+      _blockedNoticeVisible = false;
+      _dismissAvailabilityBanner();
+      _navigator.currentState?.pushAndRemoveUntil(
+        MaterialPageRoute(
+          builder: (_) => HomeScreen(backendBaseUrl: Uri.parse(backendBaseUrl)),
+        ),
+        (_) => false,
+      );
+      return;
+    }
+    if (!session.isBlocked) {
+      _blockedNoticeVisible = false;
+      return;
+    }
+    if (_blockedNoticeVisible) return;
+    _blockedNoticeVisible = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final context = _navigator.currentContext;
+      if (context == null || SessionStore.instance.session?.isBlocked != true) {
+        _blockedNoticeVisible = false;
+        return;
+      }
+      unawaited(
+        showAccountBlockedNotice(
+          context,
+          AccountBlockedException(
+            SessionStore.instance.accountBlockedMessage ?? '',
+          ),
+        ),
+      );
+    });
   });
+  await AppLanguage.instance.restore();
   runApp(MyApp(backendBaseUrl: Uri.parse(backendBaseUrl)));
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -212,13 +243,27 @@ void main() {
 }
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key, required this.backendBaseUrl});
+  const MyApp({super.key, required this.backendBaseUrl, this.language});
 
   final Uri backendBaseUrl;
+  final AppLanguage? language;
 
   @override
   Widget build(BuildContext context) {
+    final appLanguage = language ?? AppLanguage.instance;
+    return AppLanguageScope(
+      language: appLanguage,
+      child: Builder(
+        builder: (context) => _buildApp(AppLanguage.of(context).value),
+      ),
+    );
+  }
+
+  Widget _buildApp(Locale locale) {
     return MaterialApp(
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       navigatorKey: _navigator,
       navigatorObservers: [mapRouteObserver],
       onGenerateRoute: (settings) => settings.name == '/'

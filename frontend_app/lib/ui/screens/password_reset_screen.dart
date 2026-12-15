@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
+import 'package:waygo/l10n/localizations.dart';
 
 import '../../data/repositories/api_password_reset_impl.dart';
 import '../../data/repositories/session_store.dart';
 import '../../domain/adapters/password_reset.dart';
+import '../../domain/models/auth_session.dart';
 import '../controllers/password_reset_bloc.dart';
 import 'login_screen.dart';
+import 'map_screen.dart';
 
 class PasswordResetScreen extends StatefulWidget {
   const PasswordResetScreen({
@@ -14,16 +17,18 @@ class PasswordResetScreen extends StatefulWidget {
     this.link,
     this.confirmMode = false,
     this.source,
-    this.finishSession,
+    this.restoreSession,
     this.onLogin,
+    this.onContinue,
   });
   final Uri baseUrl;
   final String? initialEmail;
   final PasswordResetLink? link;
   final bool confirmMode;
   final PasswordReset? source;
-  final Future<void> Function()? finishSession;
+  final Future<AuthSession?> Function()? restoreSession;
   final VoidCallback? onLogin;
+  final ValueChanged<AuthSession>? onContinue;
 
   @override
   State<PasswordResetScreen> createState() => _PasswordResetScreenState();
@@ -35,6 +40,7 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
   final _confirmation = TextEditingController();
   late final PasswordResetBloc _bloc;
   bool _showPassword = false;
+  bool _showConfirmation = false;
   static const _forest = Color(0xFF2B4E3E);
   static const _green = Color(0xFF6BA747);
 
@@ -44,22 +50,41 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
     _email.text = widget.initialEmail ?? '';
     _bloc = PasswordResetBloc(
       widget.source ?? ApiPasswordResetImpl(baseUrl: widget.baseUrl),
-      finishSession: widget.finishSession ?? _finishSession,
+      restoreSession: widget.restoreSession ?? _restoreSession,
     );
   }
 
-  Future<void> _finishSession() async {
+  Future<AuthSession?> _restoreSession() async {
     final store = SessionStore.instance;
-    final session = store.session;
     try {
-      if (session != null) {
-        await store.logout(widget.baseUrl, session.refresh, session.access);
-      }
-    } catch (_) {
-      // El backend ya ha invalidado los refresh tokens al cambiar la contraseña.
-    } finally {
-      await store.clear();
+      if (store.session == null) return await store.restore(widget.baseUrl);
+      await store.access(widget.baseUrl);
+      return store.session;
+    } on SessionRejected {
+      return null;
     }
+  }
+
+  void _continue() {
+    final session = _bloc.retainedSession;
+    if (session == null) {
+      _login();
+      return;
+    }
+    if (widget.onContinue != null) {
+      widget.onContinue!(session);
+      return;
+    }
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(
+        builder: (_) => MapScreen(
+          baseUrl: widget.baseUrl,
+          accessToken: session.access,
+          refreshToken: session.refresh,
+        ),
+      ),
+      (_) => false,
+    );
   }
 
   void _login() {
@@ -90,7 +115,22 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
         _confirmation.clear();
       }
     } else {
-      await _bloc.request(_email.text);
+      final sent = await _bloc.request(_email.text);
+      if (!mounted || !sent) return;
+      await showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          icon: const Icon(Icons.mark_email_read_outlined, color: _forest),
+          title: Text(context.l10n.passwordResetRequestSent),
+          content: Text(context.l10n.passwordResetSentHelp),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(context.l10n.accept),
+            ),
+          ],
+        ),
+      );
     }
   }
 
@@ -104,14 +144,28 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
     super.dispose();
   }
 
-  InputDecoration _decoration(String label, String field, IconData icon) =>
-      InputDecoration(
-        labelText: label,
-        prefixIcon: Icon(icon, color: _forest),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-        errorText: _bloc.fieldErrors[field],
-        errorMaxLines: 5,
-      );
+  InputDecoration _decoration(
+    String label,
+    String field,
+    IconData icon, {
+    Widget? suffixIcon,
+  }) => InputDecoration(
+    labelText: label,
+    prefixIcon: Icon(icon, color: _forest),
+    suffixIcon: suffixIcon,
+    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+    errorText: context.localizedMessage(_bloc.fieldErrors[field]),
+    errorMaxLines: 5,
+  );
+
+  Widget _visibilityButton(bool visible, VoidCallback toggle) => IconButton(
+    tooltip: visible ? context.l10n.hidePassword : context.l10n.showPassword,
+    icon: Icon(
+      visible ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+    ),
+    color: _forest,
+    onPressed: _bloc.busy ? null : toggle,
+  );
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -127,8 +181,8 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
             backgroundColor: const Color(0xFFF7F9F6),
             foregroundColor: _forest,
             automaticallyImplyLeading: !_bloc.busy && !_bloc.completed,
-            title: const Text(
-              'Cambiar contraseña',
+            title: Text(
+              context.l10n.changePassword,
               style: TextStyle(fontWeight: FontWeight.w700),
             ),
           ),
@@ -152,8 +206,8 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
                       ),
                       const SizedBox(height: 24),
                       if (_bloc.completed) ...[
-                        const Text(
-                          'Contraseña actualizada',
+                        Text(
+                          context.l10n.passwordUpdated,
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 22,
@@ -162,23 +216,27 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        const Text(
-                          'Inicia sesión nuevamente con tu nueva contraseña.',
+                        Text(
+                          _bloc.sessionCheckFailed
+                              ? context.l10n.passwordResetSessionCheckError
+                              : _bloc.retainedSession == null
+                              ? context.l10n.signInWithNewPassword
+                              : context.l10n.passwordResetSessionRetained,
                           textAlign: TextAlign.center,
                         ),
                       ] else if (invalid) ...[
-                        const Text(
-                          'El enlace no es válido o ha caducado.',
+                        Text(
+                          context.l10n.expiredLink,
                           textAlign: TextAlign.center,
                         ),
                         const SizedBox(height: 12),
-                        const Text(
-                          'Solicita un enlace nuevo para continuar.',
+                        Text(
+                          context.l10n.requestNewLinkToContinue,
                           textAlign: TextAlign.center,
                         ),
                       ] else if (widget.confirmMode) ...[
-                        const Text(
-                          'Elige tu nueva contraseña',
+                        Text(
+                          context.l10n.chooseNewPassword,
                           style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w700,
@@ -186,9 +244,7 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        const Text(
-                          'Utiliza al menos 8 caracteres. Evita contraseñas comunes, solo números o datos personales.',
-                        ),
+                        Text(context.l10n.newPasswordHelp),
                         const SizedBox(height: 24),
                         TextField(
                           controller: _password,
@@ -198,9 +254,15 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
                           enableSuggestions: false,
                           autofillHints: const [AutofillHints.newPassword],
                           decoration: _decoration(
-                            'Nueva contraseña',
+                            context.l10n.newPassword,
                             'new_password',
                             Icons.lock_outline,
+                            suffixIcon: _visibilityButton(
+                              _showPassword,
+                              () => setState(
+                                () => _showPassword = !_showPassword,
+                              ),
+                            ),
                           ),
                           textInputAction: TextInputAction.next,
                         ),
@@ -208,34 +270,29 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
                         TextField(
                           controller: _confirmation,
                           enabled: !_bloc.busy,
-                          obscureText: !_showPassword,
+                          obscureText: !_showConfirmation,
                           autocorrect: false,
                           enableSuggestions: false,
                           decoration: _decoration(
-                            'Repite la nueva contraseña',
+                            context.l10n.repeatNewPassword,
                             'confirmation',
                             Icons.lock_outline,
+                            suffixIcon: _visibilityButton(
+                              _showConfirmation,
+                              () => setState(
+                                () => _showConfirmation = !_showConfirmation,
+                              ),
+                            ),
                           ),
                           onSubmitted: (_) {
                             if (!_bloc.busy) _submit();
                           },
                         ),
-                        CheckboxListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: const Text('Mostrar contraseña'),
-                          value: _showPassword,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          onChanged: _bloc.busy
-                              ? null
-                              : (value) => setState(
-                                  () => _showPassword = value ?? false,
-                                ),
-                        ),
                       ] else ...[
                         Text(
                           _bloc.linkSent
-                              ? 'Revisa tu correo'
-                              : 'Te enviaremos un enlace',
+                              ? context.l10n.checkEmail
+                              : context.l10n.weWillSendLink,
                           style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w700,
@@ -245,8 +302,8 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
                         const SizedBox(height: 12),
                         Text(
                           _bloc.linkSent
-                              ? 'Si existe una cuenta asociada a ese correo, recibirás un enlace para cambiar la contraseña. Revisa también la carpeta de spam.'
-                              : 'Introduce el correo de tu cuenta de WayGo. Recibirás un enlace para elegir una contraseña nueva.',
+                              ? context.l10n.passwordResetSentHelp
+                              : context.l10n.passwordResetRequestHelp,
                         ),
                         const SizedBox(height: 24),
                         TextField(
@@ -256,7 +313,7 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
                           autocorrect: false,
                           autofillHints: const [AutofillHints.email],
                           decoration: _decoration(
-                            'Correo electrónico',
+                            context.l10n.email,
                             'email',
                             Icons.mail_outline,
                           ),
@@ -265,8 +322,8 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
                           },
                         ),
                         const SizedBox(height: 16),
-                        const Text(
-                          'Si accedes únicamente con Google, gestiona tu contraseña desde tu cuenta de Google.',
+                        Text(
+                          context.l10n.googlePasswordHelp,
                           style: TextStyle(color: Colors.black54, fontSize: 13),
                         ),
                       ],
@@ -275,7 +332,7 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
                         Semantics(
                           liveRegion: true,
                           child: Text(
-                            _bloc.error!,
+                            context.localizedMessage(_bloc.error)!,
                             style: const TextStyle(color: Colors.red),
                           ),
                         ),
@@ -290,7 +347,9 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
                         onPressed: _bloc.busy
                             ? null
                             : _bloc.completed
-                            ? _login
+                            ? _bloc.sessionCheckFailed
+                                  ? _bloc.retrySession
+                                  : _continue
                             : invalid
                             ? _requestNewLink
                             : _submit,
@@ -304,14 +363,18 @@ class _PasswordResetScreenState extends State<PasswordResetScreen> {
                               )
                             : Text(
                                 _bloc.completed
-                                    ? 'Ir a iniciar sesión'
+                                    ? _bloc.sessionCheckFailed
+                                          ? context.l10n.retry
+                                          : _bloc.retainedSession != null
+                                          ? context.l10n.passwordResetContinue
+                                          : context.l10n.goToSignIn
                                     : invalid
-                                    ? 'Solicitar otro enlace'
+                                    ? context.l10n.requestAnotherLink
                                     : widget.confirmMode
-                                    ? 'Guardar nueva contraseña'
+                                    ? context.l10n.saveNewPassword
                                     : _bloc.linkSent
-                                    ? 'Reenviar enlace'
-                                    : 'Enviar enlace',
+                                    ? context.l10n.passwordResetResendEmail
+                                    : context.l10n.passwordResetSendEmail,
                               ),
                       ),
                     ],

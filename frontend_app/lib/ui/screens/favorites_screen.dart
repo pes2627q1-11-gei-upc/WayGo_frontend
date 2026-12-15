@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:waygo/l10n/localizations.dart';
 
 import '../../data/repositories/api_favorites_impl.dart';
+import '../../data/repositories/api_map_places_impl.dart';
+import '../../data/repositories/api_availability_alerts.dart';
 import '../../domain/adapters/favorites.dart';
 import '../../domain/models/map_place.dart';
 import '../controllers/favorites_bloc.dart';
@@ -31,6 +34,25 @@ class FavoritesScreen extends StatefulWidget {
 
 class _FavoritesScreenState extends State<FavoritesScreen> {
   late final FavoritesBloc _bloc;
+  bool _openingDetails = false;
+
+  Uri get _baseUrl => widget.baseUrl ?? Uri.parse('http://localhost:8080');
+
+  Future<T> _withAlerts<T>(
+    Future<T> Function(ApiAvailabilityAlerts) action,
+  ) async {
+    final api = ApiAvailabilityAlerts(
+      baseUrl: _baseUrl,
+      accessToken: widget.accessToken ?? '',
+      isGuest: widget.isGuest,
+    );
+    try {
+      return await action(api);
+    } finally {
+      api.dispose();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -73,9 +95,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('No se pudo abrir Google Maps. Inténtalo de nuevo.'),
-          ),
+          SnackBar(content: Text(context.l10n.googleMapsOpenRetry)),
         );
       }
     }
@@ -85,20 +105,20 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('¿Eliminar de favoritos?'),
+        title: Text(context.l10n.removeFavoriteTitle),
         content: Text(
           place.kind == PlaceKind.charger
-              ? 'Este punto de carga dejará de aparecer en tus favoritos.'
-              : 'Esta estación dejará de aparecer en tus favoritos.',
+              ? context.l10n.removeFavoriteCharger
+              : context.l10n.removeFavoriteStation,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Eliminar'),
+            child: Text(context.l10n.delete),
           ),
         ],
       ),
@@ -108,31 +128,78 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
     await _bloc.setFavorite(place, false);
   }
 
-  void _details(MapPlace place) => Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (detailContext) => PlaceDetailsScreen(
-        place: place,
-        demoData: false,
-        baseUrl: widget.baseUrl,
-        accessToken: widget.accessToken,
-        favoritesBloc: _bloc,
-        onDirections: () => _directions(place),
-        onDestinationSelected: (index) {
-          Navigator.pop(detailContext);
-          if (index != 2) widget.onDestinationSelected(index);
-        },
-      ),
-    ),
-  );
+  Future<void> _details(MapPlace savedPlace) async {
+    if (_openingDetails || _bloc.loading || _bloc.busy) return;
+    final route = ModalRoute.of(context);
+    setState(() => _openingDetails = true);
+    try {
+      // El detalle se consulta de nuevo para no mostrar la disponibilidad de la lista.
+      MapPlace? place = savedPlace;
+      if (widget.source == null || widget.source is ApiFavoritesImpl) {
+        final api = ApiMapPlacesImpl(baseUrl: _baseUrl);
+        try {
+          place = await api.getPlace(savedPlace);
+        } finally {
+          api.dispose();
+        }
+      }
+      if (!mounted || route?.isCurrent != true) return;
+      if (place == null ||
+          place.id != savedPlace.id ||
+          place.kind != savedPlace.kind) {
+        throw StateError('Punto no disponible');
+      }
+      final currentPlace = place;
+      _bloc.updatePlace(currentPlace);
+      final canManageAlerts =
+          !widget.isGuest && widget.accessToken?.isNotEmpty == true;
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(
+          builder: (detailContext) => PlaceDetailsScreen(
+            place: currentPlace,
+            demoData: false,
+            baseUrl: _baseUrl,
+            accessToken: widget.accessToken,
+            isGuest: widget.isGuest,
+            selectedNavigationIndex: 2,
+            favoritesBloc: _bloc,
+            loadAvailabilityAlertActive: canManageAlerts
+                ? () => _withAlerts((api) => api.isActiveFor(currentPlace))
+                : null,
+            createAvailabilityAlert: canManageAlerts
+                ? () => _withAlerts((api) => api.create(currentPlace))
+                : null,
+            deactivateAvailabilityAlert: canManageAlerts
+                ? () => _withAlerts((api) => api.deleteForPlace(currentPlace))
+                : null,
+            onDirections: () => _directions(currentPlace),
+            onDestinationSelected: (index) {
+              Navigator.pop(detailContext);
+              if (index != 2) widget.onDestinationSelected(index);
+            },
+          ),
+        ),
+      );
+    } catch (_) {
+      if (mounted && route?.isCurrent == true) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.favoriteDetailLoadError)),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _openingDetails = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     backgroundColor: const Color(0xFFF7F9F6),
     appBar: AppBar(
       automaticallyImplyLeading: false,
       backgroundColor: const Color(0xFFF7F9F6),
-      title: const Text(
-        'Favoritos',
+      title: Text(
+        context.l10n.favorites,
         style: TextStyle(
           color: Color(0xFF2B4E3E),
           fontSize: 25,
@@ -141,11 +208,11 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
       ),
     ),
     body: widget.isGuest
-        ? const Center(
+        ? Center(
             child: Padding(
               padding: EdgeInsets.all(24),
               child: Text(
-                'Inicia sesión con una cuenta registrada para gestionar tus favoritos.',
+                context.l10n.signInToManageFavorites,
                 textAlign: TextAlign.center,
               ),
             ),
@@ -159,7 +226,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '${_bloc.places.length} ${_bloc.places.length == 1 ? 'ubicación guardada' : 'ubicaciones guardadas'}',
+                      context.l10n.savedLocationCount(_bloc.places.length),
                       style: const TextStyle(
                         color: Colors.black54,
                         fontSize: 12,
@@ -168,18 +235,22 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                   ],
                 ),
               ),
-              if (_bloc.busy) const LinearProgressIndicator(),
+              if (_bloc.busy || _openingDetails)
+                const LinearProgressIndicator(),
               if (_bloc.error != null)
                 Padding(
                   padding: const EdgeInsets.all(16),
                   child: Column(
                     children: [
-                      Text(_bloc.error!, textAlign: TextAlign.center),
+                      Text(
+                        context.localizedMessage(_bloc.error)!,
+                        textAlign: TextAlign.center,
+                      ),
                       TextButton(
                         onPressed: _bloc.loading || _bloc.busy
                             ? null
                             : _bloc.load,
-                        child: const Text('Reintentar'),
+                        child: Text(context.l10n.retry),
                       ),
                     ],
                   ),
@@ -188,13 +259,15 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                 child: _bloc.loading && _bloc.places.isEmpty
                     ? const Center(child: CircularProgressIndicator())
                     : RefreshIndicator(
-                        onRefresh: _bloc.load,
+                        onRefresh: () async {
+                          if (!_openingDetails) await _bloc.load();
+                        },
                         child: ListView(
                           padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
                           physics: const AlwaysScrollableScrollPhysics(),
                           children: [
                             if (_bloc.places.isEmpty && _bloc.error == null)
-                              const Padding(
+                              Padding(
                                 padding: EdgeInsets.symmetric(vertical: 64),
                                 child: Column(
                                   children: [
@@ -205,7 +278,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                                     ),
                                     SizedBox(height: 16),
                                     Text(
-                                      'Todavía no tienes favoritos',
+                                      context.l10n.noFavorites,
                                       style: TextStyle(
                                         color: Color(0xFF2B4E3E),
                                         fontWeight: FontWeight.w700,
@@ -214,7 +287,7 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                                     ),
                                     SizedBox(height: 8),
                                     Text(
-                                      'Guarda una estación o punto de carga desde el corazón de su ficha.',
+                                      context.l10n.howToSaveFavorite,
                                       textAlign: TextAlign.center,
                                     ),
                                   ],
@@ -224,7 +297,10 @@ class _FavoritesScreenState extends State<FavoritesScreen> {
                               FavoriteCard(
                                 key: ValueKey(favoriteKey(place)),
                                 place: place,
-                                busy: _bloc.busy || _bloc.loading,
+                                busy:
+                                    _bloc.busy ||
+                                    _bloc.loading ||
+                                    _openingDetails,
                                 onRemove: () => _remove(place),
                                 onDetails: () => _details(place),
                                 onDirections: () => _directions(place),

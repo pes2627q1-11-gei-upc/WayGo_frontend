@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'map_place.dart';
 
 /// Cambios recibidos por push y apertura pendiente hasta disponer del mapa.
 class AvailabilityAlertEvents extends ChangeNotifier {
@@ -42,10 +43,16 @@ class PendingAvailabilityAlert {
     required this.pointId,
     required this.pointName,
     required this.kind,
+    this.delivered = false,
   });
 
   final int id;
   final String pointId;
   final String pointName;
   final String kind;
+  final bool delivered;
+
+  bool matchesPlace(MapPlace place) =>
+      pointId == place.id &&
+      kind == (place.kind == PlaceKind.bikeStation ? 'bike' : 'charging');
 }

@@ -63,7 +63,8 @@ class PlaceLink {
     return null;
   }
 
-  String message(String placeName) => '$placeName (${type.label})\n$uri';
+  String message(String placeName, {String? typeLabel}) =>
+      '$placeName (${typeLabel ?? type.label})\n$uri';
 }
 
 final placeLinks = PlaceLinkDispatcher();
